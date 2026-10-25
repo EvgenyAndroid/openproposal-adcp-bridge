@@ -1,0 +1,15 @@
+{
+  "name": "@nfa-op-adcp/fixture-seller",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SYNTHETIC native AdCP 3.2 seller for local tests. Separately implemented from the bridge mapper; every effect is simulated.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@nfa-op-adcp/adcp-binding": "0.1.0",
+    "@nfa-op-adcp/core": "0.1.0"
+  }
+}

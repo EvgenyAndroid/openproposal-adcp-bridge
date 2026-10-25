@@ -1,0 +1,195 @@
+// AdCP 3.2 over MCP: schema-validated tools on the real MCP Streamable HTTP transport, and a client that reads typed
+// structuredContent (calling guide: "Read structuredContent for the typed response"). Transport only: business
+// semantics live in the handlers. Every request and response is validated against the pinned 3.2.7 schemas.
+import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { jsonPathLite, schemaSet, validationIssues, type SchemaSet } from "@nfa-op-adcp/core/adcp-schema";
+
+export const ADCP_WIRE_VERSION = "3.2";
+
+/** Tool name -> pinned 3.2.7 request and response schema ids. */
+export const TOOL_SCHEMAS: Record<string, { request: string; response: string }> = {
+  get_adcp_capabilities: { request: "/schemas/protocol/get-adcp-capabilities-request.json", response: "/schemas/protocol/get-adcp-capabilities-response.json" },
+  request_proposals: { request: "/schemas/media-buy/request-proposals-request.json", response: "/schemas/media-buy/request-proposals-response.json" },
+  refine_proposals: { request: "/schemas/media-buy/refine-proposals-request.json", response: "/schemas/media-buy/refine-proposals-response.json" },
+  accept_proposal: { request: "/schemas/media-buy/accept-proposal-request.json", response: "/schemas/media-buy/accept-proposal-response.json" },
+  decline_proposals: { request: "/schemas/media-buy/decline-proposals-request.json", response: "/schemas/media-buy/decline-proposals-response.json" },
+};
+const ENVELOPE = "/schemas/core/protocol-envelope.json";
+
+export type AdcpBody = Record<string, unknown>;
+export interface CallContext {
+  /** Authenticated principal for this request (from the bearer token). */
+  principal: string;
+  tool: string;
+}
+export type ToolHandler = (args: AdcpBody, ctx: CallContext) => Promise<AdcpBody> | AdcpBody;
+
+/** A 3.2 producer error: always carries `recovery` (error-handling.mdx, Level 2). */
+export function adcpError(code: string, message: string, recovery: "transient" | "correctable" | "terminal", extra: AdcpBody = {}): AdcpBody {
+  const err = { code, message, recovery, ...extra };
+  return { status: "failed", adcp_error: err, errors: [err] };
+}
+
+export interface ServerOptions {
+  name: string;
+  version: string;
+  schemaDir: string;
+  tools: Record<string, { description: string; handler: ToolHandler }>;
+  /** Bearer token -> principal. Tokens are generated at startup; none is stored in the repository. */
+  tokens: Map<string, string>;
+  /** Records every validated call, for transcripts. */
+  onCall?: (entry: { tool: string; principal: string; request: AdcpBody; response: AdcpBody }) => void;
+}
+
+function readBody(req: IncomingMessage, limit = 1024 * 1024): Promise<unknown> {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error("request too large"));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on("end", () => {
+      try {
+        resolveBody(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function mcpServerFor(opts: ServerOptions, schemas: SchemaSet, principal: string): Server {
+  const server = new Server({ name: opts.name, version: opts.version }, { capabilities: { tools: {} } });
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: Object.entries(opts.tools).map(([name, t]) => ({
+      name,
+      description: `${t.description} Arguments are validated against AdCP 3.2.7 ${TOOL_SCHEMAS[name]?.request ?? "?"}.`,
+      inputSchema: { type: "object" as const, additionalProperties: true },
+    })),
+  }));
+  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+    const name = req.params.name;
+    const tool = opts.tools[name];
+    const ids = TOOL_SCHEMAS[name];
+    const args = (req.params.arguments ?? {}) as AdcpBody;
+    let body: AdcpBody;
+    if (!tool || !ids) {
+      body = adcpError("UNSUPPORTED_FEATURE", `Tool ${name} is not implemented by this agent.`, "correctable");
+    } else {
+      const issues = validationIssues(schemas.validator(ids.request), args);
+      if (issues.length) {
+        body = adcpError("VALIDATION_ERROR", "Request does not match the AdCP 3.2.7 schema.", "correctable", { field: jsonPathLite(issues[0]!.pointer), issues });
+      } else {
+        body = await tool.handler(args, { principal, tool: name });
+      }
+      // A producer bug must never reach the wire as a valid-looking response.
+      const isError = body.status === "failed" && "adcp_error" in body;
+      const responseIssues = validationIssues(schemas.validator(isError ? ENVELOPE : ids.response), body);
+      if (responseIssues.length) {
+        body = adcpError("SERVICE_UNAVAILABLE", `Agent produced a response that fails ${isError ? ENVELOPE : ids.response}.`, "transient", { details: { issues: responseIssues.slice(0, 10) } });
+      }
+    }
+    opts.onCall?.({ tool: name, principal, request: args, response: body });
+    return {
+      content: [{ type: "text" as const, text: JSON.stringify(body) }],
+      structuredContent: body,
+      isError: body.status === "failed",
+    };
+  });
+  return server;
+}
+
+/** Start an AdCP MCP server on 127.0.0.1. Stateless Streamable HTTP with JSON responses at POST /mcp. */
+export async function startAdcpMcpServer(opts: ServerOptions, port = 0): Promise<{ url: string; http: HttpServer; close: () => Promise<void> }> {
+  const schemas = schemaSet(opts.schemaDir);
+  const http = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    if (req.url !== "/mcp" || req.method !== "POST") {
+      res.writeHead(405, { "content-type": "application/json" }).end(JSON.stringify({ error: "POST /mcp only" }));
+      return;
+    }
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+    const principal = token ? opts.tokens.get(token) : undefined;
+    if (!principal) {
+      res.writeHead(401, { "content-type": "application/json", "www-authenticate": "Bearer" }).end(JSON.stringify({ error: "unauthenticated" }));
+      return;
+    }
+    let parsed: unknown;
+    try {
+      parsed = await readBody(req);
+    } catch {
+      res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "invalid request body" }));
+      return;
+    }
+    const server = mcpServerFor(opts, schemas, principal);
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on("close", () => {
+      void transport.close();
+      void server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res, parsed);
+  });
+  await new Promise<void>((r) => http.listen(port, "127.0.0.1", r));
+  const addr = http.address();
+  const url = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : port}/mcp`;
+  return { url, http, close: () => new Promise((r) => http.close(() => r())) };
+}
+
+export interface WireEntry {
+  tool: string;
+  request: AdcpBody;
+  response: AdcpBody;
+  response_schema_valid: boolean;
+}
+
+/** An AdCP MCP client: real tools/call over Streamable HTTP; returns structuredContent, validated client-side too. */
+export class AdcpClient {
+  private client: Client | undefined;
+  private readonly schemas: SchemaSet;
+  readonly url: string;
+  private readonly token: string;
+  readonly transcript: WireEntry[] = [];
+
+  constructor(url: string, token: string, schemaDir: string) {
+    this.url = url;
+    this.token = token;
+    this.schemas = schemaSet(schemaDir);
+  }
+
+  async connect(): Promise<this> {
+    const transport = new StreamableHTTPClientTransport(new URL(this.url), { requestInit: { headers: { authorization: `Bearer ${this.token}` } } });
+    this.client = new Client({ name: "nfa-op-adcp-bridge", version: "0.1.0" });
+    await this.client.connect(transport);
+    return this;
+  }
+
+  async tools(): Promise<string[]> {
+    if (!this.client) throw new Error("not connected");
+    return (await this.client.listTools()).tools.map((t) => t.name).sort();
+  }
+
+  async call(tool: string, args: AdcpBody): Promise<AdcpBody> {
+    if (!this.client) throw new Error("not connected");
+    const res = await this.client.callTool({ name: tool, arguments: args });
+    const body = (res.structuredContent ?? {}) as AdcpBody;
+    const ids = TOOL_SCHEMAS[tool];
+    const isError = body.status === "failed" && "adcp_error" in body;
+    const valid = ids ? validationIssues(this.schemas.validator(isError ? ENVELOPE : ids.response), body).length === 0 : false;
+    this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid });
+    return body;
+  }
+
+  async close(): Promise<void> {
+    await this.client?.close();
+  }
+}

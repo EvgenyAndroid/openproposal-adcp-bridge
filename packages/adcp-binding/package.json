@@ -1,0 +1,16 @@
+{
+  "name": "@nfa-op-adcp/adcp-binding",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AdCP 3.2 MCP binding: schema-validated tools over the real MCP Streamable HTTP transport, and a client that reads typed structuredContent.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "@nfa-op-adcp/core": "0.1.0",
+    "zod": "4.6.5"
+  }
+}

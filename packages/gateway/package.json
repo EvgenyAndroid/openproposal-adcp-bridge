@@ -1,0 +1,16 @@
+{
+  "name": "@nfa-op-adcp/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bridge gateway: AdCP MCP server over an OpenProposal-backed fixture seller (Direction A) and the private Bridge API to native AdCP sellers (Direction B).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@nfa-op-adcp/adcp-binding": "0.1.0",
+    "@nfa-op-adcp/core": "0.1.0",
+    "@nfa-op-adcp/profile": "0.1.0"
+  }
+}
