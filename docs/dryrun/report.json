@@ -1,7 +1,7 @@
 {
   "generated_by": "scripts/policy_dryrun.py",
   "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
-  "manifest_version": "0.1.0-phase0",
+  "manifest_version": "0.2.0-phase0",
   "sources": {
     "openproposal": {
       "repository": "IABTechLab/OpenProposal",
@@ -94,7 +94,7 @@
           "adcp_target": null,
           "verdict": "preserved",
           "value": "2026-10-01T00:00:00Z",
-          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+          "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
         },
         {
           "rule": "8.b",
@@ -103,7 +103,7 @@
           "adcp_target": "CanonicalProposal:/expires_at (draft)",
           "verdict": "mapped",
           "value": "2026-11-30T23:59:59Z",
-          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+          "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
         },
         {
           "rule": "9",
@@ -166,7 +166,7 @@
               "fixture-news"
             ]
           },
-          "reason": "The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected."
+          "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
         },
         {
           "rule": "26",
@@ -182,7 +182,7 @@
               "display/300x250"
             ]
           },
-          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+          "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
         },
         {
           "rule": "38.a",
@@ -241,20 +241,20 @@
         {
           "rule": "47.a",
           "pointer": "/line_items/0/commitment_bounds/min_budget",
-          "classification": "derived_by_profile",
-          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
-          "verdict": "mapped",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
           "value": "10000.00",
-          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+          "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
         },
         {
           "rule": "47.a",
           "pointer": "/line_items/0/commitment_bounds/max_budget",
-          "classification": "derived_by_profile",
-          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
-          "verdict": "mapped",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
           "value": "500000.00",
-          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+          "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
         },
         {
           "rule": "48.a",
@@ -378,7 +378,7 @@
               "DIRECT_IO"
             ]
           },
-          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
         },
         {
           "rule": "69",
@@ -396,7 +396,6 @@
         "proposal_status": "draft",
         "name": "Fixture Seller (synthetic): fixture-display-300x250",
         "description": "Synthetic business-news display line for bridge conformance fixtures.",
-        "expires_at": "2026-11-15T23:59:59Z",
         "commercial_terms": {
           "brand": {
             "domain": "fixture-brand.example"
@@ -435,11 +434,14 @@
           }
         },
         "terms_digest": "sha256:T_B_S8Y5Y0O2FZnru387s-6FIeZs1EhYl_9JhnzXCwM",
-        "total_budget_guidance": {
-          "currency": "USD",
-          "min": 10000,
-          "max": 500000
-        }
+        "expires_at": "2026-11-15T23:59:59Z"
+      },
+      "bridge_record": {
+        "adcp_proposal_id": "bridge:fixture-seller/q4-2026-display@1",
+        "op_proposal_id": "fixture-seller/q4-2026-display",
+        "brief_ref": "bridge:brief/fixture-0001",
+        "commitment_idempotency_key": "fixture-buyer-commit-0001-display",
+        "correlation_id": "fixture-q4/display"
       },
       "schema_errors": []
     },
@@ -466,9 +468,14 @@
           "reason": "Unresolved catalog_ref; no resolver is configured (OQ-2)."
         },
         {
+          "rule": "S2",
+          "pointer": "/line_items/0/geo",
+          "reason": "Declaration without an explicit included/default value; the draft leaves its meaning open (A-6)."
+        },
+        {
           "rule": "19",
           "pointer": "/line_items/0/properties",
-          "reason": "Included properties do not map to a configured seller product_id."
+          "reason": "No configured product enforces exactly {'properties': ['business-daily'], 'environments': ['web_desktop', 'web_mobile'], 'audiences': ['ep:smb-decision-makers'], 'activation_route': ['publisher_side'], 'formats': ['display/300x250']} on channel `display`; unenforced terms are not dropped (D-12)."
         },
         {
           "rule": "48.d",
@@ -483,7 +490,7 @@
         {
           "rule": "63",
           "pointer": "/line_items/0/transaction_mechanism",
-          "reason": "Included mechanism ['PROGRAMMATIC_GUARANTEED'] is not executable; only DIRECT_IO (D-11)."
+          "reason": "Included mechanism ['PROGRAMMATIC_GUARANTEED'] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
         },
         {
           "rule": "66.a",
@@ -603,7 +610,7 @@
           "adcp_target": null,
           "verdict": "preserved",
           "value": "2026-10-01T00:00:00Z",
-          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+          "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
         },
         {
           "rule": "8.b",
@@ -612,7 +619,7 @@
           "adcp_target": "CanonicalProposal:/expires_at (draft)",
           "verdict": "mapped",
           "value": "2026-12-31T23:59:59Z",
-          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+          "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
         },
         {
           "rule": "11",
@@ -724,7 +731,7 @@
             },
             "max_select": 2
           },
-          "reason": "The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected."
+          "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
         },
         {
           "rule": "21",
@@ -742,7 +749,7 @@
               "web_mobile"
             ]
           },
-          "reason": "Enum is unvalidated (OQ-7). Checked only for equality with the included default."
+          "reason": "Enum is unvalidated (OQ-7). If present, the configured product must enforce the included value exactly (D-12), else blocks."
         },
         {
           "rule": "22",
@@ -779,7 +786,7 @@
             },
             "max_select": 2
           },
-          "reason": "Audience data, permissions and catalog_ref resolution are out of v0.1. Default audience must already be part of the configured product."
+          "reason": "Audience data, permissions and catalog_ref resolution are out of v0.1. If present, the configured product must enforce the included audience exactly (D-12), else blocks."
         },
         {
           "rule": "23",
@@ -810,7 +817,7 @@
               }
             }
           },
-          "reason": "clean_room / id_partner are not connectors."
+          "reason": "clean_room / id_partner are not connectors. If present, must be enforced by the configured product (D-12), else blocks."
         },
         {
           "rule": "25.a",
@@ -873,7 +880,7 @@
               }
             }
           },
-          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+          "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
         },
         {
           "rule": "29",
@@ -911,7 +918,7 @@
               "US-TX"
             ]
           },
-          "reason": "Settable bounds are seller declarations. A buyer value needs a typed code mapping to targeting_overlay; out of v0.1."
+          "reason": "A bare value (seller-set) must be enforced exactly by the configured product (D-12), else blocks. Bounds without a chosen value are ambiguous (A-6) and block. A buyer value needs a typed targeting_overlay mapping; out of v0.1."
         },
         {
           "rule": "37",
@@ -1004,20 +1011,20 @@
         {
           "rule": "47.a",
           "pointer": "/line_items/0/commitment_bounds/min_budget",
-          "classification": "derived_by_profile",
-          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
-          "verdict": "mapped",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
           "value": "10000.00",
-          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+          "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
         },
         {
           "rule": "47.a",
           "pointer": "/line_items/0/commitment_bounds/max_budget",
-          "classification": "derived_by_profile",
-          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
-          "verdict": "mapped",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
           "value": "500000.00",
-          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+          "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
         },
         {
           "rule": "48.a",
@@ -1252,7 +1259,7 @@
               "PROGRAMMATIC_GUARANTEED"
             ]
           },
-          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
         },
         {
           "rule": "64",
@@ -1339,7 +1346,8 @@
           "reason": "Confidential; never emitted to an AdCP buyer."
         }
       ],
-      "projection": null
+      "projection": null,
+      "bridge_record": null
     },
     {
       "name": "upstream example: proposal.yaml + line-item-ctv.yaml",
@@ -1366,7 +1374,7 @@
         {
           "rule": "19",
           "pointer": "/line_items/0/properties",
-          "reason": "Included properties do not map to a configured seller product_id."
+          "reason": "No configured product enforces exactly {'properties': ['weather-app'], 'environments': ['ctv'], 'formats': ['ctv/instream-15s']} on channel `ctv`; unenforced terms are not dropped (D-12)."
         },
         {
           "rule": "26",
@@ -1396,7 +1404,7 @@
         {
           "rule": "63",
           "pointer": "/line_items/0/transaction_mechanism",
-          "reason": "Included mechanism ['PRIVATE_AUCTION'] is not executable; only DIRECT_IO (D-11)."
+          "reason": "Included mechanism ['PRIVATE_AUCTION'] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
         },
         {
           "rule": "37",
@@ -1471,7 +1479,7 @@
           "adcp_target": null,
           "verdict": "preserved",
           "value": "2026-10-01T00:00:00Z",
-          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+          "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
         },
         {
           "rule": "8.b",
@@ -1480,7 +1488,7 @@
           "adcp_target": "CanonicalProposal:/expires_at (draft)",
           "verdict": "mapped",
           "value": "2026-12-31T23:59:59Z",
-          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+          "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
         },
         {
           "rule": "11",
@@ -1577,7 +1585,7 @@
               "weather-app"
             ]
           },
-          "reason": "The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected."
+          "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
         },
         {
           "rule": "21",
@@ -1593,7 +1601,7 @@
               "ctv"
             ]
           },
-          "reason": "Enum is unvalidated (OQ-7). Checked only for equality with the included default."
+          "reason": "Enum is unvalidated (OQ-7). If present, the configured product must enforce the included value exactly (D-12), else blocks."
         },
         {
           "rule": "26",
@@ -1615,7 +1623,7 @@
               }
             }
           },
-          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+          "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
         },
         {
           "rule": "29",
@@ -1703,11 +1711,11 @@
         {
           "rule": "47.a",
           "pointer": "/line_items/0/commitment_bounds/min_budget",
-          "classification": "derived_by_profile",
-          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
-          "verdict": "mapped",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
           "value": "25000.00",
-          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+          "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
         },
         {
           "rule": "48.a",
@@ -1846,7 +1854,7 @@
               "PRIVATE_AUCTION"
             ]
           },
-          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
         },
         {
           "rule": "64",
@@ -1876,7 +1884,8 @@
           "reason": "Confidential; never emitted to an AdCP buyer."
         }
       ],
-      "projection": null
+      "projection": null,
+      "bridge_record": null
     },
     {
       "name": "upstream example: proposal.yaml + line-item-audio.yaml",
@@ -1903,7 +1912,7 @@
         {
           "rule": "19",
           "pointer": "/line_items/0/properties",
-          "reason": "Included properties do not map to a configured seller product_id."
+          "reason": "No configured product enforces exactly {'environments': ['audio_streaming'], 'formats': ['audio/produced-30s'], 'production': ['buyer_supplied']} on channel `audio`; unenforced terms are not dropped (D-12)."
         },
         {
           "rule": "26",
@@ -1928,7 +1937,7 @@
         {
           "rule": "63",
           "pointer": "/line_items/0/transaction_mechanism",
-          "reason": "Included mechanism ['PREFERRED_DEAL'] is not executable; only DIRECT_IO (D-11)."
+          "reason": "Included mechanism ['PREFERRED_DEAL'] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
         },
         {
           "rule": "37",
@@ -2003,7 +2012,7 @@
           "adcp_target": null,
           "verdict": "preserved",
           "value": "2026-10-01T00:00:00Z",
-          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+          "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
         },
         {
           "rule": "8.b",
@@ -2012,7 +2021,7 @@
           "adcp_target": "CanonicalProposal:/expires_at (draft)",
           "verdict": "mapped",
           "value": "2026-12-31T23:59:59Z",
-          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+          "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
         },
         {
           "rule": "11",
@@ -2107,7 +2116,7 @@
               "audio_streaming"
             ]
           },
-          "reason": "Enum is unvalidated (OQ-7). Checked only for equality with the included default."
+          "reason": "Enum is unvalidated (OQ-7). If present, the configured product must enforce the included value exactly (D-12), else blocks."
         },
         {
           "rule": "26",
@@ -2129,7 +2138,7 @@
               }
             }
           },
-          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+          "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
         },
         {
           "rule": "33",
@@ -2159,7 +2168,7 @@
               }
             }
           },
-          "reason": "Custom production options carry flat costs and lead times; out of v0.1."
+          "reason": "Custom production options carry flat costs and lead times; out of v0.1. If present, must be enforced by the configured product (D-12), else blocks."
         },
         {
           "rule": "37",
@@ -2234,11 +2243,11 @@
         {
           "rule": "47.a",
           "pointer": "/line_items/0/commitment_bounds/min_budget",
-          "classification": "derived_by_profile",
-          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
-          "verdict": "mapped",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
           "value": "5000.00",
-          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+          "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
         },
         {
           "rule": "48.a",
@@ -2332,7 +2341,7 @@
               "PREFERRED_DEAL"
             ]
           },
-          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
         },
         {
           "rule": "64",
@@ -2362,7 +2371,8 @@
           "reason": "Confidential; never emitted to an AdCP buyer."
         }
       ],
-      "projection": null
+      "projection": null,
+      "bridge_record": null
     }
   ],
   "adcp_to_op": [
@@ -2377,16 +2387,60 @@
         "recomputed": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
         "match": true
       },
+      "missing_required": [
+        "/proposal/seller_id",
+        "/proposal/seller_name",
+        "/proposal/brief_ref",
+        "/line_items/0/channel",
+        "/line_items/0/properties",
+        "/line_items/0/formats",
+        "/line_items/0/commitment/idempotency_key"
+      ],
       "blocking_reasons": [
         {
           "rule": "18",
           "pointer": "/commercial_terms/purchases/0/product_id",
-          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+          "reason": "No product catalog context for `premium_video_q4`, so channel, properties and formats cannot be derived."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_id",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_name",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/brief_ref",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/channel",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/properties",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/formats",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
         }
       ],
       "warnings": [
-        "seller endpoint not in identity_map; seller_id omitted",
-        "description absent; OP view falls back to name"
+        "description absent; OP view falls back to name",
+        "seller endpoint not in identity_map; seller_id omitted"
       ],
       "fields": [
         {
@@ -2504,16 +2558,16 @@
         {
           "rule": "48.d",
           "pointer": "/commercial_terms/start_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-10-01T00:00:00Z",
           "reason": null
         },
         {
           "rule": "48.e",
           "pointer": "/commercial_terms/end_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-11-01T00:00:00Z",
           "reason": null
         },
@@ -2572,12 +2626,14 @@
             "external_references": [
               {
                 "system": "adcp",
-                "namespace": "seller-endpoint",
+                "namespace": "unknown-seller-endpoint",
                 "id": "proposal_streamhaus_002a",
                 "role": "proposal"
               }
             ],
-            "transaction_mechanism": "DIRECT_IO",
+            "transaction_mechanism": [
+              "DIRECT_IO"
+            ],
             "visibility": "named"
           }
         ],
@@ -2585,6 +2641,7 @@
           "nfa_op_adcp": {
             "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
             "source_protocol": "adcp/3.2",
+            "adcp_status": "draft",
             "pricing_option_id": "cpm_guaranteed",
             "product_id": "premium_video_q4",
             "version_basis": "observed parent depth (minimum)"
@@ -2604,16 +2661,60 @@
         "recomputed": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
         "match": true
       },
+      "missing_required": [
+        "/proposal/seller_id",
+        "/proposal/seller_name",
+        "/proposal/brief_ref",
+        "/line_items/0/channel",
+        "/line_items/0/properties",
+        "/line_items/0/formats",
+        "/line_items/0/commitment/idempotency_key"
+      ],
       "blocking_reasons": [
         {
           "rule": "18",
           "pointer": "/commercial_terms/purchases/0/product_id",
-          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+          "reason": "No product catalog context for `premium_video_q4`, so channel, properties and formats cannot be derived."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_id",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_name",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/brief_ref",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/channel",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/properties",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/formats",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
         }
       ],
       "warnings": [
-        "seller endpoint not in identity_map; seller_id omitted",
-        "description absent; OP view falls back to name"
+        "description absent; OP view falls back to name",
+        "seller endpoint not in identity_map; seller_id omitted"
       ],
       "fields": [
         {
@@ -2731,16 +2832,16 @@
         {
           "rule": "48.d",
           "pointer": "/commercial_terms/start_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-10-01T00:00:00Z",
           "reason": null
         },
         {
           "rule": "48.e",
           "pointer": "/commercial_terms/end_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-11-01T00:00:00Z",
           "reason": null
         },
@@ -2799,12 +2900,14 @@
             "external_references": [
               {
                 "system": "adcp",
-                "namespace": "seller-endpoint",
+                "namespace": "unknown-seller-endpoint",
                 "id": "proposal_streamhaus_002a",
                 "role": "proposal"
               }
             ],
-            "transaction_mechanism": "DIRECT_IO",
+            "transaction_mechanism": [
+              "DIRECT_IO"
+            ],
             "visibility": "named"
           }
         ],
@@ -2812,6 +2915,7 @@
           "nfa_op_adcp": {
             "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
             "source_protocol": "adcp/3.2",
+            "adcp_status": "draft",
             "pricing_option_id": "cpm_guaranteed",
             "product_id": "premium_video_q4",
             "version_basis": "observed parent depth (minimum)"
@@ -2831,6 +2935,15 @@
         "recomputed": "sha256:ed58dHH_xw98Gxkt8-dCQi9HZKdkIjuJ4NVLoP3txjs",
         "match": true
       },
+      "missing_required": [
+        "/proposal/seller_id",
+        "/proposal/seller_name",
+        "/proposal/brief_ref",
+        "/line_items/0/channel",
+        "/line_items/0/properties",
+        "/line_items/0/formats",
+        "/line_items/0/commitment/idempotency_key"
+      ],
       "blocking_reasons": [
         {
           "rule": "S4",
@@ -2840,12 +2953,47 @@
         {
           "rule": "18",
           "pointer": "/commercial_terms/purchases/0/product_id",
-          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+          "reason": "No product catalog context for `premium_video_q4`, so channel, properties and formats cannot be derived."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_id",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_name",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/brief_ref",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/channel",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/properties",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/formats",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
         }
       ],
       "warnings": [
-        "seller endpoint not in identity_map; seller_id omitted",
-        "description absent; OP view falls back to name"
+        "description absent; OP view falls back to name",
+        "seller endpoint not in identity_map; seller_id omitted"
       ],
       "fields": [
         {
@@ -3027,16 +3175,16 @@
         {
           "rule": "48.d",
           "pointer": "/commercial_terms/start_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-10-01T00:00:00Z",
           "reason": null
         },
         {
           "rule": "48.e",
           "pointer": "/commercial_terms/end_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-11-01T00:00:00Z",
           "reason": null
         },
@@ -3095,12 +3243,14 @@
             "external_references": [
               {
                 "system": "adcp",
-                "namespace": "seller-endpoint",
+                "namespace": "unknown-seller-endpoint",
                 "id": "proposal_streamhaus_002b",
                 "role": "proposal"
               }
             ],
-            "transaction_mechanism": "DIRECT_IO",
+            "transaction_mechanism": [
+              "DIRECT_IO"
+            ],
             "visibility": "named"
           }
         ],
@@ -3108,6 +3258,7 @@
           "nfa_op_adcp": {
             "terms_digest": "sha256:ed58dHH_xw98Gxkt8-dCQi9HZKdkIjuJ4NVLoP3txjs",
             "source_protocol": "adcp/3.2",
+            "adcp_status": "draft",
             "pricing_option_id": "cpm_guaranteed",
             "product_id": "premium_video_q4",
             "version_basis": "observed parent depth (minimum)"
@@ -3127,21 +3278,65 @@
         "recomputed": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
         "match": true
       },
+      "missing_required": [
+        "/proposal/seller_id",
+        "/proposal/seller_name",
+        "/proposal/brief_ref",
+        "/line_items/0/channel",
+        "/line_items/0/properties",
+        "/line_items/0/formats",
+        "/line_items/0/commitment/idempotency_key"
+      ],
       "blocking_reasons": [
         {
           "rule": "18",
           "pointer": "/commercial_terms/purchases/0/product_id",
-          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+          "reason": "No product catalog context for `premium_video_q4`, so channel, properties and formats cannot be derived."
         },
         {
           "rule": "D-07",
           "pointer": "/expires_at",
           "reason": "expires_at 2026-09-15T10:15:00Z is before the evaluation clock 2026-10-25T00:00:00Z."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_id",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/seller_name",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/proposal/brief_ref",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/channel",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/properties",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/formats",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
+        },
+        {
+          "rule": "completeness",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "reason": "Required OpenProposal field has no authoritative source; the view is inspection-only."
         }
       ],
       "warnings": [
-        "seller endpoint not in identity_map; seller_id omitted",
-        "description absent; OP view falls back to name"
+        "description absent; OP view falls back to name",
+        "seller endpoint not in identity_map; seller_id omitted"
       ],
       "fields": [
         {
@@ -3267,16 +3462,16 @@
         {
           "rule": "48.d",
           "pointer": "/commercial_terms/start_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-10-01T00:00:00Z",
           "reason": null
         },
         {
           "rule": "48.e",
           "pointer": "/commercial_terms/end_time",
-          "classification": "exact",
-          "verdict": "mapped",
+          "classification": "extension",
+          "verdict": "extension",
           "value": "2026-11-01T00:00:00Z",
           "reason": null
         },
@@ -3336,12 +3531,14 @@
             "external_references": [
               {
                 "system": "adcp",
-                "namespace": "seller-endpoint",
+                "namespace": "unknown-seller-endpoint",
                 "id": "proposal_streamhaus_committed_003",
                 "role": "proposal"
               }
             ],
-            "transaction_mechanism": "DIRECT_IO",
+            "transaction_mechanism": [
+              "DIRECT_IO"
+            ],
             "visibility": "named",
             "hold_status": {
               "hold_available": true,
@@ -3355,6 +3552,7 @@
           "nfa_op_adcp": {
             "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
             "source_protocol": "adcp/3.2",
+            "adcp_status": "committed",
             "pricing_option_id": "cpm_guaranteed",
             "product_id": "premium_video_q4",
             "version_basis": "observed parent depth (minimum)"
@@ -3372,47 +3570,13 @@
       "match": true
     },
     "decision": "supported",
+    "missing_required": [],
     "blocking_reasons": [],
     "fields": [
-      {
-        "pointer": "/line_items/0/line_item_id",
-        "source": "fixture-display-300x250",
-        "returned": "fixture-display-300x250",
-        "preserved": true,
-        "declared_loss": null
-      },
       {
         "pointer": "/line_items/0/channel",
         "source": "display",
         "returned": "display",
-        "preserved": true,
-        "declared_loss": null
-      },
-      {
-        "pointer": "/line_items/0/pricing/0/cost_method",
-        "source": "CPM",
-        "returned": "CPM",
-        "preserved": true,
-        "declared_loss": null
-      },
-      {
-        "pointer": "/line_items/0/pricing/0/agreed_rate",
-        "source": "24.00",
-        "returned": 24,
-        "preserved": true,
-        "declared_loss": null
-      },
-      {
-        "pointer": "/line_items/0/pricing/0/gross_rate",
-        "source": "24.00",
-        "returned": null,
-        "preserved": false,
-        "declared_loss": "Row 40: 3.2.7 price_breakdown needs at least one adjustment, so an unadjusted list price is not carried."
-      },
-      {
-        "pointer": "/line_items/0/pricing/0/currency",
-        "source": "USD",
-        "returned": "USD",
         "preserved": true,
         "declared_loss": null
       },
@@ -3424,16 +3588,16 @@
         "declared_loss": null
       },
       {
-        "pointer": "/line_items/0/commitment/currency",
-        "source": "USD",
-        "returned": "USD",
+        "pointer": "/line_items/0/commitment/basis",
+        "source": "spend",
+        "returned": "spend",
         "preserved": true,
         "declared_loss": null
       },
       {
-        "pointer": "/line_items/0/commitment/flight_start",
-        "source": "2026-11-02T00:00:00-05:00",
-        "returned": "2026-11-02T00:00:00-05:00",
+        "pointer": "/line_items/0/commitment/currency",
+        "source": "USD",
+        "returned": "USD",
         "preserved": true,
         "declared_loss": null
       },
@@ -3445,6 +3609,103 @@
         "declared_loss": null
       },
       {
+        "pointer": "/line_items/0/commitment/flight_start",
+        "source": "2026-11-02T00:00:00-05:00",
+        "returned": "2026-11-02T00:00:00-05:00",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/commitment/idempotency_key",
+        "source": "fixture-buyer-commit-0001-display",
+        "returned": "fixture-buyer-commit-0001-display",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/commitment_bounds/max_budget",
+        "source": "500000.00",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 47.a: bounds are validated, not projected; AdCP total_budget_guidance is advice, not an envelope."
+      },
+      {
+        "pointer": "/line_items/0/commitment_bounds/min_budget",
+        "source": "10000.00",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 47.a: bounds are validated, not projected; AdCP total_budget_guidance is advice, not an envelope."
+      },
+      {
+        "pointer": "/line_items/0/correlation_id",
+        "source": "fixture-q4/display",
+        "returned": "fixture-q4/display",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/formats",
+        "source": null,
+        "returned": [
+          "display/300x250"
+        ],
+        "preserved": false,
+        "declared_loss": "Row 26 / S1: as properties."
+      },
+      {
+        "pointer": "/line_items/0/formats/available",
+        "source": [
+          "display/300x250"
+        ],
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 26 / S1: as properties."
+      },
+      {
+        "pointer": "/line_items/0/formats/included",
+        "source": [
+          "display/300x250"
+        ],
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 26 / S1: as properties."
+      },
+      {
+        "pointer": "/line_items/0/hold_status/hold_available",
+        "source": true,
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 49: a 3.2 draft has no hold; seller hold capability and duration are not on the AdCP proposal."
+      },
+      {
+        "pointer": "/line_items/0/hold_status/hold_duration",
+        "source": "P7D",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 49: a 3.2 draft has no hold; seller hold capability and duration are not on the AdCP proposal."
+      },
+      {
+        "pointer": "/line_items/0/hold_status/hold_scope",
+        "source": "line_item",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 49: a 3.2 draft has no hold; seller hold capability and duration are not on the AdCP proposal."
+      },
+      {
+        "pointer": "/line_items/0/hold_status/state",
+        "source": "none",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 49: a 3.2 draft has no hold; seller hold capability and duration are not on the AdCP proposal."
+      },
+      {
+        "pointer": "/line_items/0/line_item_id",
+        "source": "fixture-display-300x250",
+        "returned": "fixture-display-300x250",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
         "pointer": "/line_items/0/min_spend",
         "source": "10000.00",
         "returned": 10000,
@@ -3452,22 +3713,110 @@
         "declared_loss": null
       },
       {
-        "pointer": "/line_items/0/commitment_bounds",
-        "source": {
-          "min_budget": "10000.00",
-          "max_budget": "500000.00"
-        },
-        "returned": {
-          "min_budget": 10000,
-          "max_budget": 500000
-        },
+        "pointer": "/line_items/0/pricing/0/agreed_rate",
+        "source": "24.00",
+        "returned": 24,
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/cost_method",
+        "source": "CPM",
+        "returned": "CPM",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/currency",
+        "source": "USD",
+        "returned": "USD",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/gross_rate",
+        "source": "24.00",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 40: 3.2.7 price_breakdown needs at least one adjustment, so an unadjusted list price is not carried."
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/price_valid_until",
+        "source": "2026-11-15T23:59:59Z",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 43: a draft AdCP rate holds nothing, so price_valid_until is not projected back from a draft."
+      },
+      {
+        "pointer": "/line_items/0/properties",
+        "source": null,
+        "returned": [
+          "fixture-news"
+        ],
+        "preserved": false,
+        "declared_loss": "Row 19 / S1: the option space (available[]) is not reconstructable; the included set returns as a bare seller-set value (checked separately)."
+      },
+      {
+        "pointer": "/line_items/0/properties/available/0/id",
+        "source": "fixture-news",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 19 / S1: the option space (available[]) is not reconstructable; the included set returns as a bare seller-set value (checked separately)."
+      },
+      {
+        "pointer": "/line_items/0/properties/included",
+        "source": [
+          "fixture-news"
+        ],
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 19 / S1: the option space (available[]) is not reconstructable; the included set returns as a bare seller-set value (checked separately)."
+      },
+      {
+        "pointer": "/line_items/0/status",
+        "source": "published",
+        "returned": "published",
         "preserved": true,
         "declared_loss": null
       },
       {
         "pointer": "/line_items/0/transaction_mechanism",
-        "source": "DIRECT_IO",
-        "returned": "DIRECT_IO",
+        "source": null,
+        "returned": [
+          "DIRECT_IO"
+        ],
+        "preserved": false,
+        "declared_loss": "Row 63 / S1: as properties."
+      },
+      {
+        "pointer": "/line_items/0/transaction_mechanism/available",
+        "source": [
+          "DIRECT_IO"
+        ],
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 63 / S1: as properties."
+      },
+      {
+        "pointer": "/line_items/0/transaction_mechanism/included",
+        "source": [
+          "DIRECT_IO"
+        ],
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 63 / S1: as properties."
+      },
+      {
+        "pointer": "/line_items/0/visibility",
+        "source": "named",
+        "returned": "named",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/proposal/brief_ref",
+        "source": "bridge:brief/fixture-0001",
+        "returned": "bridge:brief/fixture-0001",
         "preserved": true,
         "declared_loss": null
       },
@@ -3479,18 +3828,11 @@
         "declared_loss": null
       },
       {
-        "pointer": "/proposal/valid_until",
-        "source": "2026-11-30T23:59:59Z",
-        "returned": "2026-11-15T23:59:59Z",
-        "preserved": false,
-        "declared_loss": "Row 8.b/43: a 3.2 draft has one expires_at = earliest of valid_until and price_valid_until, so the offer window narrows to the price clock."
-      },
-      {
-        "pointer": "/line_items/0/pricing/0/price_valid_until",
-        "source": "2026-11-15T23:59:59Z",
-        "returned": null,
-        "preserved": false,
-        "declared_loss": "Row 43: a draft AdCP rate holds nothing, so price_valid_until is not projected back from a draft."
+        "pointer": "/proposal/proposal_id",
+        "source": "fixture-seller/q4-2026-display",
+        "returned": "fixture-seller/q4-2026-display",
+        "preserved": true,
+        "declared_loss": null
       },
       {
         "pointer": "/proposal/seller_id",
@@ -3500,27 +3842,92 @@
         "declared_loss": null
       },
       {
-        "pointer": "/line_items/0/hold_status",
-        "source": {
-          "hold_available": true,
-          "hold_duration": "P7D",
-          "hold_scope": "line_item",
-          "state": "none"
-        },
+        "pointer": "/proposal/seller_name",
+        "source": "Fixture Seller (synthetic)",
+        "returned": "Fixture Seller (synthetic)",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/proposal/status",
+        "source": "published",
+        "returned": "published",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/proposal/type",
+        "source": "custom",
+        "returned": "custom",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/proposal/valid_from",
+        "source": "2026-10-01T00:00:00Z",
         "returned": null,
         "preserved": false,
-        "declared_loss": "Row 49: a 3.2 draft has no hold; seller hold capability and duration are not on the AdCP proposal."
+        "declared_loss": "Row 8.a: AdCP has no offer-start field."
+      },
+      {
+        "pointer": "/proposal/valid_until",
+        "source": "2026-11-30T23:59:59Z",
+        "returned": "2026-11-15T23:59:59Z",
+        "preserved": false,
+        "declared_loss": "Rows 8.b/43: a 3.2 draft has one expires_at = earliest of valid_until and price_valid_until, so the offer window narrows to the price clock."
+      },
+      {
+        "pointer": "/proposal/version",
+        "source": 1,
+        "returned": 1,
+        "preserved": true,
+        "declared_loss": null
+      }
+    ],
+    "undeclared": [],
+    "unused_declarations": [],
+    "collapsed_checks": [
+      {
+        "field": "properties",
+        "source_included": [
+          "fixture-news"
+        ],
+        "returned": [
+          "fixture-news"
+        ],
+        "equal": true
+      },
+      {
+        "field": "formats",
+        "source_included": [
+          "display/300x250"
+        ],
+        "returned": [
+          "display/300x250"
+        ],
+        "equal": true
+      },
+      {
+        "field": "transaction_mechanism",
+        "source_included": [
+          "DIRECT_IO"
+        ],
+        "returned": [
+          "DIRECT_IO"
+        ],
+        "equal": true
       }
     ],
     "op_view": {
       "proposal": {
-        "proposal_id": "bridge:adcp/bridge:fixture-seller/q4-2026-display@1",
+        "proposal_id": "fixture-seller/q4-2026-display",
         "seller_id": "reg:fixture-seller",
         "seller_name": "Fixture Seller (synthetic)",
         "version": 1,
         "type": "custom",
         "status": "published",
         "description": "Synthetic business-news display line for bridge conformance fixtures.",
+        "brief_ref": "bridge:brief/fixture-0001",
         "valid_until": "2026-11-15T23:59:59Z"
       },
       "line_items": [
@@ -3540,29 +3947,36 @@
             "amount": 80000,
             "currency": "USD",
             "flight_start": "2026-11-02T00:00:00-05:00",
-            "flight_end": "2026-12-21T23:59:59-05:00"
+            "flight_end": "2026-12-21T23:59:59-05:00",
+            "idempotency_key": "fixture-buyer-commit-0001-display"
           },
           "external_references": [
             {
               "system": "adcp",
-              "namespace": "seller-endpoint",
+              "namespace": "fixture://seller/mcp",
               "id": "bridge:fixture-seller/q4-2026-display@1",
               "role": "proposal"
             }
           ],
-          "transaction_mechanism": "DIRECT_IO",
+          "transaction_mechanism": [
+            "DIRECT_IO"
+          ],
           "visibility": "named",
+          "properties": [
+            "fixture-news"
+          ],
+          "formats": [
+            "display/300x250"
+          ],
           "min_spend": 10000,
-          "commitment_bounds": {
-            "min_budget": 10000,
-            "max_budget": 500000
-          }
+          "correlation_id": "fixture-q4/display"
         }
       ],
       "ext": {
         "nfa_op_adcp": {
           "terms_digest": "sha256:T_B_S8Y5Y0O2FZnru387s-6FIeZs1EhYl_9JhnzXCwM",
           "source_protocol": "adcp/3.2",
+          "adcp_status": "draft",
           "pricing_option_id": "fixture_cpm_usd",
           "product_id": "fixture_news_display",
           "version_basis": "observed parent depth (minimum)"

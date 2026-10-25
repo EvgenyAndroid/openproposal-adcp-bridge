@@ -1,5 +1,5 @@
 {
-  "manifest_version": "0.1.0-phase0",
+  "manifest_version": "0.2.0-phase0",
   "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
   "status": "Phase 0 draft. Bridge profile convention, not an IAB Tech Lab or AgenticAdvertising.org mapping.",
   "generated_by": "scripts/field_policy.py",
@@ -60,7 +60,7 @@
     {
       "id": "S1",
       "applies_to": "all selectable rows",
-      "rule": "v0.1 executes only the seller's explicit included[] value. The buyer's choice is carried in the wrapper `selections` sidecar, never by rewriting the field; any non-default selection blocks before dispatch.",
+      "rule": "v0.1 executes only the seller's explicit included[] value. The buyer's choice is carried in the wrapper `selections` sidecar, never by rewriting the field; any non-default selection, or a selection key the profile does not execute, blocks before dispatch. Every present composition term must be enforced exactly by one configured product (D-12).",
       "open_questions": [
         "OQ-1"
       ],
@@ -71,7 +71,7 @@
     {
       "id": "S2",
       "applies_to": "all settable rows",
-      "rule": "A bare value is seller-set (OpenProposal §3.2). allowed[]/min/max without a chosen value is treated as no buyer selection. Whether an unset settable means 'all allowed' or 'no constraint' is unresolved; such fields are preserved, not projected.",
+      "rule": "A bare value is seller-set (OpenProposal §3.2) and must be enforced exactly by the configured product (D-12). allowed[]/min/max without a chosen value is ambiguous ('all allowed' or 'no constraint', A-6) and blocks execution; it is preserved for inspection.",
       "open_questions": [
         "OQ-1"
       ]
@@ -279,7 +279,7 @@
       "adcp_to_op": {
         "classification": "derived_by_profile",
         "adcp_source": "CanonicalProposal:/proposal_status + decline/expiry records",
-        "reason": "State table D-07: draft->published, committed->published (+hold_status), accepted->agreed (with acceptance evidence only), declined->withdrawn (flagged ambiguity), past expires_at->expired."
+        "reason": "State table D-07: draft->published, committed->published (+hold_status), accepted->agreed only with acceptance evidence (the same check gates hold `converted`; without it neither is projected and the view is inspection-only), declined->withdrawn (flagged ambiguity), past expires_at->expired. OP->AdCP eligibility: only published/under_review offers inside their validity window project."
       },
       "authority": "seller (state) + bridge (evidence)",
       "execution_effect": "required",
@@ -352,7 +352,7 @@
           "op_to_adcp": {
             "classification": "opaque_preserved",
             "adcp_target": null,
-            "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+            "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
           },
           "adcp_to_op": {
             "classification": "unsupported",
@@ -370,7 +370,7 @@
           "op_to_adcp": {
             "classification": "derived_by_profile",
             "adcp_target": "CanonicalProposal:/expires_at (draft)",
-            "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+            "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
           },
           "adcp_to_op": {
             "classification": "derived_by_profile",
@@ -698,16 +698,16 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/properties",
-      "adcp_beta_note": "3.3 commercial_terms.definition_pins cover publisher-catalog references; must be resolved before finalize/accept when negotiated at 3.3.",
+      "adcp_beta_note": "3.3.0-beta.0 commercial_terms.definition_pins are required (not optional) when a purchase carries a covered publisher-catalog reference on a 3.3 session; v0.1 negotiates 3.2 only until it can author and verify them.",
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "/commercial_terms/purchases/0/product_id",
-        "reason": "The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected."
+        "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
       },
       "adcp_to_op": {
         "classification": "derived_by_profile",
         "adcp_source": "/commercial_terms/purchases/0/product_id",
-        "reason": "Emitted as a bare value (OP seller-set collapse), never as an invented available[] option space."
+        "reason": "From the configured product's enforced terms, emitted as a bare value (OP seller-set collapse), never as an invented available[] option space."
       },
       "authority": "seller catalog",
       "execution_effect": "block_if_non_default",
@@ -769,7 +769,7 @@
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
-        "reason": "Enum is unvalidated (OQ-7). Checked only for equality with the included default."
+        "reason": "Enum is unvalidated (OQ-7). If present, the configured product must enforce the included value exactly (D-12), else blocks."
       },
       "adcp_to_op": {
         "classification": "unsupported",
@@ -777,7 +777,7 @@
         "reason": "No equivalent AdCP field; not inferred from product metadata."
       },
       "authority": "seller",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [],
       "open_questions": [
         "OQ-1",
@@ -798,11 +798,11 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/audiences",
-      "adcp_beta_note": "3.3 definition_pins cover data-provider signals.",
+      "adcp_beta_note": "3.3.0-beta.0 definition_pins are required for covered data-provider signals on a 3.3 session (see row 19).",
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
-        "reason": "Audience data, permissions and catalog_ref resolution are out of v0.1. Default audience must already be part of the configured product."
+        "reason": "Audience data, permissions and catalog_ref resolution are out of v0.1. If present, the configured product must enforce the included audience exactly (D-12), else blocks."
       },
       "adcp_to_op": {
         "classification": "unsupported",
@@ -810,7 +810,7 @@
         "reason": "AdCP signals/targeting are not mapped in v0.1."
       },
       "authority": "seller + data owner",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [],
       "open_questions": [
         "OQ-1",
@@ -867,7 +867,7 @@
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
-        "reason": "clean_room / id_partner are not connectors."
+        "reason": "clean_room / id_partner are not connectors. If present, must be enforced by the configured product (D-12), else blocks."
       },
       "adcp_to_op": {
         "classification": "unsupported",
@@ -875,7 +875,7 @@
         "reason": "No AdCP source."
       },
       "authority": "seller",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [],
       "open_questions": [
         "OQ-1"
@@ -1010,11 +1010,11 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/formats",
-      "adcp_beta_note": "3.3 definition_pins cover publisher-catalog format options.",
+      "adcp_beta_note": "3.3.0-beta.0 definition_pins are required for covered publisher-catalog format options on a 3.3 session (see row 19).",
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
-        "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+        "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
       },
       "adcp_to_op": {
         "classification": "derived_by_profile",
@@ -1022,9 +1022,10 @@
         "reason": "Reverse lookup through the same table; emitted as a bare value."
       },
       "authority": "seller catalog + format registry",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [
-        "format_map"
+        "format_map",
+        "product_catalog"
       ],
       "open_questions": [
         "OQ-1",
@@ -1260,7 +1261,7 @@
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": null,
-        "reason": "Custom production options carry flat costs and lead times; out of v0.1."
+        "reason": "Custom production options carry flat costs and lead times; out of v0.1. If present, must be enforced by the configured product (D-12), else blocks."
       },
       "adcp_to_op": {
         "classification": "unsupported",
@@ -1268,7 +1269,7 @@
         "reason": "No AdCP source."
       },
       "authority": "seller",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [],
       "open_questions": [
         "OQ-1"
@@ -1292,7 +1293,7 @@
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
-        "reason": "Settable bounds are seller declarations. A buyer value needs a typed code mapping to targeting_overlay; out of v0.1."
+        "reason": "A bare value (seller-set) must be enforced exactly by the configured product (D-12), else blocks. Bounds without a chosen value are ambiguous (A-6) and block. A buyer value needs a typed targeting_overlay mapping; out of v0.1."
       },
       "adcp_to_op": {
         "classification": "unsupported",
@@ -1300,7 +1301,7 @@
         "reason": "targeting_overlay present on a proposal blocks the executable projection in v0.1."
       },
       "authority": "buyer within seller bounds",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [],
       "open_questions": [
         "OQ-1"
@@ -1332,7 +1333,7 @@
         "reason": "As geo."
       },
       "authority": "buyer within seller bounds",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [],
       "open_questions": [
         "OQ-1"
@@ -1356,7 +1357,7 @@
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
-        "reason": "Needs timezone and boundary rules."
+        "reason": "As geo; a buyer value also needs timezone and boundary rules."
       },
       "adcp_to_op": {
         "classification": "unsupported",
@@ -1364,7 +1365,7 @@
         "reason": "As geo."
       },
       "authority": "buyer within seller bounds",
-      "execution_effect": "block_if_non_default",
+      "execution_effect": "validate",
       "required_context": [],
       "open_questions": [
         "OQ-1"
@@ -1795,14 +1796,14 @@
           "marker": "seller-set",
           "op_pointer": "/line_items/*/commitment_bounds/min_budget",
           "op_to_adcp": {
-            "classification": "derived_by_profile",
-            "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
-            "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
           },
           "adcp_to_op": {
-            "classification": "derived_by_profile",
-            "adcp_source": "CanonicalProposal:/total_budget_guidance/min,max",
-            "reason": "Guidance band -> bounds, labelled as seller guidance."
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "AdCP 3.2 has no commitment envelope. total_budget_guidance goes to ext.nfa_op_adcp.total_budget_guidance, never to commitment_bounds; bounds need explicit seller authority."
           },
           "authority": "seller",
           "execution_effect": "validate"
@@ -1914,8 +1915,8 @@
           },
           "adcp_to_op": {
             "classification": "exact",
-            "adcp_source": "/commercial_terms/start_time",
-            "reason": "`asap` cannot be projected; it blocks."
+            "adcp_source": "/commercial_terms/purchases/0/start_time",
+            "reason": "From the purchase's resolved start (single purchase); the MediaBuy window goes to ext.nfa_op_adcp.media_buy_window; a purchase outside it blocks. `asap` cannot be projected; it blocks."
           },
           "authority": "buyer",
           "execution_effect": "required"
@@ -1932,8 +1933,8 @@
           },
           "adcp_to_op": {
             "classification": "exact",
-            "adcp_source": "/commercial_terms/end_time",
-            "reason": "Same."
+            "adcp_source": "/commercial_terms/purchases/0/end_time",
+            "reason": "From the purchase's resolved end, as flight_start."
           },
           "authority": "buyer",
           "execution_effect": "required"
@@ -2064,7 +2065,7 @@
           "adcp_to_op": {
             "classification": "derived_by_profile",
             "adcp_source": "CanonicalProposal:/proposal_status",
-            "reason": "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. A terms-only commitment (3.3 beta) MUST NOT become `held`. Mapping decline -> `released` is unresolved (D-08)."
+            "reason": "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. accepted -> `converted` only with the acceptance-evidence check that also gates `agreed`. A terms-only commitment (3.3 beta) MUST NOT become `held`. A decline keeps the last observed state (D-08)."
           },
           "authority": "seller backend",
           "execution_effect": "validate"
@@ -2510,7 +2511,7 @@
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "operation: accept_proposal",
-        "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+        "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
       },
       "adcp_to_op": {
         "classification": "derived_by_profile",
@@ -3095,9 +3096,14 @@
       "reason": "Blocks if present."
     },
     {
-      "pointer": "/commercial_terms/definition_pins (3.3 beta)",
+      "pointer": "/commercial_terms/definition_pins (3.3.0-beta.0)",
       "classification": "unsupported",
-      "reason": "v0.1 baseline is 3.2; a 3.3 session with pins requires the definition-pin capability flag."
+      "reason": "Required on 3.3 sessions for covered references, so not a flag. v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only."
+    },
+    {
+      "pointer": "/total_budget_guidance",
+      "classification": "extension",
+      "reason": "Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds."
     },
     {
       "pointer": "/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3 beta)",

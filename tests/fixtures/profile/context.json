@@ -1,12 +1,23 @@
 {
-  "_note": "SYNTHETIC seller/identity configuration for fixtures. Not real catalog data.",
+  "_note": "SYNTHETIC seller/identity configuration for fixtures (DECISIONS B-7). Not real catalog data.",
   "evaluated_at": "2026-10-25T00:00:00Z",
+  "session": {"adcp_version": "3.2"},
   "identity_map": {
     "reg:fixture-seller": {"adcp_endpoint": "fixture://seller/mcp", "seller_name": "Fixture Seller (synthetic)"}
   },
   "buyer": {"account": {"account_id": "fixture_account_1"}, "brand": {"domain": "fixture-brand.example"}, "authenticated": true},
   "product_catalog": {
-    "fixture-news|display": {"product_id": "fixture_news_display", "pricing_option_id": "fixture_cpm_usd", "channel": "display"}
+    "fixture_news_display": {
+      "_note": "enforces = every composition/targeting term this product delivers exactly; a line item must match it field for field.",
+      "pricing_option_id": "fixture_cpm_usd",
+      "channel": "display",
+      "enforces": {"properties": ["fixture-news"], "formats": ["display/300x250"]}
+    },
+    "fixture_news_display_us": {
+      "pricing_option_id": "fixture_cpm_usd_us",
+      "channel": "display",
+      "enforces": {"properties": ["fixture-news"], "formats": ["display/300x250"], "geo": ["US"]}
+    }
   },
   "format_map": {"display/300x250": {"scope": "product", "format_option_id": "display_300x250"}},
   "brief_text": {"bridge:brief/fixture-0001": "Business decision-makers, US, Q4 awareness, fixed CPM."}

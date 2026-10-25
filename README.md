@@ -30,6 +30,35 @@ python scripts/bootstrap_sources.py
 python scripts/bootstrap_sources.py --verify
 ```
 
+## Testing
+
+The Phase 0 field policy and its dry-run harness are tested with Python 3.11+ and Git; no Docker, no network beyond the source fetch, and nothing is dispatched. From the repository root:
+
+1. Fetch and verify both source locks. The handoff lock holds the seven reviewed sources; the supplement lock adds the AdCP v3.2.7 baseline.
+
+   ```sh
+   python -I handoff/scripts/bootstrap_sources.py --destination handoff/reference_sources
+   python -I handoff/scripts/bootstrap_sources.py --destination handoff/reference_sources --verify
+   python -I handoff/scripts/bootstrap_sources.py --lock sources.supplement.lock.json --destination reference_sources
+   python -I handoff/scripts/bootstrap_sources.py --lock sources.supplement.lock.json --destination reference_sources --verify
+   ```
+
+2. Install the pinned test dependencies (a virtual environment is recommended):
+
+   ```sh
+   python -m pip install -r requirements-dev.txt
+   ```
+
+3. Check that the generated field policy matches its generator, regenerate the dry-run report, and run the tests:
+
+   ```sh
+   python -I scripts/field_policy.py --check
+   python -I scripts/policy_dryrun.py
+   python -I -m unittest discover -s tests/phase0 -v
+   ```
+
+Expected: `field policy up to date`, and all tests pass with none skipped. Without step 1, tests that read upstream sources (AdCP schemas and digest examples, OpenProposal examples) are skipped, not passed. Every result is fixture or upstream-example evidence (`STABILITY.md` rule 5); none is a partner or live result.
+
 ## License
 
 Code: [Apache-2.0](LICENSE). Third-party specifications keep their own licenses and attribution (OpenProposal's specification is CC BY 3.0); see `THIRD_PARTY_NOTICES.md` once the build adds it.

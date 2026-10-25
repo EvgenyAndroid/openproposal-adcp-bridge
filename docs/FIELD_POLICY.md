@@ -15,10 +15,10 @@ Rows with leaves are counted once per leaf; other rows once.
 | Classification | OP → AdCP | AdCP → OP |
 |---|---|---|
 | `exact` | 3 | 7 |
-| `derived_by_profile` | 29 | 33 |
+| `derived_by_profile` | 28 | 32 |
 | `extension` | 1 | 1 |
 | `opaque_preserved` | 37 | 0 |
-| `unsupported` | 21 | 51 |
+| `unsupported` | 22 | 52 |
 | `forbidden` | 5 | 4 |
 
 ## Classifications and effects
@@ -39,8 +39,8 @@ Rows with leaves are counted once per leaf; other rows once.
 
 ## Structural rules
 
-- **S1** (all selectable rows): v0.1 executes only the seller's explicit included[] value. The buyer's choice is carried in the wrapper `selections` sidecar, never by rewriting the field; any non-default selection blocks before dispatch. [OQ-1, #22]
-- **S2** (all settable rows): A bare value is seller-set (OpenProposal §3.2). allowed[]/min/max without a chosen value is treated as no buyer selection. Whether an unset settable means 'all allowed' or 'no constraint' is unresolved; such fields are preserved, not projected. [OQ-1]
+- **S1** (all selectable rows): v0.1 executes only the seller's explicit included[] value. The buyer's choice is carried in the wrapper `selections` sidecar, never by rewriting the field; any non-default selection, or a selection key the profile does not execute, blocks before dispatch. Every present composition term must be enforced exactly by one configured product (D-12). [OQ-1, #22]
+- **S2** (all settable rows): A bare value is seller-set (OpenProposal §3.2) and must be enforced exactly by the configured product (D-12). allowed[]/min/max without a chosen value is ambiguous ('all allowed' or 'no constraint', A-6) and blocks execution; it is preserved for inspection. [OQ-1]
 - **S3** (any field): A catalog_ref must be resolved, version-pinned and fetched under the allowlisted fetch policy before executable conversion. Unresolved -> block. A catalog version is not an AdCP definition pin. [OQ-2]
 - **S4** (proposal + line items): Exactly one line item per wrapper for execution. Multi-line wrappers are inspection-only (OQ-5 linked-execution question). [OQ-5, #31]
 - **S5** (unknown fields): Unknown source fields are preserved opaquely; unknown fields with commercial effect block execution. Missing is never zero, false, unlimited or consent.
@@ -103,7 +103,7 @@ OP pointer `/proposal/status`. Authority: seller (state) + bridge (evidence). Ef
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
 | OP → AdCP | `derived_by_profile` | CanonicalProposal:/proposal_status | Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller. |
-| AdCP → OP | `derived_by_profile` | CanonicalProposal:/proposal_status + decline/expiry records | State table D-07: draft->published, committed->published (+hold_status), accepted->agreed (with acceptance evidence only), declined->withdrawn (flagged ambiguity), past expires_at->expired. |
+| AdCP → OP | `derived_by_profile` | CanonicalProposal:/proposal_status + decline/expiry records | State table D-07: draft->published, committed->published (+hold_status), accepted->agreed only with acceptance evidence (the same check gates hold `converted`; without it neither is projected and the view is inspection-only), declined->withdrawn (flagged ambiguity), past expires_at->expired. OP->AdCP eligibility: only published/under_review offers inside their validity window project. |
 
 ### 7. `assent` (proposal, §4.1, derived)
 
@@ -120,8 +120,8 @@ OP pointer `/proposal/valid_from`. Authority: see leaves. Effect: `see leaves`.
 
 | Leaf | Marker | Effect | OP → AdCP | AdCP → OP |
 |---|---|---|---|---|
-| 8.a `valid_from` | seller-set | `validate` | `opaque_preserved` : No AdCP offer-start field. Enforced: now < valid_from blocks dispatch. | `unsupported` : AdCP has no offer-start; omitted, not invented. |
-| 8.b `valid_until` | seller-set | `validate` | `derived_by_profile` CanonicalProposal:/expires_at (draft): Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline. | `derived_by_profile` CanonicalProposal:/expires_at (draft): Draft expires_at is a freshness deadline, projected as the offer window end and labelled so. |
+| 8.a `valid_from` | seller-set | `validate` | `opaque_preserved` : No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07). | `unsupported` : AdCP has no offer-start; omitted, not invented. |
+| 8.b `valid_until` | seller-set | `validate` | `derived_by_profile` CanonicalProposal:/expires_at (draft): Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline. | `derived_by_profile` CanonicalProposal:/expires_at (draft): Draft expires_at is a freshness deadline, projected as the offer window end and labelled so. |
 
 ### 9. `brief_ref` (proposal, §4.1, supplied)
 
@@ -217,12 +217,12 @@ OP pointer `/line_items/*/channel`. Authority: seller catalog. Effect: `required
 
 OP pointer `/line_items/*/properties`. Authority: seller catalog. Effect: `block_if_non_default`. Flags: OQ-1, #22, #2.
 
-*AdCP 3.3 beta (optional, gated):* 3.3 commercial_terms.definition_pins cover publisher-catalog references; must be resolved before finalize/accept when negotiated at 3.3.
+*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 commercial_terms.definition_pins are required (not optional) when a purchase carries a covered publisher-catalog reference on a 3.3 session; v0.1 negotiates 3.2 only until it can author and verify them.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `derived_by_profile` | /commercial_terms/purchases/0/product_id | The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected. |
-| AdCP → OP | `derived_by_profile` | /commercial_terms/purchases/0/product_id | Emitted as a bare value (OP seller-set collapse), never as an invented available[] option space. |
+| OP → AdCP | `derived_by_profile` | /commercial_terms/purchases/0/product_id | Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected. |
+| AdCP → OP | `derived_by_profile` | /commercial_terms/purchases/0/product_id | From the configured product's enforced terms, emitted as a bare value (OP seller-set collapse), never as an invented available[] option space. |
 
 ### 20. `content_detail` (line_item, §5.2, seller-set)
 
@@ -235,22 +235,22 @@ OP pointer `/line_items/*/content_detail`. Authority: seller. Effect: `preserve`
 
 ### 21. `environments` (line_item, §5.2, selectable)
 
-OP pointer `/line_items/*/environments`. Authority: seller. Effect: `block_if_non_default`. Flags: OQ-1, OQ-7.
+OP pointer `/line_items/*/environments`. Authority: seller. Effect: `validate`. Flags: OQ-1, OQ-7.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `opaque_preserved` | — | Enum is unvalidated (OQ-7). Checked only for equality with the included default. |
+| OP → AdCP | `opaque_preserved` | — | Enum is unvalidated (OQ-7). If present, the configured product must enforce the included value exactly (D-12), else blocks. |
 | AdCP → OP | `unsupported` | — | No equivalent AdCP field; not inferred from product metadata. |
 
 ### 22. `audiences` (line_item, §5.3, selectable)
 
-OP pointer `/line_items/*/audiences`. Authority: seller + data owner. Effect: `block_if_non_default`. Flags: OQ-1, OQ-2, #2.
+OP pointer `/line_items/*/audiences`. Authority: seller + data owner. Effect: `validate`. Flags: OQ-1, OQ-2, #2.
 
-*AdCP 3.3 beta (optional, gated):* 3.3 definition_pins cover data-provider signals.
+*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 definition_pins are required for covered data-provider signals on a 3.3 session (see row 19).
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `opaque_preserved` | — | Audience data, permissions and catalog_ref resolution are out of v0.1. Default audience must already be part of the configured product. |
+| OP → AdCP | `opaque_preserved` | — | Audience data, permissions and catalog_ref resolution are out of v0.1. If present, the configured product must enforce the included audience exactly (D-12), else blocks. |
 | AdCP → OP | `unsupported` | — | AdCP signals/targeting are not mapped in v0.1. |
 
 ### 23. `addressable_scale` (line_item, §5.3, derived)
@@ -264,11 +264,11 @@ OP pointer `/line_items/*/addressable_scale`. Authority: seller (recomputed). Ef
 
 ### 24. `activation_route` (line_item, §5.3, selectable)
 
-OP pointer `/line_items/*/activation_route`. Authority: seller. Effect: `block_if_non_default`. Flags: OQ-1, #2.
+OP pointer `/line_items/*/activation_route`. Authority: seller. Effect: `validate`. Flags: OQ-1, #2.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `opaque_preserved` | — | clean_room / id_partner are not connectors. |
+| OP → AdCP | `opaque_preserved` | — | clean_room / id_partner are not connectors. If present, must be enforced by the configured product (D-12), else blocks. |
 | AdCP → OP | `unsupported` | — | No AdCP source. |
 
 ### 25. `buyer_supplied` (line_item, §5.3, supplied)
@@ -285,13 +285,13 @@ OP pointer `/line_items/*/buyer_supplied`. Authority: see leaves. Effect: `see l
 
 ### 26. `formats` (line_item, §5.4, selectable)
 
-OP pointer `/line_items/*/formats`. Authority: seller catalog + format registry. Effect: `block_if_non_default`. Flags: OQ-1, OQ-4.
+OP pointer `/line_items/*/formats`. Authority: seller catalog + format registry. Effect: `validate`. Flags: OQ-1, OQ-4.
 
-*AdCP 3.3 beta (optional, gated):* 3.3 definition_pins cover publisher-catalog format options.
+*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 definition_pins are required for covered publisher-catalog format options on a 3.3 session (see row 19).
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `derived_by_profile` | /commercial_terms/purchases/0/format_option_refs | Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4). |
+| OP → AdCP | `derived_by_profile` | /commercial_terms/purchases/0/format_option_refs | Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4). |
 | AdCP → OP | `derived_by_profile` | /commercial_terms/purchases/0/format_option_refs | Reverse lookup through the same table; emitted as a bare value. |
 
 ### 27. `specs` (line_item, §5.4, seller-set)
@@ -350,25 +350,25 @@ OP pointer `/line_items/*/approval`. Authority: seller. Effect: `preserve`.
 
 ### 33. `production` (line_item, §5.4, selectable)
 
-OP pointer `/line_items/*/production`. Authority: seller. Effect: `block_if_non_default`. Flags: OQ-1.
+OP pointer `/line_items/*/production`. Authority: seller. Effect: `validate`. Flags: OQ-1.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `unsupported` | — | Custom production options carry flat costs and lead times; out of v0.1. |
+| OP → AdCP | `unsupported` | — | Custom production options carry flat costs and lead times; out of v0.1. If present, must be enforced by the configured product (D-12), else blocks. |
 | AdCP → OP | `unsupported` | — | No AdCP source. |
 
 ### 34. `geo` (line_item, §5.5, settable)
 
-OP pointer `/line_items/*/geo`. Authority: buyer within seller bounds. Effect: `block_if_non_default`. Flags: OQ-1.
+OP pointer `/line_items/*/geo`. Authority: buyer within seller bounds. Effect: `validate`. Flags: OQ-1.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `opaque_preserved` | — | Settable bounds are seller declarations. A buyer value needs a typed code mapping to targeting_overlay; out of v0.1. |
+| OP → AdCP | `opaque_preserved` | — | A bare value (seller-set) must be enforced exactly by the configured product (D-12), else blocks. Bounds without a chosen value are ambiguous (A-6) and block. A buyer value needs a typed targeting_overlay mapping; out of v0.1. |
 | AdCP → OP | `unsupported` | /commercial_terms/purchases/0/targeting_overlay | targeting_overlay present on a proposal blocks the executable projection in v0.1. |
 
 ### 35. `device` (line_item, §5.5, settable)
 
-OP pointer `/line_items/*/device`. Authority: buyer within seller bounds. Effect: `block_if_non_default`. Flags: OQ-1.
+OP pointer `/line_items/*/device`. Authority: buyer within seller bounds. Effect: `validate`. Flags: OQ-1.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
@@ -377,11 +377,11 @@ OP pointer `/line_items/*/device`. Authority: buyer within seller bounds. Effect
 
 ### 36. `daypart` (line_item, §5.5, settable)
 
-OP pointer `/line_items/*/daypart`. Authority: buyer within seller bounds. Effect: `block_if_non_default`. Flags: OQ-1.
+OP pointer `/line_items/*/daypart`. Authority: buyer within seller bounds. Effect: `validate`. Flags: OQ-1.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `opaque_preserved` | — | Needs timezone and boundary rules. |
+| OP → AdCP | `opaque_preserved` | — | As geo; a buyer value also needs timezone and boundary rules. |
 | AdCP → OP | `unsupported` | /commercial_terms/purchases/0/targeting_overlay | As geo. |
 
 ### 37. `frequency_cap` (line_item, §5.5, settable)
@@ -482,7 +482,7 @@ OP pointer `/line_items/*/commitment_bounds`. Authority: see leaves. Effect: `se
 
 | Leaf | Marker | Effect | OP → AdCP | AdCP → OP |
 |---|---|---|---|---|
-| 47.a `min_budget, max_budget` | seller-set | `validate` | `derived_by_profile` CanonicalProposal:/total_budget_guidance/min,max: Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance). | `derived_by_profile` CanonicalProposal:/total_budget_guidance/min,max: Guidance band -> bounds, labelled as seller guidance. |
+| 47.a `min_budget, max_budget` | seller-set | `validate` | `unsupported` : Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope. | `unsupported` : AdCP 3.2 has no commitment envelope. total_budget_guidance goes to ext.nfa_op_adcp.total_budget_guidance, never to commitment_bounds; bounds need explicit seller authority. |
 | 47.b `min_impressions, max_impressions` | seller-set | `block_if_present` | `unsupported` : Units commitments are out of v0.1 (spend basis only). | `unsupported` : No AdCP source. |
 
 ### 48. `commitment` (line_item, §5.6, settable)
@@ -494,8 +494,8 @@ OP pointer `/line_items/*/commitment`. Authority: see leaves. Effect: `see leave
 | 48.a `basis` | settable (REQUIRED) | `required` | `derived_by_profile` : Only `spend` is executable; `units` blocks. | `derived_by_profile` : Always `spend`. |
 | 48.b `amount` | settable (REQUIRED) | `required` | `derived_by_profile` /commercial_terms/total_budget/amount \| refine:/refinements/0/constraints/total_budget: Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend. | `exact` /commercial_terms/total_budget/amount: Same value. |
 | 48.c `currency` | settable (REQUIRED when spend) | `required` | `exact` /commercial_terms/total_budget/currency: Must equal pricing currency. | `exact` /commercial_terms/total_budget/currency: Same. |
-| 48.d `flight_start` | settable (REQUIRED) | `required` | `derived_by_profile` /commercial_terms/start_time, /commercial_terms/purchases/0/start_time: Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing. | `exact` /commercial_terms/start_time: `asap` cannot be projected; it blocks. |
-| 48.e `flight_end` | settable (REQUIRED) | `required` | `derived_by_profile` /commercial_terms/end_time, /commercial_terms/purchases/0/end_time: As flight_start; must be after flight_start. | `exact` /commercial_terms/end_time: Same. |
+| 48.d `flight_start` | settable (REQUIRED) | `required` | `derived_by_profile` /commercial_terms/start_time, /commercial_terms/purchases/0/start_time: Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing. | `exact` /commercial_terms/purchases/0/start_time: From the purchase's resolved start (single purchase); the MediaBuy window goes to ext.nfa_op_adcp.media_buy_window; a purchase outside it blocks. `asap` cannot be projected; it blocks. |
+| 48.e `flight_end` | settable (REQUIRED) | `required` | `derived_by_profile` /commercial_terms/end_time, /commercial_terms/purchases/0/end_time: As flight_start; must be after flight_start. | `exact` /commercial_terms/purchases/0/end_time: From the purchase's resolved end, as flight_start. |
 | 48.f `derived_units` | derived | `preserve` | `forbidden` /commercial_terms/purchases/0/impressions: Informative estimate; never written to impressions. | `unsupported` : Omitted in v0.1 to avoid an unratified rounding rule. |
 | 48.g `idempotency_key` | settable (REQUIRED) | `required` | `derived_by_profile` bridge command key: Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider. | `derived_by_profile` bridge command key: The key of the bridge command that produced the commitment. |
 
@@ -510,7 +510,7 @@ OP pointer `/line_items/*/hold_status`. Authority: see leaves. Effect: `see leav
 | 49.a `hold_available` | requestable | `validate` | `derived_by_profile` capabilities: 3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt. | `derived_by_profile` : True only when the connector advertises finalize with inventory-hold semantics. |
 | 49.b `hold_duration` | requestable | `validate` | `unsupported` : A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta). | `unsupported` : Not derivable from expires_at alone. |
 | 49.c `hold_scope` | requestable | `validate` | `derived_by_profile` : `line_item` and `proposal` coincide in a single-line profile; any other case blocks. | `derived_by_profile` : `proposal`. |
-| 49.d `state` | requestable | `validate` | `derived_by_profile` refine:/refinements/0/action = finalize: `requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself. | `derived_by_profile` CanonicalProposal:/proposal_status: committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. A terms-only commitment (3.3 beta) MUST NOT become `held`. Mapping decline -> `released` is unresolved (D-08). |
+| 49.d `state` | requestable | `validate` | `derived_by_profile` refine:/refinements/0/action = finalize: `requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself. | `derived_by_profile` CanonicalProposal:/proposal_status: committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. accepted -> `converted` only with the acceptance-evidence check that also gates `agreed`. A terms-only commitment (3.3 beta) MUST NOT become `held`. A decline keeps the last observed state (D-08). |
 | 49.e `hold_expires_at` | requestable | `validate` | `forbidden` : Never authored by a buyer or the bridge. | `derived_by_profile` CanonicalProposal:/expires_at (committed): Committed expires_at is the hold deadline in 3.2. |
 
 ### 50. `min_spend` (line_item, §5.6, seller-set)
@@ -636,7 +636,7 @@ OP pointer `/line_items/*/transaction_mechanism`. Authority: seller. Effect: `bl
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `derived_by_profile` | operation: accept_proposal | Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11). |
+| OP → AdCP | `derived_by_profile` | operation: accept_proposal | Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11). |
 | AdCP → OP | `derived_by_profile` | — | Bare value `DIRECT_IO`. |
 
 ### 64. `serving_mode` (line_item, §5.9, seller-set)
@@ -762,5 +762,6 @@ Covering all 71 OpenProposal rows does not prove the AdCP side is complete. Ever
 | `/commercial_terms/invoice_recipient, /purchase_order_ref, /agency_estimate_number, /advertiser_industry` | `opaque_preserved` | Buyer-side administrative data; kept in source record. |
 | `/commercial_terms/source_feed_version, /source_pricing_version` | `extension` | Provenance in ext.nfa_op_adcp. |
 | `/commercial_terms/purchases/0/budget, /min_spend_target, /optimization_goals, /catalog_ids, /audience_evidence_*` | `unsupported` | Blocks if present. |
-| `/commercial_terms/definition_pins (3.3 beta)` | `unsupported` | v0.1 baseline is 3.2; a 3.3 session with pins requires the definition-pin capability flag. |
+| `/commercial_terms/definition_pins (3.3.0-beta.0)` | `unsupported` | Required on 3.3 sessions for covered references, so not a flag. v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only. |
+| `/total_budget_guidance` | `extension` | Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds. |
 | `/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3 beta)` | `unsupported` | Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists. |
