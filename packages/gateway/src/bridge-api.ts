@@ -1,35 +1,56 @@
 // Direction B ingress: the private Bridge API (/bridge/v1/*), a project interface, not an IAB or AdCP endpoint. A
 // Bridge Profile client sends OpenProposal artifacts and commands; the bridge calls a native AdCP seller over MCP with
 // its own credential (the client's token never crosses that boundary) and keeps the seller's snapshots as authority.
-import { createHash } from "node:crypto";
+//
+// Durability (build prompt §7): every dispatch is recorded as intent plus an outbox row in one transaction before the
+// network call; the row is marked sent before the call and settled in one transaction after it. A crash at any point
+// leaves an open outbox row that recover() finishes: a row never sent is sent; a row that may have been sent is
+// reconciled (task status, exact replay with the same key, get_media_buys), never re-executed under a new key.
+import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import {
   buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, compatibilityReport,
   evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
 import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
-import type { BridgeProposalRecord, OperationRecord, OperationStatus, PostConditionRecord, Store } from "./store.ts";
-
-export interface BridgeApiConfig {
-  now: () => string;
-  store: Store;
-  /** Bridge API bearer token -> principal. Generated at startup; never stored in the repository. */
-  tokens: Map<string, string>;
-  principals: Record<string, { account: { account_id: string }; brand: { domain: string } }>;
-  /** The native AdCP seller this connector reaches, with the gateway's own MCP client. */
-  seller: { seller_id: string; endpoint: string; client: SellerClient };
-  /** Verified context: identity map, catalog for the seller's products, format map, seller capabilities. */
-  context: Omit<BridgeContext, "evaluated_at" | "buyer" | "brief_text">;
-}
+import type { BridgeProposalRecord, OperationRecord, OperationStatus, OutboxRow, PostConditionRecord, Store } from "./store.ts";
 
 /** The connector's view of a seller: an AdCP tool call that returns the typed response body (AdcpClient implements it). */
 export interface SellerClient {
   call(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
 }
 
+export type Role = "buyer" | "seller" | "operator";
+/** A Bridge API principal. `role` defaults to buyer. */
+export interface Principal { role?: Role; account?: { account_id: string }; brand?: { domain: string } }
+
+/** FAULT INJECTION for local tests only: the process dies at this point in the dispatch path. */
+export type CrashPoint = "before_dispatch" | "after_dispatch" | "after_remote_effect";
+export class SimulatedCrash extends Error {}
+
+export interface BridgeApiConfig {
+  now: () => string;
+  store: Store;
+  /** Bridge API bearer token -> principal. Generated at startup; never stored in the repository. */
+  tokens: Map<string, string>;
+  principals: Record<string, Principal>;
+  /** The native AdCP seller this connector reaches, with the gateway's own MCP client. */
+  seller: { seller_id: string; endpoint: string; client: SellerClient };
+  /** Verified context: identity map, catalog for the seller's products, format map, seller capabilities. */
+  context: Omit<BridgeContext, "evaluated_at" | "buyer" | "brief_text">;
+  /** A dispatch with no answer within this many milliseconds is an unknown outcome (default 10 000). */
+  dispatch_timeout_ms?: number;
+  /** Local tests only. */
+  faults?: { crash?: CrashPoint };
+}
+
 const KEY = /^[A-Za-z0-9_.:-]{16,255}$/;
-type Reply = { status: number; body: unknown };
+const CONFIDENTIAL = ["seller_rate", "floor"];
+const UNSETTLED: OperationStatus[] = ["DISPATCH_PENDING", "DISPATCHED", "OUTCOME_UNKNOWN", "RECONCILING"];
+/** `pending`: the reply describes an unsettled operation; the idempotency claim stays open until it settles. */
+type Reply = { status: number; body: unknown; pending?: boolean };
 const err = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): Reply => ({ status, body: { error: { code, message, ...extra } } });
+const newId = (prefix: string) => `${prefix}_${randomBytes(8).toString("hex")}`;
 
 function readJson(req: IncomingMessage, limit = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -49,51 +70,45 @@ function readJson(req: IncomingMessage, limit = 1024 * 1024): Promise<unknown> {
 export class BridgeApi {
   private readonly cfg: BridgeApiConfig;
   private readonly policy = new Policy(manifest);
-  private seq = 0;
-
   constructor(cfg: BridgeApiConfig) {
     this.cfg = cfg;
   }
 
-  private id(prefix: string): string {
-    this.seq += 1;
-    return `${prefix}_${String(this.seq).padStart(4, "0")}`;
+  /** Fires once, then disarms. Read live, so a test can arm it after setup. */
+  private maybeCrash(point: CrashPoint) {
+    if (this.cfg.faults?.crash !== point) return;
+    delete this.cfg.faults.crash;
+    throw new SimulatedCrash(`simulated crash at ${point}`);
   }
 
   private ctx(principal: string, briefText: Record<string, string> = {}): BridgeContext {
-    const p = this.cfg.principals[principal]!;
-    return { ...this.cfg.context, evaluated_at: this.cfg.now(), buyer: { account: p.account, brand: p.brand, authenticated: true }, brief_text: briefText } as BridgeContext;
+    const p = this.cfg.principals[principal];
+    return { ...this.cfg.context, evaluated_at: this.cfg.now(), buyer: { account: p?.account, brand: p?.brand, authenticated: true }, brief_text: briefText } as BridgeContext;
   }
 
-  /** Downstream identity for one logical command: stable across client retries (D-14). */
-  private command(principal: string, clientKey: string): BridgeCommand {
-    return { command_id: createHash("sha256").update(`${principal}\u0000${clientKey}`).digest("hex"), principal, provider: this.cfg.seller.endpoint };
+  /** Downstream identity for one logical command: stable across client retries and restarts (D-14). */
+  private command(principal: string, logicalKey: string): BridgeCommand {
+    return { command_id: createHash("sha256").update(`${principal}\u0000${logicalKey}`).digest("hex"), principal, provider: this.cfg.seller.endpoint };
   }
 
-  private record(op: Omit<OperationRecord, "operation_id" | "at" | "evidence" | "post_conditions" | "source_digest" | "tool"> & Partial<Pick<OperationRecord, "post_conditions" | "source_digest" | "tool">>): OperationRecord {
-    const full: OperationRecord = { post_conditions: [], source_digest: null, tool: null, ...op, operation_id: this.id("op"), at: this.cfg.now(), evidence: "fixture" };
-    this.cfg.store.putOperation(full);
-    return full;
+  private newOp(partial: Partial<OperationRecord> & Pick<OperationRecord, "principal" | "command" | "status">): OperationRecord {
+    return {
+      operation_id: newId("op"), bridge_proposal_id: null, tool: null, dispatched: false, evidence: "fixture", request: null, response: null,
+      report: null, post_conditions: [], source_digest: null, post_condition_failures: [], at: this.cfg.now(), ...partial,
+    };
   }
 
-  /** Dispatch a pre-validated request. A transport failure is an unknown outcome, never a rejection (D-15). */
-  private async dispatch(tool: string, build: RequestBuild): Promise<{ status: OperationStatus; response: Record<string, unknown> | null }> {
-    if (!build.request) return { status: "REJECTED_PRE_DISPATCH", response: null };
-    try {
-      const response = await this.cfg.seller.client.call(tool, build.request);
-      return { status: response.status === "failed" ? "REJECTED_BY_UPSTREAM" : "CONFIRMED", response };
-    } catch (e) {
-      return { status: "OUTCOME_UNKNOWN", response: { transport_error: (e as Error).message } };
-    }
+  private async wrapperOf(artifactId: string): Promise<Wrapper | undefined> {
+    return (await this.cfg.store.getArtifact(artifactId))?.parsed as Wrapper | undefined;
   }
 
-  private view(rec: BridgeProposalRecord, snapshot: Record<string, unknown>, principal: string) {
-    const w = rec.wrapper as { proposal: Record<string, unknown>; line_items: Record<string, unknown>[] };
-    const li = w.line_items[0] ?? {};
+  private async view(rec: BridgeProposalRecord, snapshot: Record<string, unknown>, principal: string) {
+    const w = ((await this.wrapperOf(rec.artifact_id)) ?? {}) as { proposal?: Record<string, unknown>; line_items?: Record<string, unknown>[] };
+    const li = w.line_items?.[0] ?? {};
     const ctx: BridgeContext = {
       ...this.ctx(principal),
       bridge_records: { [String(snapshot.proposal_id)]: {
-        adcp_proposal_id: String(snapshot.proposal_id), op_proposal_id: String(w.proposal.proposal_id), brief_ref: w.proposal.brief_ref as string | undefined,
+        adcp_proposal_id: String(snapshot.proposal_id), op_proposal_id: String(w.proposal?.proposal_id), brief_ref: w.proposal?.brief_ref as string | undefined,
         commitment_idempotency_key: (li.commitment as Record<string, unknown> | undefined)?.idempotency_key as string | undefined, correlation_id: li.correlation_id as string | undefined,
       } },
       acceptance_records: rec.state === "accepted" ? [String(snapshot.proposal_id)] : [],
@@ -102,21 +117,21 @@ export class BridgeApi {
     return compatibilityReport(ev, { ctx, operation: "inspect" });
   }
 
-  /** Effectful POSTs need a caller key: exact replay returns the stored reply; a changed payload conflicts (D-14). */
-  private async idempotent(principal: string, req: IncomingMessage, path: string, body: unknown, run: () => Promise<Reply>): Promise<Reply & { replayed?: boolean }> {
+  /**
+   * Effectful POSTs need a caller key: exact replay returns the stored reply; a changed payload conflicts (D-14). The
+   * claim is durable. A reply about an unsettled operation leaves it open; recovery completes it once the operation settles.
+   */
+  private async idempotent(principal: string, req: IncomingMessage, path: string, body: unknown, run: (scope: string) => Promise<Reply>): Promise<Reply & { replayed?: boolean }> {
     const key = String(req.headers["idempotency-key"] ?? "");
     if (!KEY.test(key)) return err(400, "bridge.idempotency_key_required", "Send an Idempotency-Key header of 16-255 characters from [A-Za-z0-9_.:-].");
     const scope = JSON.stringify([principal, key]);
     const fingerprint = createHash("sha256").update(jcs([req.method, path, body])).digest("hex");
-    const prior = this.cfg.store.getIdempotency(scope);
-    if (prior) {
-      if (prior.fingerprint !== fingerprint) return err(409, "bridge.idempotency_conflict", "This Idempotency-Key was used with a different request.");
-      if (prior.status === 0) return err(409, "bridge.idempotency_in_flight", "The first request with this key is still running; retry later with the same key.");
-      return { status: prior.status, body: prior.body, replayed: true };
-    }
-    this.cfg.store.putIdempotency(scope, { fingerprint, status: 0, body: null }); // claim before any await
-    const reply = await run();
-    this.cfg.store.putIdempotency(scope, { fingerprint, status: reply.status, body: reply.body });
+    const claim = await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now());
+    if (claim.kind === "conflict") return err(409, "bridge.idempotency_conflict", "This Idempotency-Key was used with a different request.");
+    if (claim.kind === "in_flight") return err(409, "bridge.idempotency_in_flight", "The first request with this key has not settled; retry later with the same key.", claim.operation_id ? { operation_id: claim.operation_id } : {});
+    if (claim.kind === "replay") return { status: claim.status, body: claim.body, replayed: true };
+    const reply = await run(scope); // a SimulatedCrash propagates and leaves the claim open, as a real crash would
+    if (!reply.pending) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
     return reply;
   }
 
@@ -126,30 +141,49 @@ export class BridgeApi {
     };
     const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
     const principal = token ? this.cfg.tokens.get(token) : undefined;
-    if (!principal || !this.cfg.principals[principal]) return send(err(401, "bridge.unauthenticated", "A valid bearer token is required."));
+    const who = principal ? this.cfg.principals[principal] : undefined;
+    if (!principal || !who) return send(err(401, "bridge.unauthenticated", "A valid bearer token is required."));
+    const role: Role = who.role ?? "buyer";
     const path = (req.url ?? "").split("?")[0] ?? "";
     let body: Record<string, any> = {};
     if (req.method === "POST") {
       try { body = (await readJson(req)) as Record<string, any>; } catch { return send(err(400, "bridge.invalid_json", "The request body is not valid JSON.")); }
     }
+    const need = (...roles: Role[]) => (roles.includes(role) ? undefined : err(403, "bridge.forbidden", `This route needs the ${roles.join(" or ")} role.`));
+    const key = String(req.headers["idempotency-key"] ?? "");
     try {
+      let m: RegExpExecArray | null;
       if (req.method === "GET" && path === "/bridge/v1/capabilities") return send(this.capabilities());
-      if (req.method === "POST" && path === "/bridge/v1/artifacts") return send(this.ingest(principal, body));
-      if (req.method === "POST" && path === "/bridge/v1/projections") return send(this.project(principal, body));
-      if (req.method === "POST" && path === "/bridge/v1/proposals") return send(await this.idempotent(principal, req, path, body, () => this.create(principal, body, String(req.headers["idempotency-key"]))));
-      let m = /^\/bridge\/v1\/proposals\/([^/]+)\/commands$/.exec(path);
-      if (req.method === "POST" && m) return send(await this.idempotent(principal, req, path, body, () => this.commandOn(principal, m![1]!, body)));
-      m = /^\/bridge\/v1\/operations\/([^/]+)\/reconcile$/.exec(path);
-      if (req.method === "POST" && m) return send(await this.idempotent(principal, req, path, body, () => this.reconcile(principal, m![1]!)));
-      m = /^\/bridge\/v1\/proposals\/([^/]+)$/.exec(path);
-      if (req.method === "GET" && m) return send(this.readProposal(principal, m[1]!));
-      m = /^\/bridge\/v1\/operations\/([^/]+)$/.exec(path);
-      if (req.method === "GET" && m) {
-        const op = this.cfg.store.getOperation(m[1]!);
-        return send(op && op.principal === principal ? { status: 200, body: op } : err(404, "bridge.not_found", "No such operation."));
+      if (req.method === "POST" && path === "/bridge/v1/artifacts") return send(need("buyer", "seller") ?? (await this.ingest(principal, role, body)));
+      if (req.method === "POST" && path === "/bridge/v1/projections") return send(need("buyer", "seller") ?? (await this.project(principal, body)));
+      if (req.method === "POST" && path === "/bridge/v1/proposals") return send(need("buyer") ?? (await this.idempotent(principal, req, path, body, (scope) => this.create(principal, body, key, scope))));
+      if (req.method === "POST" && (m = /^\/bridge\/v1\/proposals\/([^/]+)\/commands$/.exec(path))) {
+        const id = m[1]!;
+        return send(need("buyer") ?? (await this.idempotent(principal, req, path, body, (scope) => this.commandOn(principal, id, body, scope))));
+      }
+      if (req.method === "POST" && (m = /^\/bridge\/v1\/operations\/([^/]+)\/reconcile$/.exec(path))) {
+        const id = m[1]!;
+        return send(need("buyer", "operator") ?? (await this.idempotent(principal, req, path, body, () => this.reconcileRoute(principal, role, id))));
+      }
+      if (req.method === "GET" && (m = /^\/bridge\/v1\/proposals\/([^/]+)$/.exec(path))) return send(await this.readProposal(principal, role, m[1]!));
+      if (req.method === "GET" && (m = /^\/bridge\/v1\/operations\/([^/]+)$/.exec(path))) {
+        const op = await this.cfg.store.getOperation(m[1]!);
+        return send(op && (op.principal === principal || role === "operator") ? { status: 200, body: op } : err(404, "bridge.not_found", "No such operation."));
+      }
+      if (req.method === "GET" && path === "/bridge/v1/operator/operations") {
+        return send(need("operator") ?? { status: 200, body: { operations: await this.cfg.store.operationsByStatus([...UNSETTLED, "MANUAL_REVIEW_REQUIRED"]) } });
+      }
+      if (req.method === "POST" && path === "/bridge/v1/operator/recover") return send(need("operator") ?? { status: 200, body: await this.recover() });
+      if (req.method === "POST" && (m = /^\/bridge\/v1\/operator\/operations\/([^/]+)\/resolve$/.exec(path))) {
+        const id = m[1]!;
+        return send(need("operator") ?? (await this.idempotent(principal, req, path, body, () => this.resolve(principal, id, body))));
       }
       return send(err(404, "bridge.not_found", "No such route."));
     } catch (e) {
+      if (e instanceof SimulatedCrash) {
+        res.destroy(); // the process "died" mid-request: no reply reaches the client
+        return;
+      }
       return send(err(500, "bridge.internal", (e as Error).message));
     }
   }
@@ -158,71 +192,69 @@ export class BridgeApi {
     const caps = this.cfg.context.seller_capabilities;
     return { status: 200, body: {
       api: "nfa-op-adcp bridge API v1 (project interface, not an IAB or AdCP endpoint)", profile_id: PROFILE_ID, mapping_version: manifest.manifest_version,
-      operations: ["artifacts", "projections", "proposals", "commands:revise", "commands:finalize", "commands:accept", "commands:decline"],
-      store: { durable: this.cfg.store.durable }, evidence: "fixture",
+      operations: ["artifacts", "projections", "proposals", "commands:revise", "commands:finalize", "commands:accept", "commands:decline", "operations:reconcile", "operator:operations", "operator:recover", "operator:resolve"],
+      roles: ["buyer", "seller", "operator"], store: { durable: this.cfg.store.durable }, evidence: "fixture",
       sellers: [{ seller_id: this.cfg.seller.seller_id, adcp_version: caps?.adcp_version, lifecycle_tools: caps?.lifecycle_tools, supported_dimensions: caps?.supported_dimensions }],
     } };
   }
 
-  private ingest(principal: string, body: Record<string, any>): Reply {
+  /** Rules 42 and 45 (reject_input): only the seller may submit its net rate or floor. They never reach a buyer view (D-17). */
+  private async ingest(principal: string, role: Role, body: Record<string, any>): Promise<Reply> {
     if (typeof body.content !== "string") return err(400, "bridge.artifact_rejected", "Send the artifact as a UTF-8 string in `content`.");
     const r = ingestArtifact({
       bytes: new TextEncoder().encode(body.content), content_type: String(body.content_type ?? ""), source: body.source ?? { protocol: "openproposal", version: "3.0-draft-1" },
       retrieved_at: this.cfg.now(), retrieved_from: "bridge-api:/bridge/v1/artifacts", authenticated_source: principal,
     });
     if (!r.ok) return err(422, "bridge.artifact_rejected", "The artifact was refused.", { reasons: r.reasons, artifact_id: r.artifact_id });
-    this.cfg.store.putArtifact(r.artifact, r.parsed);
+    if (role !== "seller") {
+      const items = ((r.parsed as Wrapper).line_items ?? []) as Record<string, any>[];
+      const found = items.flatMap((li, i) => ((li.pricing ?? []) as Record<string, unknown>[]).flatMap((p, j) => CONFIDENTIAL.filter((k) => k in p).map((k) => ({ pointer: `/line_items/${i}/pricing/${j}/${k}`, rule: k === "seller_rate" ? "42" : "45" }))));
+      if (found.length) return err(422, "bridge.field_not_permitted", "Only the seller may submit seller_rate or floor (rules 42 and 45).", { fields: found });
+    }
+    await this.cfg.store.putArtifact(r.artifact);
     return { status: 201, body: { artifact_id: r.artifact.artifact_id, byte_length: r.artifact.byte_length } };
   }
 
-  private wrapperOf(artifactId: unknown): Wrapper | undefined {
-    return this.cfg.store.getArtifact(String(artifactId))?.parsed as Wrapper | undefined;
-  }
-
   /** Pure projection for inspection: no seller call (operation `project`, dispatched false). */
-  private project(principal: string, body: Record<string, any>): Reply {
-    const w = this.wrapperOf(body.artifact_id);
-    const stored = this.cfg.store.getArtifact(String(body.artifact_id));
-    if (!w || !stored) return err(404, "bridge.not_found", "Unknown artifact_id.");
+  private async project(principal: string, body: Record<string, any>): Promise<Reply> {
+    const stored = await this.cfg.store.getArtifact(String(body.artifact_id));
+    if (!stored) return err(404, "bridge.not_found", "Unknown artifact_id.");
+    const w = stored.parsed as Wrapper;
     const ctx = this.ctx(principal, body.brief ? { [String((w.proposal ?? {}).brief_ref)]: String(body.brief) } : {});
     const ev = evaluateOp("projection", w, ctx, this.policy, "fixture");
-    const report = compatibilityReport(ev, { ctx, artifact: stored.artifact, source: { proposal: w.proposal ?? {}, line_item: (w.line_items?.[0] ?? {}) as Record<string, unknown> } });
-    return { status: 200, body: report };
+    return { status: 200, body: compatibilityReport(ev, { ctx, artifact: stored.artifact, source: { proposal: w.proposal ?? {}, line_item: (w.line_items?.[0] ?? {}) as Record<string, unknown> } }) };
   }
 
-  private async create(principal: string, body: Record<string, any>, clientKey: string): Promise<Reply> {
-    const stored = this.cfg.store.getArtifact(String(body.artifact_id));
-    const w = stored?.parsed as Wrapper | undefined;
-    if (!w || !stored) return err(404, "bridge.not_found", "Unknown artifact_id.");
-    const proposal = (w.proposal ?? {}) as Record<string, unknown>;
-    if (proposal.seller_id !== this.cfg.seller.seller_id) return err(422, "bridge.authority_missing", "No connector is configured for this seller_id.");
-    const ctx = this.ctx(principal, body.brief && proposal.brief_ref ? { [String(proposal.brief_ref)]: String(body.brief) } : {});
-    const build = buildRequestProposals(w, ctx, this.command(principal, clientKey));
-    const { status, response } = await this.dispatch("request_proposals", build);
-    const draft = (response?.proposals as Record<string, unknown>[] | undefined)?.[0];
-    if (status !== "CONFIRMED" || !draft) {
-      const op = this.record({ bridge_proposal_id: null, principal, command: "request", status: status === "CONFIRMED" ? "REJECTED_BY_UPSTREAM" : status, dispatched: status !== "REJECTED_PRE_DISPATCH", request: build.request, response, report: build.report, post_condition_failures: [] });
-      return { status: status === "OUTCOME_UNKNOWN" ? 502 : 422, body: { operation: op } };
+  /** Call the seller with a bounded wait. A timeout or transport failure is an unknown outcome, never a rejection (D-15). */
+  private async send(tool: string, request: Record<string, unknown>): Promise<{ status: OperationStatus; response: Record<string, unknown> | null }> {
+    const ms = this.cfg.dispatch_timeout_ms ?? 10_000;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const response = await Promise.race([
+        this.cfg.seller.client.call(tool, request),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms); }),
+      ]);
+      if (response.status === "submitted" && response.task_id) return { status: "RECONCILING", response };
+      return { status: response.status === "failed" ? "REJECTED_BY_UPSTREAM" : "CONFIRMED", response };
+    } catch (e) {
+      return { status: "OUTCOME_UNKNOWN", response: { transport_error: (e as Error).message } };
+    } finally {
+      clearTimeout(timer);
     }
-    const rec: BridgeProposalRecord = {
-      bridge_proposal_id: this.id("bp"), principal, artifact_id: stored.artifact.artifact_id, seller_id: this.cfg.seller.seller_id, wrapper: w,
-      revision: 1, snapshots: [draft], current_proposal_id: String(draft.proposal_id), state: "draft", operations: [],
-    };
-    const op = this.record({ bridge_proposal_id: rec.bridge_proposal_id, principal, command: "request", status, dispatched: true, request: build.request, response, report: build.report, post_condition_failures: [] });
-    rec.operations.push(op.operation_id);
-    this.cfg.store.putProposal(rec);
-    return { status: 201, body: { bridge_proposal_id: rec.bridge_proposal_id, revision: rec.revision, operation_id: op.operation_id, adcp_proposal_id: draft.proposal_id, view: this.view(rec, draft, principal) } };
   }
 
-  /** Interpret a seller response for a command: the same checks for a direct call and for a reconciliation. */
-  private settle(command: string, status: OperationStatus, response: Record<string, unknown> | null, post: PostConditionRecord[], sourceDigest: string | null, state: BridgeProposalRecord["state"]) {
+  /** Interpret a seller response for a command: the same checks for a direct call, a task result and a reconciliation. */
+  private interpret(command: string, status: OperationStatus, response: Record<string, unknown> | null, post: PostConditionRecord[], sourceDigest: string | null, state: BridgeProposalRecord["state"]) {
     let final: OperationStatus = status;
     let failures: string[] = [];
     let next: Record<string, unknown> | undefined;
     let nextState = state;
     if (status === "CONFIRMED" && response) {
       const result = (response.results as Record<string, any>[] | undefined)?.[0];
-      if (command === "revise") {
+      if (command === "request") {
+        next = (response.proposals as Record<string, unknown>[] | undefined)?.[0];
+        if (!next) final = "REJECTED_BY_UPSTREAM";
+      } else if (command === "revise") {
         if (result?.outcome === "revised") next = result.proposals?.[0]; else final = "REJECTED_BY_UPSTREAM";
       } else if (command === "finalize") {
         if (result?.outcome === "finalized") { next = result.proposal; nextState = "committed"; } else final = "REJECTED_BY_UPSTREAM";
@@ -231,7 +263,7 @@ export class BridgeApi {
       } else if (command === "decline") {
         if (result?.outcome === "declined") nextState = "declined"; else final = "REJECTED_BY_UPSTREAM";
       }
-      if (final === "CONFIRMED" && command !== "decline") {
+      if (final === "CONFIRMED" && command !== "decline" && command !== "request") {
         failures = checkSuccessor(command === "accept" ? response : (next ?? {}), post, sourceDigest ?? undefined);
         if (failures.length) final = "SUCCESSOR_REJECTED";
       }
@@ -239,91 +271,220 @@ export class BridgeApi {
     return { final, failures, next, nextState };
   }
 
-  private apply(rec: BridgeProposalRecord, final: OperationStatus, next: Record<string, unknown> | undefined, nextState: BridgeProposalRecord["state"]) {
-    if (final !== "CONFIRMED") return;
-    if (next) { rec.snapshots.push(next); rec.current_proposal_id = String(next.proposal_id); }
-    rec.state = nextState;
-    rec.revision += 1;
+  private replyFor(rec: BridgeProposalRecord, op: OperationRecord, extra: Record<string, unknown> = {}): Reply {
+    const status = op.status === "CONFIRMED" ? 200 : op.status === "RECONCILING" ? 202 : UNSETTLED.includes(op.status) ? 502 : op.status === "MANUAL_REVIEW_REQUIRED" ? 503 : 422;
+    return { status, pending: UNSETTLED.includes(op.status) || op.status === "MANUAL_REVIEW_REQUIRED", body: { bridge_proposal_id: rec.bridge_proposal_id, revision: rec.revision, state: rec.state, operation: op, ...extra } };
   }
 
-  private async commandOn(principal: string, id: string, body: Record<string, any>): Promise<Reply> {
-    const rec = this.cfg.store.getProposal(id);
+  private async create(principal: string, body: Record<string, any>, clientKey: string, scope: string): Promise<Reply> {
+    const stored = await this.cfg.store.getArtifact(String(body.artifact_id));
+    if (!stored) return err(404, "bridge.not_found", "Unknown artifact_id.");
+    const w = stored.parsed as Wrapper;
+    const proposal = (w.proposal ?? {}) as Record<string, unknown>;
+    if (proposal.seller_id !== this.cfg.seller.seller_id) return err(422, "bridge.authority_missing", "No connector is configured for this seller_id.");
+    const ctx = this.ctx(principal, body.brief && proposal.brief_ref ? { [String(proposal.brief_ref)]: String(body.brief) } : {});
+    const build = buildRequestProposals(w, ctx, this.command(principal, clientKey));
+    if (!build.request) {
+      const op = this.newOp({ principal, command: "request", status: "REJECTED_PRE_DISPATCH", report: build.report });
+      await this.cfg.store.putOperation(op);
+      return { status: 422, body: { operation: op } };
+    }
+    // The record exists before dispatch, so recovery has somewhere to land the seller's draft.
+    const rec: BridgeProposalRecord = { bridge_proposal_id: newId("bp"), principal, artifact_id: stored.artifact.artifact_id, seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [] };
+    await this.cfg.store.insertProposal(rec);
+    const op = await this.dispatchDurably(rec, "request", "request_proposals", build, null, scope);
+    const after = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
+    if (op.status !== "CONFIRMED") return this.replyFor(after, op);
+    const draft = after.snapshots.at(-1)!;
+    return { status: 201, body: { bridge_proposal_id: after.bridge_proposal_id, revision: after.revision, operation_id: op.operation_id, adcp_proposal_id: draft.proposal_id, view: await this.view(after, draft, principal) } };
+  }
+
+  /**
+   * The durable dispatch path: intent, outbox row and the proposal's pending marker in one transaction (CAS on the
+   * revision); the row marked sent; the seller called; the outcome settled in one transaction.
+   */
+  private async dispatchDurably(rec: BridgeProposalRecord, command: string, tool: string, build: RequestBuild, sourceDigest: string | null, scope: string): Promise<OperationRecord> {
+    const op = this.newOp({
+      bridge_proposal_id: rec.bridge_proposal_id, principal: rec.principal, command, tool, status: "DISPATCH_PENDING",
+      request: build.request, report: build.report, post_conditions: build.post_conditions, source_digest: sourceDigest,
+    });
+    const row: OutboxRow = { outbox_id: newId("ob"), operation_id: op.operation_id, tool, request: build.request!, state: "pending", attempts: 0 };
+    const claimed: BridgeProposalRecord = { ...rec, pending_operation: op.operation_id, operations: [...rec.operations, op.operation_id] };
+    if (!(await this.cfg.store.recordIntent(op, row, claimed, rec.revision))) throw new Error("The proposal changed concurrently.");
+    await this.cfg.store.linkIdempotency(scope, op.operation_id);
+    this.maybeCrash("before_dispatch");
+    return this.sendRow(op, row);
+  }
+
+  /** Mark the row sent, call the seller, settle. Used for a first dispatch and for a row recovered unsent. */
+  private async sendRow(op: OperationRecord, row: OutboxRow, trail?: { strategy: string; result: string }): Promise<OperationRecord> {
+    await this.cfg.store.markSent(row.outbox_id);
+    const sent: OperationRecord = { ...op, status: "DISPATCHED", dispatched: true };
+    await this.cfg.store.putOperation(sent);
+    this.maybeCrash("after_dispatch");
+    const { status, response } = await this.send(row.tool, row.request);
+    this.maybeCrash("after_remote_effect");
+    return this.finish(sent, row.outbox_id, status, response, trail);
+  }
+
+  /** Settle an operation from a seller answer (direct, task result or reconciliation) and update its proposal. */
+  private async finish(op: OperationRecord, outboxId: string | null, status: OperationStatus, response: Record<string, unknown> | null, trail?: { strategy: string; result: string }): Promise<OperationRecord> {
+    const rec = op.bridge_proposal_id ? await this.cfg.store.getProposal(op.bridge_proposal_id) : undefined;
+    if (!rec) throw new Error(`operation ${op.operation_id} has no proposal`);
+    const { final, failures, next, nextState } = this.interpret(op.command, status, response, op.post_conditions, op.source_digest, rec.state);
+    const settled: OperationRecord = {
+      ...op, status: final, response, post_condition_failures: failures,
+      ...(final === "RECONCILING" && response?.task_id ? { task_id: String(response.task_id) } : {}),
+      ...(trail ? { reconciliation: [...(op.reconciliation ?? []), { at: this.cfg.now(), ...trail }] } : {}),
+    };
+    const terminal = !UNSETTLED.includes(final) && final !== "MANUAL_REVIEW_REQUIRED";
+    const updated: BridgeProposalRecord = { ...rec };
+    if (terminal) {
+      delete updated.pending_operation;
+      if (final === "CONFIRMED") {
+        if (next) { updated.snapshots = [...rec.snapshots, next]; updated.current_proposal_id = String(next.proposal_id); }
+        updated.state = nextState;
+        updated.revision = rec.revision + 1;
+      }
+    }
+    if (!(await this.cfg.store.settle(settled, terminal ? outboxId : null, updated, rec.revision))) throw new Error("The proposal changed concurrently.");
+    if (terminal) {
+      const reply = this.replyFor(updated, settled);
+      await this.cfg.store.completeIdempotencyForOperation(settled.operation_id, reply.status, reply.body);
+    }
+    return settled;
+  }
+
+  private async commandOn(principal: string, id: string, body: Record<string, any>, scope: string): Promise<Reply> {
+    const rec = await this.cfg.store.getProposal(id);
     if (!rec || rec.principal !== principal) return err(404, "bridge.not_found", "No such proposal.");
-    if (rec.pending_unknown) return err(409, "bridge.outcome_unknown", `Operation ${rec.pending_unknown} has an unknown outcome; reconcile it before sending another command.`, { operation_id: rec.pending_unknown });
+    if (rec.pending_operation) return err(409, "bridge.outcome_unknown", `Operation ${rec.pending_operation} has not settled; reconcile it before sending another command.`, { operation_id: rec.pending_operation });
     if (body.expected_revision !== rec.revision) return err(409, "bridge.revision_conflict", `expected_revision ${String(body.expected_revision)} does not match the current revision ${rec.revision}.`, { revision: rec.revision });
     if (rec.state === "declined" || rec.state === "accepted") return err(409, "bridge.not_live", `The proposal is ${rec.state}.`);
-    const current = rec.snapshots[rec.snapshots.length - 1]!;
+    const wrapper = (await this.wrapperOf(rec.artifact_id))!;
+    const current = rec.snapshots.at(-1)!;
     const ctx = this.ctx(principal);
     const cmd = this.command(principal, `${id}:${String(body.command)}:${rec.revision}`);
     let build: RequestBuild;
     let tool: string;
     switch (body.command) {
-      case "revise": tool = "refine_proposals"; build = buildRefineProposals(rec.wrapper, { source_proposal_id: rec.current_proposal_id, action: "revise" }, ctx, cmd); break;
-      case "finalize": tool = "refine_proposals"; build = buildRefineProposals(rec.wrapper, { source_proposal_id: rec.current_proposal_id, action: "finalize" }, ctx, cmd); break;
+      case "revise": tool = "refine_proposals"; build = buildRefineProposals(wrapper, { source_proposal_id: rec.current_proposal_id, action: "revise" }, ctx, cmd); break;
+      case "finalize": tool = "refine_proposals"; build = buildRefineProposals(wrapper, { source_proposal_id: rec.current_proposal_id, action: "finalize" }, ctx, cmd); break;
       case "accept": tool = "accept_proposal"; build = buildAcceptProposal(current, ctx, cmd, rec.seller_id); break;
       case "decline": tool = "decline_proposals"; build = buildDeclineProposals(rec.current_proposal_id, String(body.reason ?? ""), body.detail, ctx, cmd, rec.seller_id); break;
       default: return err(400, "bridge.unknown_command", "command must be revise, finalize, accept or decline.");
     }
-    const { status, response } = await this.dispatch(tool, build);
-    const sourceDigest = String(current.terms_digest);
-    const { final, failures, next, nextState } = this.settle(String(body.command), status, response, build.post_conditions, sourceDigest, rec.state);
-    const op = this.record({
-      bridge_proposal_id: id, principal, command: String(body.command), tool, status: final, dispatched: status !== "REJECTED_PRE_DISPATCH",
-      request: build.request, response, report: build.report, post_conditions: build.post_conditions, source_digest: sourceDigest, post_condition_failures: failures,
-    });
-    rec.operations.push(op.operation_id);
-    if (final === "OUTCOME_UNKNOWN") rec.pending_unknown = op.operation_id; // block conflicting commands until reconciled
-    this.apply(rec, final, next, nextState);
-    if (!this.cfg.store.replaceProposal(rec, body.expected_revision)) return err(409, "bridge.revision_conflict", "The proposal changed concurrently.");
-    const httpStatus = final === "CONFIRMED" ? 200 : final === "OUTCOME_UNKNOWN" ? 502 : 422;
-    const snapshot = rec.snapshots[rec.snapshots.length - 1]!;
-    return { status: httpStatus, body: { bridge_proposal_id: id, revision: rec.revision, state: rec.state, operation: op, view: final === "CONFIRMED" ? this.view(rec, snapshot, principal) : undefined } };
+    if (!build.request) {
+      const op = this.newOp({ bridge_proposal_id: id, principal, command: String(body.command), tool, status: "REJECTED_PRE_DISPATCH", report: build.report });
+      await this.cfg.store.putOperation(op);
+      return { status: 422, body: { bridge_proposal_id: id, revision: rec.revision, state: rec.state, operation: op } };
+    }
+    const op = await this.dispatchDurably(rec, String(body.command), tool, build, String(current.terms_digest), scope);
+    const after = (await this.cfg.store.getProposal(id))!;
+    return this.replyFor(after, op, op.status === "CONFIRMED" ? { view: await this.view(after, after.snapshots.at(-1)!, principal) } : {});
   }
 
   /**
-   * Reconcile an OUTCOME_UNKNOWN operation (D-15, first step): re-send the exact stored request with the same derived
-   * key. Under the seller's idempotency contract this replays the original outcome instead of executing again; the
-   * result passes the same post-conditions as a direct call. No new key and no different method are ever tried.
+   * Reconcile one unsettled operation (D-15, D-29): poll its task if the seller answered `submitted`; otherwise resend
+   * the exact request with the same key, so the seller replays the original outcome; if the key is past the replay
+   * window, look an accept up with get_media_buys. Absence is not proof of failure: anything still undetermined goes to
+   * manual review. A new key is never tried.
    */
-  private async reconcile(principal: string, opId: string): Promise<Reply> {
-    const op = this.cfg.store.getOperation(opId);
-    if (!op || op.principal !== principal) return err(404, "bridge.not_found", "No such operation.");
-    if (op.status !== "OUTCOME_UNKNOWN" || !op.request || !op.tool) return err(409, "bridge.not_unknown", `Operation ${opId} is ${op.status}; only an unknown outcome is reconciled.`);
-    const rec = op.bridge_proposal_id ? this.cfg.store.getProposal(op.bridge_proposal_id) : undefined;
-    if (!rec || rec.pending_unknown !== opId) return err(409, "bridge.not_unknown", "The operation is not the proposal's pending unknown outcome.");
-    let status: OperationStatus;
-    let response: Record<string, unknown> | null;
-    try {
-      response = await this.cfg.seller.client.call(op.tool, op.request);
-      status = response.status === "failed" ? "REJECTED_BY_UPSTREAM" : "CONFIRMED";
-    } catch (e) {
-      return { status: 502, body: { operation: op, reconciliation: "still_unknown", detail: (e as Error).message } };
+  async reconcileOperation(opId: string): Promise<OperationRecord> {
+    const op = (await this.cfg.store.getOperation(opId))!;
+    const outboxId = (await this.cfg.store.openOutbox()).find((r) => r.operation_id === opId)?.outbox_id ?? null;
+    if (op.task_id) {
+      const r = await this.send("get_task_status", { task_id: op.task_id });
+      const t = r.response ?? {};
+      if (r.status === "CONFIRMED" && t.status === "completed") return this.finish(op, outboxId, "CONFIRMED", t.result as Record<string, unknown>, { strategy: "get_task_status", result: "completed" });
+      if (r.status === "CONFIRMED" && t.status === "failed") return this.finish(op, outboxId, "REJECTED_BY_UPSTREAM", t, { strategy: "get_task_status", result: "failed" });
+      return this.finish(op, outboxId, "RECONCILING", { ...op.response, task_id: op.task_id }, { strategy: "get_task_status", result: String(t.status ?? r.status) });
     }
-    const { final, failures, next, nextState } = this.settle(op.command, status, response, op.post_conditions, op.source_digest, rec.state);
-    const r = this.record({
-      bridge_proposal_id: rec.bridge_proposal_id, principal, command: `reconcile:${op.command}`, tool: op.tool, status: final, dispatched: true,
-      request: op.request, response, report: op.report, post_conditions: op.post_conditions, source_digest: op.source_digest, post_condition_failures: failures, reconciles: opId,
-    });
-    this.cfg.store.putOperation({ ...op, reconciled_by: r.operation_id });
-    rec.operations.push(r.operation_id);
-    delete rec.pending_unknown;
-    const expected = rec.revision;
-    this.apply(rec, final, next, nextState);
-    if (!this.cfg.store.replaceProposal(rec, expected)) return err(409, "bridge.revision_conflict", "The proposal changed concurrently.");
-    return { status: final === "CONFIRMED" ? 200 : 422, body: { bridge_proposal_id: rec.bridge_proposal_id, revision: rec.revision, state: rec.state, operation: r, replayed_by_seller: response?.replayed === true } };
+    if (!op.request || !op.tool) throw new Error(`operation ${opId} has no stored request`);
+    const replay = await this.send(op.tool, op.request);
+    if (replay.status === "RECONCILING") {
+      await this.finish(op, outboxId, "RECONCILING", replay.response, { strategy: "exact_replay", result: "submitted; polling the task" });
+      return this.reconcileOperation(opId);
+    }
+    if (replay.status === "OUTCOME_UNKNOWN") return this.finish(op, outboxId, "OUTCOME_UNKNOWN", replay.response, { strategy: "exact_replay", result: "no answer" });
+    const code = ((replay.response?.adcp_error ?? {}) as Record<string, unknown>).code;
+    if (code !== "IDEMPOTENCY_EXPIRED") {
+      return this.finish(op, outboxId, replay.status, replay.response, { strategy: "exact_replay", result: replay.response?.replayed === true ? "the seller replayed the original outcome" : `the seller answered ${replay.status}` });
+    }
+    if (op.command === "accept") {
+      const look = await this.send("get_media_buys", {});
+      const buys = ((look.response?.media_buys ?? []) as Record<string, any>[]).filter((b) => b.accepted_proposal_id === op.request?.proposal_id);
+      if (look.status === "CONFIRMED" && buys.length === 1) {
+        const b = buys[0]!;
+        const evidence = { status: b.status, media_buy_id: b.media_buy_id, revision: b.revision, confirmed_at: b.confirmed_at, accepted_proposal: b.accepted_proposal, packages: b.packages };
+        return this.finish(op, outboxId, "CONFIRMED", evidence, { strategy: "get_media_buys", result: `accepted as ${String(b.media_buy_id)}` });
+      }
+      return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${buys.length} matching media buys; absence does not prove failure` });
+    }
+    return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", replay.response, { strategy: "exact_replay", result: "past the replay window; this tool has no read-back in 3.2" });
   }
 
-  private readProposal(principal: string, id: string): Reply {
-    const rec = this.cfg.store.getProposal(id);
-    if (!rec || rec.principal !== principal) return err(404, "bridge.not_found", "No such proposal.");
-    const snapshot = rec.snapshots[rec.snapshots.length - 1]!;
-    const { wrapper: _w, ...summary } = rec;
-    return { status: 200, body: { ...summary, view: this.view(rec, snapshot, principal) as CompatibilityReport } };
+  private async reconcileRoute(principal: string, role: Role, opId: string): Promise<Reply> {
+    const op = await this.cfg.store.getOperation(opId);
+    if (!op || (op.principal !== principal && role !== "operator")) return err(404, "bridge.not_found", "No such operation.");
+    if (!UNSETTLED.includes(op.status)) return err(409, "bridge.not_unknown", `Operation ${opId} is ${op.status}; only an unsettled outcome is reconciled.`);
+    const rec = op.bridge_proposal_id ? await this.cfg.store.getProposal(op.bridge_proposal_id) : undefined;
+    if (!rec || rec.pending_operation !== opId) return err(409, "bridge.not_unknown", "The operation is not the proposal's pending operation.");
+    const settled = await this.settleOpen(op);
+    const after = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
+    const reply = this.replyFor(after, settled, { replayed_by_seller: settled.response?.replayed === true });
+    return { ...reply, pending: false }; // the reconcile request itself is complete, whatever the operation became
+  }
+
+  /** Finish one unsettled operation: an unsent row is sent (its first send); anything else is reconciled. */
+  private async settleOpen(op: OperationRecord): Promise<OperationRecord> {
+    const row = (await this.cfg.store.openOutbox()).find((r) => r.operation_id === op.operation_id);
+    if (row?.state === "pending") return this.sendRow(op, row, { strategy: "outbox_send", result: "intent recorded before a crash; sent now for the first time" });
+    return this.reconcileOperation(op.operation_id);
+  }
+
+  /** Finish every open outbox row (on startup after a crash, or on operator request). */
+  async recover(): Promise<{ recovered: { operation_id: string; status: OperationStatus }[] }> {
+    const recovered: { operation_id: string; status: OperationStatus }[] = [];
+    for (const row of await this.cfg.store.openOutbox()) {
+      const op = await this.cfg.store.getOperation(row.operation_id);
+      if (!op || !UNSETTLED.includes(op.status)) continue;
+      const settled = await this.settleOpen(op);
+      recovered.push({ operation_id: settled.operation_id, status: settled.status });
+    }
+    return { recovered };
+  }
+
+  /** Operator decision on an operation under manual review, with the evidence it rests on. */
+  private async resolve(principal: string, opId: string, body: Record<string, any>): Promise<Reply> {
+    const op = await this.cfg.store.getOperation(opId);
+    if (!op) return err(404, "bridge.not_found", "No such operation.");
+    if (op.status !== "MANUAL_REVIEW_REQUIRED") return err(409, "bridge.not_in_review", `Operation ${opId} is ${op.status}.`);
+    if (!["executed", "not_executed"].includes(body.outcome) || typeof body.evidence !== "string" || !body.evidence) {
+      return err(400, "bridge.resolution_invalid", "Send outcome executed or not_executed, and the evidence it rests on.");
+    }
+    const outboxId = (await this.cfg.store.openOutbox()).find((r) => r.operation_id === opId)?.outbox_id ?? null;
+    const rec = (await this.cfg.store.getProposal(op.bridge_proposal_id!))!;
+    const updated: BridgeProposalRecord = { ...rec };
+    delete updated.pending_operation;
+    // The decision is recorded; without a seller snapshot the proposal state does not advance.
+    const resolved: OperationRecord = { ...op, status: "RESOLVED_BY_OPERATOR", reconciliation: [...(op.reconciliation ?? []), { at: this.cfg.now(), strategy: `operator:${principal}`, result: `${String(body.outcome)}: ${String(body.evidence)}` }] };
+    if (!(await this.cfg.store.settle(resolved, outboxId, updated, rec.revision))) throw new Error("The proposal changed concurrently.");
+    await this.cfg.store.completeIdempotencyForOperation(opId, 409, { error: { code: "bridge.resolved_by_operator", message: "An operator resolved this operation.", operation_id: opId } });
+    return { status: 200, body: { operation: resolved, proposal_state: updated.state, note: "Recorded. The proposal does not advance without a seller snapshot." } };
+  }
+
+  private async readProposal(principal: string, role: Role, id: string): Promise<Reply> {
+    const rec = await this.cfg.store.getProposal(id);
+    if (!rec || (rec.principal !== principal && role !== "operator")) return err(404, "bridge.not_found", "No such proposal.");
+    const snapshot = rec.snapshots.at(-1);
+    return { status: 200, body: { ...rec, view: snapshot ? ((await this.view(rec, snapshot, rec.principal)) as CompatibilityReport) : null } };
   }
 }
 
 export async function startBridgeApi(cfg: BridgeApiConfig, port = 0): Promise<{ url: string; http: HttpServer; api: BridgeApi; close: () => Promise<void> }> {
   const api = new BridgeApi(cfg);
+  await cfg.store.recordConnectorRevision(String(cfg.context.connector_revision ?? "unknown"), cfg.context.seller_capabilities ?? {}, cfg.now());
   const http = createServer((req, res) => { void api.handle(req, res); });
   await new Promise<void>((r) => http.listen(port, "127.0.0.1", r));
   const addr = http.address();

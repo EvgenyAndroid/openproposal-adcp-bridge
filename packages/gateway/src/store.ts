@@ -1,9 +1,13 @@
-// Gateway state behind one interface. Phase 2 ships only MemoryStore: NOT durable, per process, a declared local-demo
-// limit (DECISIONS D-26). Phase 3 replaces it with PostgreSQL or PGlite behind the same interface, with the outbox.
-import type { CompatibilityReport, SourceArtifact } from "@nfa-op-adcp/core";
-import type { Wrapper } from "@nfa-op-adcp/profile";
+// Gateway state behind one async interface (build prompt §7). PgStore is durable: PostgreSQL via PGlite (WASM, a local
+// data directory, no server and no Docker), tenant-scoped tables, compare-and-swap revisions, and the operation intent
+// plus its outbox row written in one transaction before any network dispatch. MemoryStore implements the same contract
+// for unit tests only (not durable).
+import { PGlite } from "@electric-sql/pglite";
+import { ingestArtifact, type ArtifactSource, type CompatibilityReport, type SourceArtifact } from "@nfa-op-adcp/core";
 
-export type OperationStatus = "CONFIRMED" | "REJECTED_PRE_DISPATCH" | "REJECTED_BY_UPSTREAM" | "SUCCESSOR_REJECTED" | "OUTCOME_UNKNOWN";
+export type OperationStatus =
+  | "DISPATCH_PENDING" | "DISPATCHED" | "CONFIRMED" | "REJECTED_PRE_DISPATCH" | "REJECTED_BY_UPSTREAM" | "SUCCESSOR_REJECTED"
+  | "OUTCOME_UNKNOWN" | "RECONCILING" | "MANUAL_REVIEW_REQUIRED" | "RESOLVED_BY_OPERATOR";
 
 /** What a dispatched command must satisfy, kept so a reconciliation applies the same checks. */
 export interface PostConditionRecord { id: string; pointer: string; expected: unknown; why: string }
@@ -25,7 +29,10 @@ export interface OperationRecord {
   /** terms_digest of the snapshot the command acted on (finalize must keep it). */
   source_digest: string | null;
   post_condition_failures: string[];
-  /** Set on an OUTCOME_UNKNOWN operation once reconciled, and on the reconciling operation. */
+  /** Asynchronous seller task, if the seller answered `submitted`. */
+  task_id?: string;
+  /** Reconciliation trail: strategies tried and what each established. */
+  reconciliation?: { at: string; strategy: string; result: string }[];
   reconciled_by?: string;
   reconciles?: string;
   at: string;
@@ -36,7 +43,6 @@ export interface BridgeProposalRecord {
   principal: string;
   artifact_id: string;
   seller_id: string;
-  wrapper: Wrapper;
   /** Optimistic-concurrency revision; every confirmed change increments it. */
   revision: number;
   /** The seller's AdCP snapshots, oldest first; never rewritten. */
@@ -44,48 +50,273 @@ export interface BridgeProposalRecord {
   current_proposal_id: string;
   state: "draft" | "committed" | "accepted" | "declined";
   operations: string[];
-  /** An operation whose outcome is unknown; further commands are blocked until it is reconciled (D-15). */
-  pending_unknown?: string;
+  /** An operation in flight or with an unknown outcome; other commands are blocked until it settles (D-15). */
+  pending_operation?: string;
 }
 
-export interface IdempotencyEntry {
-  fingerprint: string;
-  status: number;
-  body: unknown;
+export interface OutboxRow {
+  outbox_id: string;
+  operation_id: string;
+  tool: string;
+  request: Record<string, unknown>;
+  /** pending: intent recorded, not yet sent. sent: handed to the network; outcome not yet recorded. done: settled. */
+  state: "pending" | "sent" | "done";
+  attempts: number;
 }
+
+export type IdempotencyClaim =
+  | { kind: "new" }
+  | { kind: "replay"; status: number; body: unknown }
+  | { kind: "conflict" }
+  | { kind: "in_flight"; operation_id: string | null };
+
+export interface StoredArtifact { artifact: SourceArtifact; parsed: unknown }
 
 export interface Store {
   readonly durable: boolean;
-  putArtifact(a: SourceArtifact, parsed: unknown): void;
-  getArtifact(id: string): { artifact: SourceArtifact; parsed: unknown } | undefined;
-  putProposal(p: BridgeProposalRecord): void;
-  getProposal(id: string): BridgeProposalRecord | undefined;
-  /** Compare-and-swap on revision; returns false if another change won. */
-  replaceProposal(p: BridgeProposalRecord, expectedRevision: number): boolean;
-  putOperation(o: OperationRecord): void;
-  getOperation(id: string): OperationRecord | undefined;
-  getIdempotency(scope: string): IdempotencyEntry | undefined;
-  putIdempotency(scope: string, e: IdempotencyEntry): void;
+  putArtifact(a: SourceArtifact): Promise<void>;
+  getArtifact(id: string): Promise<StoredArtifact | undefined>;
+  insertProposal(p: BridgeProposalRecord): Promise<void>;
+  getProposal(id: string): Promise<BridgeProposalRecord | undefined>;
+  /** Compare-and-swap on revision. False if another change won. */
+  replaceProposal(p: BridgeProposalRecord, expectedRevision: number): Promise<boolean>;
+  putOperation(o: OperationRecord): Promise<void>;
+  getOperation(id: string): Promise<OperationRecord | undefined>;
+  operationsByStatus(statuses: OperationStatus[]): Promise<OperationRecord[]>;
+  /** Atomically claim an idempotency scope (D-28): new, exact replay, conflict, or still in flight. */
+  claimIdempotency(scope: string, fingerprint: string, at: string): Promise<IdempotencyClaim>;
+  linkIdempotency(scope: string, operationId: string): Promise<void>;
+  completeIdempotency(scope: string, status: number, body: unknown): Promise<void>;
+  /** Complete every claim linked to an operation (after recovery settles it). */
+  completeIdempotencyForOperation(operationId: string, status: number, body: unknown): Promise<void>;
+  /** One transaction: operation intent, outbox row, and the proposal's pending marker (CAS on revision). */
+  recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null): Promise<boolean>;
+  markSent(outboxId: string): Promise<void>;
+  /** One transaction: settled operation, outbox done, proposal update (CAS). */
+  settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null): Promise<boolean>;
+  openOutbox(): Promise<OutboxRow[]>;
+  recordConnectorRevision(revision: string, capabilities: unknown, at: string): Promise<void>;
+  close(): Promise<void>;
 }
+
+const clone = <T>(v: T): T => structuredClone(v);
 
 export class MemoryStore implements Store {
   readonly durable = false;
-  private readonly artifacts = new Map<string, { artifact: SourceArtifact; parsed: unknown }>();
+  private readonly artifacts = new Map<string, StoredArtifact>();
   private readonly proposals = new Map<string, BridgeProposalRecord>();
   private readonly operations = new Map<string, OperationRecord>();
-  private readonly idem = new Map<string, IdempotencyEntry>();
-  putArtifact(a: SourceArtifact, parsed: unknown) { this.artifacts.set(a.artifact_id, { artifact: a, parsed }); }
-  getArtifact(id: string) { return this.artifacts.get(id); }
-  putProposal(p: BridgeProposalRecord) { this.proposals.set(p.bridge_proposal_id, structuredClone(p)); }
-  getProposal(id: string) { const p = this.proposals.get(id); return p ? structuredClone(p) : undefined; }
-  replaceProposal(p: BridgeProposalRecord, expectedRevision: number) {
+  private readonly idem = new Map<string, { fingerprint: string; status: number; body: unknown; operation_id: string | null }>();
+  private readonly outbox = new Map<string, OutboxRow>();
+  async putArtifact(a: SourceArtifact) {
+    const r = ingestArtifact({ bytes: a.bytes, content_type: a.content_type, source: a.source, retrieved_at: a.retrieved_at, retrieved_from: a.retrieved_from, ...(a.authenticated_source ? { authenticated_source: a.authenticated_source } : {}) });
+    if (r.ok) this.artifacts.set(a.artifact_id, { artifact: r.artifact, parsed: r.parsed });
+  }
+  async getArtifact(id: string) { return this.artifacts.get(id); }
+  async insertProposal(p: BridgeProposalRecord) { this.proposals.set(p.bridge_proposal_id, clone(p)); }
+  async getProposal(id: string) { const p = this.proposals.get(id); return p ? clone(p) : undefined; }
+  async replaceProposal(p: BridgeProposalRecord, expectedRevision: number) {
     const cur = this.proposals.get(p.bridge_proposal_id);
     if (!cur || cur.revision !== expectedRevision) return false;
-    this.proposals.set(p.bridge_proposal_id, structuredClone(p));
+    this.proposals.set(p.bridge_proposal_id, clone(p));
     return true;
   }
-  putOperation(o: OperationRecord) { this.operations.set(o.operation_id, structuredClone(o)); }
-  getOperation(id: string) { const o = this.operations.get(id); return o ? structuredClone(o) : undefined; }
-  getIdempotency(scope: string) { return this.idem.get(scope); }
-  putIdempotency(scope: string, e: IdempotencyEntry) { this.idem.set(scope, e); }
+  async putOperation(o: OperationRecord) { this.operations.set(o.operation_id, clone(o)); }
+  async getOperation(id: string) { const o = this.operations.get(id); return o ? clone(o) : undefined; }
+  async operationsByStatus(statuses: OperationStatus[]) { return [...this.operations.values()].filter((o) => statuses.includes(o.status)).map(clone); }
+  async claimIdempotency(scope: string, fingerprint: string): Promise<IdempotencyClaim> {
+    const prior = this.idem.get(scope);
+    if (!prior) { this.idem.set(scope, { fingerprint, status: 0, body: null, operation_id: null }); return { kind: "new" }; }
+    if (prior.fingerprint !== fingerprint) return { kind: "conflict" };
+    if (prior.status === 0) return { kind: "in_flight", operation_id: prior.operation_id };
+    return { kind: "replay", status: prior.status, body: clone(prior.body) };
+  }
+  async linkIdempotency(scope: string, operationId: string) { const e = this.idem.get(scope); if (e) e.operation_id = operationId; }
+  async completeIdempotency(scope: string, status: number, body: unknown) { const e = this.idem.get(scope); if (e) { e.status = status; e.body = clone(body); } }
+  async completeIdempotencyForOperation(operationId: string, status: number, body: unknown) {
+    for (const e of this.idem.values()) if (e.operation_id === operationId && e.status === 0) { e.status = status; e.body = clone(body); }
+  }
+  async recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
+    if (proposal && expectedRevision !== null && !(await this.replaceProposal(proposal, expectedRevision))) return false;
+    this.operations.set(op.operation_id, clone(op));
+    this.outbox.set(row.outbox_id, clone(row));
+    return true;
+  }
+  async markSent(outboxId: string) { const r = this.outbox.get(outboxId); if (r) { r.state = "sent"; r.attempts += 1; } }
+  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
+    if (proposal && expectedRevision !== null) {
+      const cur = this.proposals.get(proposal.bridge_proposal_id);
+      if (!cur || cur.revision !== expectedRevision) return false;
+    }
+    this.operations.set(op.operation_id, clone(op));
+    if (outboxId) { const r = this.outbox.get(outboxId); if (r) r.state = "done"; }
+    if (proposal) this.proposals.set(proposal.bridge_proposal_id, clone(proposal));
+    return true;
+  }
+  async openOutbox() { return [...this.outbox.values()].filter((r) => r.state !== "done").map(clone); }
+  async recordConnectorRevision() {}
+  async close() {}
+}
+
+const MIGRATIONS = [
+  `create table if not exists schema_migrations (version int primary key, applied_at text not null)`,
+  `create table if not exists artifacts (tenant_id text not null, artifact_id text not null, bytes bytea not null, content_type text not null,
+     source jsonb not null, retrieved_at text not null, retrieved_from text not null, authenticated_source text, primary key (tenant_id, artifact_id))`,
+  `create table if not exists proposals (tenant_id text not null, bridge_proposal_id text not null, principal text not null, revision int not null,
+     record jsonb not null, primary key (tenant_id, bridge_proposal_id))`,
+  `create table if not exists operations (tenant_id text not null, operation_id text not null, bridge_proposal_id text, principal text not null,
+     status text not null, record jsonb not null, primary key (tenant_id, operation_id))`,
+  `create index if not exists operations_status on operations (tenant_id, status)`,
+  `create table if not exists idempotency (tenant_id text not null, scope text not null, fingerprint text not null, status int not null,
+     body jsonb, operation_id text, created_at text not null, primary key (tenant_id, scope))`,
+  `create table if not exists outbox (tenant_id text not null, outbox_id text not null, operation_id text not null, tool text not null,
+     request jsonb not null, state text not null, attempts int not null, primary key (tenant_id, outbox_id))`,
+  `create table if not exists connector_revisions (tenant_id text not null, revision text not null, capabilities jsonb not null,
+     recorded_at text not null, primary key (tenant_id, revision))`,
+];
+
+type Q = Pick<PGlite, "query">;
+
+export class PgStore implements Store {
+  readonly durable = true;
+  private readonly db: PGlite;
+  private readonly tenant: string;
+
+  private constructor(db: PGlite, tenant: string) {
+    this.db = db;
+    this.tenant = tenant;
+  }
+
+  /** Open (or create) a store in a local data directory. No server process; nothing is reachable from the network. */
+  static async open(dataDir: string, tenant = "local-fixture-tenant"): Promise<PgStore> {
+    const db = new PGlite(dataDir);
+    await db.transaction(async (tx) => {
+      for (const sql of MIGRATIONS) await tx.exec(sql);
+      await tx.query(`insert into schema_migrations values (1, $1) on conflict do nothing`, [new Date(0).toISOString()]);
+    });
+    return new PgStore(db, tenant);
+  }
+
+  async putArtifact(a: SourceArtifact) {
+    await this.db.query(
+      `insert into artifacts values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`,
+      [this.tenant, a.artifact_id, a.bytes, a.content_type, a.source, a.retrieved_at, a.retrieved_from, a.authenticated_source],
+    );
+  }
+
+  /** Re-derived from the original bytes: the stored bytes are the authority, never a serialized parse. */
+  async getArtifact(id: string): Promise<StoredArtifact | undefined> {
+    const r = await this.db.query<{ bytes: Uint8Array; content_type: string; source: ArtifactSource; retrieved_at: string; retrieved_from: string; authenticated_source: string | null }>(
+      `select bytes, content_type, source, retrieved_at, retrieved_from, authenticated_source from artifacts where tenant_id=$1 and artifact_id=$2`, [this.tenant, id]);
+    const row = r.rows[0];
+    if (!row) return undefined;
+    const ing = ingestArtifact({ bytes: row.bytes, content_type: row.content_type, source: row.source, retrieved_at: row.retrieved_at, retrieved_from: row.retrieved_from, ...(row.authenticated_source ? { authenticated_source: row.authenticated_source } : {}) });
+    if (!ing.ok || ing.artifact.artifact_id !== id) throw new Error(`stored artifact ${id} no longer verifies`);
+    return { artifact: ing.artifact, parsed: ing.parsed };
+  }
+
+  async insertProposal(p: BridgeProposalRecord) {
+    await this.db.query(`insert into proposals values ($1,$2,$3,$4,$5)`, [this.tenant, p.bridge_proposal_id, p.principal, p.revision, p]);
+  }
+
+  async getProposal(id: string) {
+    const r = await this.db.query<{ record: BridgeProposalRecord }>(`select record from proposals where tenant_id=$1 and bridge_proposal_id=$2`, [this.tenant, id]);
+    return r.rows[0]?.record;
+  }
+
+  private async cas(q: Q, p: BridgeProposalRecord, expectedRevision: number): Promise<boolean> {
+    const r = await q.query(`update proposals set record=$1, revision=$2 where tenant_id=$3 and bridge_proposal_id=$4 and revision=$5`,
+      [p, p.revision, this.tenant, p.bridge_proposal_id, expectedRevision]);
+    return (r.affectedRows ?? 0) === 1;
+  }
+
+  async replaceProposal(p: BridgeProposalRecord, expectedRevision: number) {
+    return this.cas(this.db, p, expectedRevision);
+  }
+
+  private async upsertOperation(q: Q, o: OperationRecord) {
+    await q.query(
+      `insert into operations values ($1,$2,$3,$4,$5,$6) on conflict (tenant_id, operation_id) do update set status=excluded.status, record=excluded.record`,
+      [this.tenant, o.operation_id, o.bridge_proposal_id, o.principal, o.status, o]);
+  }
+
+  async putOperation(o: OperationRecord) { await this.upsertOperation(this.db, o); }
+
+  async getOperation(id: string) {
+    const r = await this.db.query<{ record: OperationRecord }>(`select record from operations where tenant_id=$1 and operation_id=$2`, [this.tenant, id]);
+    return r.rows[0]?.record;
+  }
+
+  async operationsByStatus(statuses: OperationStatus[]) {
+    const r = await this.db.query<{ record: OperationRecord }>(`select record from operations where tenant_id=$1 and status = any($2) order by operation_id`, [this.tenant, statuses]);
+    return r.rows.map((x) => x.record);
+  }
+
+  async claimIdempotency(scope: string, fingerprint: string, at: string): Promise<IdempotencyClaim> {
+    return this.db.transaction(async (tx) => {
+      const ins = await tx.query(`insert into idempotency values ($1,$2,$3,0,null,null,$4) on conflict do nothing`, [this.tenant, scope, fingerprint, at]);
+      if ((ins.affectedRows ?? 0) === 1) return { kind: "new" } as const;
+      const r = await tx.query<{ fingerprint: string; status: number; body: unknown; operation_id: string | null }>(
+        `select fingerprint, status, body, operation_id from idempotency where tenant_id=$1 and scope=$2`, [this.tenant, scope]);
+      const row = r.rows[0]!;
+      if (row.fingerprint !== fingerprint) return { kind: "conflict" } as const;
+      if (row.status === 0) return { kind: "in_flight", operation_id: row.operation_id } as const;
+      return { kind: "replay", status: row.status, body: row.body } as const;
+    });
+  }
+
+  async linkIdempotency(scope: string, operationId: string) {
+    await this.db.query(`update idempotency set operation_id=$1 where tenant_id=$2 and scope=$3`, [operationId, this.tenant, scope]);
+  }
+
+  async completeIdempotency(scope: string, status: number, body: unknown) {
+    await this.db.query(`update idempotency set status=$1, body=$2 where tenant_id=$3 and scope=$4`, [status, body, this.tenant, scope]);
+  }
+
+  async completeIdempotencyForOperation(operationId: string, status: number, body: unknown) {
+    await this.db.query(`update idempotency set status=$1, body=$2 where tenant_id=$3 and operation_id=$4 and status=0`, [status, body, this.tenant, operationId]);
+  }
+
+  async recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
+    try {
+      return await this.db.transaction(async (tx) => {
+        if (proposal && expectedRevision !== null && !(await this.cas(tx, proposal, expectedRevision))) throw new Error("cas");
+        await this.upsertOperation(tx, op);
+        await tx.query(`insert into outbox values ($1,$2,$3,$4,$5,$6,$7)`, [this.tenant, row.outbox_id, row.operation_id, row.tool, row.request, row.state, row.attempts]);
+        return true;
+      });
+    } catch (e) {
+      if ((e as Error).message === "cas") return false;
+      throw e;
+    }
+  }
+
+  async markSent(outboxId: string) {
+    await this.db.query(`update outbox set state='sent', attempts=attempts+1 where tenant_id=$1 and outbox_id=$2`, [this.tenant, outboxId]);
+  }
+
+  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
+    try {
+      return await this.db.transaction(async (tx) => {
+        if (proposal && expectedRevision !== null && !(await this.cas(tx, proposal, expectedRevision))) throw new Error("cas");
+        await this.upsertOperation(tx, op);
+        if (outboxId) await tx.query(`update outbox set state='done' where tenant_id=$1 and outbox_id=$2`, [this.tenant, outboxId]);
+        return true;
+      });
+    } catch (e) {
+      if ((e as Error).message === "cas") return false;
+      throw e;
+    }
+  }
+
+  async openOutbox() {
+    const r = await this.db.query<OutboxRow>(`select outbox_id, operation_id, tool, request, state, attempts from outbox where tenant_id=$1 and state <> 'done' order by outbox_id`, [this.tenant]);
+    return r.rows;
+  }
+
+  async recordConnectorRevision(revision: string, capabilities: unknown, at: string) {
+    await this.db.query(`insert into connector_revisions values ($1,$2,$3,$4) on conflict do nothing`, [this.tenant, revision, capabilities, at]);
+  }
+
+  async close() { await this.db.close(); }
 }

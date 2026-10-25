@@ -26,7 +26,7 @@ describe("fixture seller over MCP (AdCP 3.2.7)", { skip: NO_ADCP }, () => {
   });
 
   it("lists exactly the implemented tools", async () => {
-    assert.deepEqual(await client.tools(), ["accept_proposal", "decline_proposals", "get_adcp_capabilities", "refine_proposals", "request_proposals"]);
+    assert.deepEqual(await client.tools(), ["accept_proposal", "decline_proposals", "get_adcp_capabilities", "get_media_buys", "get_task_status", "refine_proposals", "request_proposals"]);
   });
 
   it("runs request -> revise -> finalize -> accept with schema-valid responses", async () => {

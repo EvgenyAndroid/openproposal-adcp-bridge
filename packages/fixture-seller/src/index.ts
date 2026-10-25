@@ -20,6 +20,10 @@ export interface FixtureSellerConfig {
    * which satisfies AdCP's start_no_later_than bound but not a buyer's exact flight (used to test post-conditions).
    */
   flight_policy?: "exact" | "widen";
+  /** Answer accept_proposal asynchronously (`submitted` + task_id); the simulated effect happens at once and get_task_status reports it. */
+  async_accept?: boolean;
+  /** get_task_status polls that report `working` before `completed` (default 1). */
+  polls_until_complete?: number;
 }
 
 const PRODUCT = {
@@ -53,6 +57,9 @@ export class FixtureSeller {
   private readonly declined = new Map<string, { reason?: string; detail?: string }>();
   private readonly mediaBuys = new Map<string, AdcpBody>();
   private readonly replay = new Map<string, { fingerprint: string; response: AdcpBody }>();
+  /** Keys past the declared replay window: a resend is refused with IDEMPOTENCY_EXPIRED, never re-executed. */
+  private readonly expired = new Set<string>();
+  private readonly tasks = new Map<string, { owner: string; task_type: string; created_at: string; polls: number; result: AdcpBody }>();
   private seq = 0;
   /** Every simulated effect, for transcripts and the "one effect only" checks. */
   readonly effects: { kind: string; id: string; at: string }[] = [];
@@ -78,6 +85,7 @@ export class FixtureSeller {
       body.push_notification_config = { ...pnc, authentication: rest };
     }
     const fingerprint = createHash("sha256").update(jcs({ tool: ctx.tool, body })).digest("hex");
+    if (this.expired.has(scope)) return adcpError("IDEMPOTENCY_EXPIRED", "This idempotency_key is past the replay window; use get_media_buys or task status to learn the outcome.", "correctable");
     const prior = this.replay.get(scope);
     if (prior) {
       if (prior.fingerprint !== fingerprint) return adcpError("IDEMPOTENCY_CONFLICT", "This idempotency_key was used with a different request.", "correctable");
@@ -240,6 +248,11 @@ export class FixtureSeller {
       };
       this.mediaBuys.set(mediaBuyId, response);
       this.effects.push({ kind: "simulated_media_buy", id: mediaBuyId, at: acceptedAt });
+      if (this.cfg.async_accept) {
+        const taskId = this.id("fx_task");
+        this.tasks.set(taskId, { owner: ctx.principal, task_type: "accept_proposal", created_at: acceptedAt, polls: 0, result: response });
+        return { status: "submitted", task_id: taskId, message: "Acceptance queued (simulated)." };
+      }
       return response;
     });
   };
@@ -260,8 +273,47 @@ export class FixtureSeller {
     }));
   };
 
+  getTaskStatus: ToolHandler = (args, ctx) => {
+    const task = this.tasks.get(String(args.task_id));
+    if (!task || task.owner !== ctx.principal) return adcpError("REFERENCE_NOT_FOUND", "Unknown task.", "correctable");
+    task.polls += 1;
+    const done = task.polls >= (this.cfg.polls_until_complete ?? 1);
+    return {
+      task_id: String(args.task_id), task_type: task.task_type, protocol: "media-buy", status: done ? "completed" : "working",
+      created_at: task.created_at, updated_at: this.cfg.now(), ...(done ? { completed_at: this.cfg.now(), result: task.result } : {}),
+    };
+  };
+
+  getMediaBuys: ToolHandler = (args, ctx) => {
+    const acct = this.account(ctx);
+    if (!acct) return adcpError("PERMISSION_DENIED", "Unknown agent.", "terminal");
+    const wanted = args.media_buy_ids as string[] | undefined;
+    const media_buys = [...this.mediaBuys.values()]
+      .filter((r) => (r.accepted_proposal as Proposal).commercial_terms.brand.domain === acct.brand_domain)
+      .filter((r) => !wanted || wanted.includes(String(r.media_buy_id)))
+      .map((r) => {
+        const p = r.accepted_proposal as Proposal;
+        return {
+          media_buy_id: r.media_buy_id, accepted_proposal_id: p.proposal_id, accepted_proposal_terms_digest: p.terms_digest, accepted_proposal: p,
+          status: r.media_buy_status, currency: p.commercial_terms.total_budget.currency, total_budget: p.commercial_terms.total_budget.amount,
+          confirmed_at: r.confirmed_at, revision: r.revision,
+          available_actions: [],
+          packages: (r.purchase_bindings as AdcpBody[]).map((b) => ({ package_id: b.package_id, product_id: b.product_id })),
+        };
+      });
+    return { status: "completed", media_buys };
+  };
+
+  /** Simulate the declared replay window passing: later resends of these keys are refused, never re-executed. */
+  expireReplays(): void {
+    for (const k of this.replay.keys()) this.expired.add(k);
+    this.replay.clear();
+  }
+
   tools(): Record<string, { description: string; handler: ToolHandler }> {
     return {
+      get_task_status: { description: "Status of a synthetic asynchronous task.", handler: this.getTaskStatus },
+      get_media_buys: { description: "Synthetic media buys with their accepted proposals.", handler: this.getMediaBuys },
       get_adcp_capabilities: { description: "Capabilities of the synthetic fixture seller.", handler: this.getAdcpCapabilities },
       request_proposals: { description: "Create a synthetic draft proposal from a brief.", handler: this.requestProposals },
       refine_proposals: { description: "Revise or finalize synthetic proposals.", handler: this.refineProposals },

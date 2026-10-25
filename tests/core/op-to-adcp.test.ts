@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { dec, termsDigest } from "@nfa-op-adcp/core";
 import { PROFILE_ID } from "@nfa-op-adcp/profile";
 import { loadValidator, validationErrors } from "@nfa-op-adcp/core/adcp-schema";
-import { NO_ADCP, NO_OP, SCHEMAS, golden, op, rules, upstreamYaml } from "./helpers.ts";
+import { CTX, NO_ADCP, NO_OP, SCHEMAS, golden, op, rules, upstreamYaml } from "./helpers.ts";
 
 describe("OpenProposal -> AdCP", () => {
   it("golden fixture is supported and never dispatched", () => {
@@ -97,5 +97,11 @@ describe("OpenProposal -> AdCP", () => {
 
   it("is deterministic: identical input and context give identical reports", () => {
     assert.equal(JSON.stringify(op(golden())), JSON.stringify(op(golden())));
+  });
+
+  it("rule 49.a: hold_available blocks when the seller cannot place a hold", () => {
+    const noFinalize = { ...CTX, seller_capabilities: { ...CTX.seller_capabilities!, lifecycle_tools: ["request_proposals", "accept_proposal"] } };
+    assert.ok(rules(op(golden(), noFinalize)).has("49.a"));
+    assert.ok(!rules(op(golden())).has("49.a"));
   });
 });

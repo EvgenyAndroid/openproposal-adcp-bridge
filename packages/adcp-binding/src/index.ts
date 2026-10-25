@@ -18,6 +18,8 @@ export const TOOL_SCHEMAS: Record<string, { request: string; response: string }>
   refine_proposals: { request: "/schemas/media-buy/refine-proposals-request.json", response: "/schemas/media-buy/refine-proposals-response.json" },
   accept_proposal: { request: "/schemas/media-buy/accept-proposal-request.json", response: "/schemas/media-buy/accept-proposal-response.json" },
   decline_proposals: { request: "/schemas/media-buy/decline-proposals-request.json", response: "/schemas/media-buy/decline-proposals-response.json" },
+  get_task_status: { request: "/schemas/protocol/get-task-status-request.json", response: "/schemas/protocol/get-task-status-response.json" },
+  get_media_buys: { request: "/schemas/media-buy/get-media-buys-request.json", response: "/schemas/media-buy/get-media-buys-response.json" },
 };
 const ENVELOPE = "/schemas/core/protocol-envelope.json";
 

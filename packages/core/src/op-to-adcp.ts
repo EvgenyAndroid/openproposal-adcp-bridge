@@ -243,6 +243,10 @@ export function evaluateOp(name: string, wrapper: Wrapper, ctx: BridgeContext, p
     if (["held", "converted", "requested"].includes(String(hold.state))) {
       block("49.d", `${base}/hold_status/state`, `Source asserts \`${String(hold.state)}\`. A hold needs a backend receipt; the bridge never accepts a self-declared hold (D-08).`);
     }
+    const caps = ctx.seller_capabilities;
+    if (hold.hold_available === true && caps && !caps.lifecycle_tools.includes("refine_proposals")) {
+      block("49.a", `${base}/hold_status/hold_available`, "The connector cannot produce a hold receipt: the seller does not list refine_proposals, and in 3.2 only finalize places an inventory hold (N-04).");
+    }
     if (hold.state === "requested" && "hold_duration" in hold) block("49.b", `${base}/hold_status/hold_duration`, "AdCP 3.2 cannot request a hold duration.");
     if ("hold_scope" in hold && !["line_item", "proposal"].includes(String(hold.hold_scope))) block("49.c", `${base}/hold_status/hold_scope`, "Unknown hold scope.");
     if ("hold_expires_at" in hold && hold.state !== "held") block("49.e", `${base}/hold_status/hold_expires_at`, "A hold expiry without a seller-granted hold is not accepted.");

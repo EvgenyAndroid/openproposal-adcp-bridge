@@ -13,7 +13,7 @@ export const ENFORCED: Record<string, string> = {
   "40": "gross_rate equals agreed_rate", "41": "agreed_rate positive, seller-provided", "43": "price_valid_until an instant, not lapsed",
   "44": "currency ISO-4217; commitment currency equal", "47.a": "amount within commitment_bounds", "47.b": "units bounds block",
   "48.a": "basis spend", "48.b": "amount positive number", "48.d": "flight_start instant", "48.e": "flight_end instant, ordered, not ended",
-  "48.g": "idempotency_key present", "49.b": "requested hold with duration blocks", "49.c": "known hold scope",
+  "48.g": "idempotency_key present", "49.a": "hold_available needs a seller that lists refine_proposals (3.2 finalize is the inventory hold)", "49.b": "requested hold with duration blocks", "49.c": "known hold scope",
   "49.d": "self-declared hold blocks", "49.e": "hold expiry only with a granted hold", "50": "amount at least min_spend",
   "51": "cancellation_policy blocks", "52": "exclusivity blocks", "53": "creative_policy blocks", "54": "committed_metrics block",
   "55": "measurement_source blocks", "56": "shortfall_remedy blocks", "57": "reporting blocks", "58": "gated visibility needs authentication",
@@ -42,12 +42,14 @@ export const DELEGATED: Record<string, { via: string; why: string }> = {
   "66.e": { via: "66", why: "buyer seat identity blocks" },
 };
 
-/** Rules the pure core cannot enforce yet, with the phase that adds the missing context. */
-export const DEFERRED: Record<string, string> = {
-  "42": "reject_input needs the submitting principal's role (Phase 2 ingress). Until then seller_rate is withheld from every projection (D-17).",
-  "45": "reject_input needs the submitting principal's role (Phase 2 ingress). Until then floor is withheld from every projection (D-17).",
-  "49.a": "hold_available needs the connector's declared hold capability (Phase 3).",
+/** Rules enforced at Bridge API ingress, where the submitting principal's role is known; the id is a literal in bridge-api.ts. */
+export const INGRESS: Record<string, string> = {
+  "42": "reject_input: only a seller principal may submit seller_rate; it is also withheld from every projection (D-17)",
+  "45": "reject_input: only a seller principal may submit floor; it is also withheld from every projection (D-17)",
 };
+
+/** Rules the pure core cannot enforce yet, with the phase that adds the missing context. Empty since Phase 3. */
+export const DEFERRED: Record<string, string> = {};
 
 /** Manifest rules with an execution effect that are neither enforced, delegated nor deferred. */
 export function enforcementGaps(m: Manifest): string[] {
@@ -56,7 +58,7 @@ export function enforcementGaps(m: Manifest): string[] {
     const units = r.leaves.length ? r.leaves.map((l) => [l.rule_id, l.execution_effect] as const) : [[String(r.row), r.execution_effect] as const];
     for (const [id, effect] of units) {
       if (effect === "preserve" || effect === "see leaves") continue;
-      if (!(id in ENFORCED) && !(id in DELEGATED) && !(id in DEFERRED)) gaps.push(id);
+      if (!(id in ENFORCED) && !(id in DELEGATED) && !(id in INGRESS) && !(id in DEFERRED)) gaps.push(id);
     }
   }
   return gaps;

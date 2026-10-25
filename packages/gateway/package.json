@@ -11,6 +11,7 @@
   "dependencies": {
     "@nfa-op-adcp/adcp-binding": "0.1.0",
     "@nfa-op-adcp/core": "0.1.0",
-    "@nfa-op-adcp/profile": "0.1.0"
+    "@nfa-op-adcp/profile": "0.1.0",
+    "@electric-sql/pglite": "0.5.8"
   }
 }
