@@ -87,7 +87,12 @@ function mcpServerFor(opts: ServerOptions, schemas: SchemaSet, principal: string
       body = adcpError("UNSUPPORTED_FEATURE", `Tool ${name} is not implemented by this agent.`, "correctable");
     } else {
       const issues = validationIssues(schemas.validator(ids.request), args);
-      if (issues.length) {
+      // N-11 / D-02: a different major is VERSION_UNSUPPORTED; a higher 3.x release is served as 3.2 (downshift).
+      const majors = [args.adcp_version === undefined ? undefined : Number(String(args.adcp_version).split(".")[0]), args.adcp_major_version as number | undefined]
+        .filter((m): m is number => m !== undefined);
+      if (majors.some((m) => m !== 3)) {
+        body = adcpError("VERSION_UNSUPPORTED", "This agent serves AdCP major version 3 only (release 3.2).", "correctable", { details: { supported_major_versions: [3], served_release: ADCP_WIRE_VERSION } });
+      } else if (issues.length) {
         body = adcpError("VALIDATION_ERROR", "Request does not match the AdCP 3.2.7 schema.", "correctable", { field: jsonPathLite(issues[0]!.pointer), issues });
       } else {
         body = await tool.handler(args, { principal, tool: name });

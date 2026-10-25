@@ -1,57 +1,56 @@
 # Status
 
-Updated 25 October 2026. Phase 1 met its exit gate. **Phase 2 (local protocol demo) is in progress**: real local wire flows run in both directions. The inspector is next. See [PLAN.md](PLAN.md).
+Updated 25 October 2026. **Phase 2 (local protocol demo) meets its exit gate**: real wire flows run in both directions, there is no external spend, and every result is fixture evidence. Phase 3 (reliable transactions) has not started. See [PLAN.md](PLAN.md).
 
-## What works
+## Phase 2 exit review
 
-- **Core and profile** (Phase 1): field policy, wrapper schema, artifact ingestion with provenance, exact money, both projections, the round trip, compatibility reports with `bridge.*` codes, and the Direction B request builders (request, refine, accept, decline).
-- **AdCP MCP binding** (`packages/adcp-binding`):
-  - real MCP Streamable HTTP on 127.0.0.1 (MCP SDK 1.32.1);
-  - request and response validation against AdCP 3.2.7, with `VALIDATION_ERROR` issues as RFC 6901 pointers;
-  - a producer-bug guard, so an invalid response never reaches the wire;
-  - bearer tokens generated per run.
-- **Synthetic native seller** (`packages/fixture-seller`): AdCP 3.2 request, refine (revise or finalize), accept and decline. It implements N-10 idempotency, N-02 finalize and the N-09 decline fence, and records simulated effects. It is written separately from the mapper.
-- **Direction A gateway** (`packages/gateway`, `OpBackedSeller`): the bridge as an AdCP seller agent over an OpenProposal-backed fixture seller.
-  - the field policy decides every proposal and revision;
-  - one refinement per call;
-  - typed `unable` results for unenforceable revisions;
-  - simulated hold receipts.
-- **Direction B Bridge API** (`packages/gateway`, `BridgeApi`), `/bridge/v1/*` over HTTP:
-  - artifacts, projections, proposals, and commands with `expected_revision`;
-  - Idempotency-Key replay and conflict handling;
-  - post-conditions on every seller successor;
-  - zero seller calls on a pre-dispatch refusal;
-  - caller-scoped reads, and derived downstream keys.
-- **Demo** (`npm run demo`) runs both directions and writes `docs/transcripts/`.
+Gate (PROPOSAL §12): *real wire flows in both directions; no external spend.*
+
+| Requirement (build prompt) | Evidence | Status |
+|---|---|---|
+| Real MCP transport and envelopes; typed `structuredContent` (§5) | MCP SDK 1.32.1 Streamable HTTP; client reads `structuredContent`; every request and response checked against the 3.2.7 schemas | Met |
+| Capability discovery; only implemented tools (§5) | `get_adcp_capabilities` plus five lifecycle tools; no invented `finalize_proposal` or `get_proposal` | Met |
+| Version handling (§5, N-11) | Another major gets `VERSION_UNSUPPORTED`; a higher 3.x release is served as 3.2 (tested) | Met |
+| `request`, `refine` (one refinement, disclosed), finalize without repricing, accept with the stored digest, decline fence (§5) | Wire tests in both directions | Met (preview limit disclosed) |
+| Producer error rules: `recovery`, RFC 6901 issues, JSONPath-lite `field`; no `mutation_outcome` on 3.2 | Binding error envelopes are schema-valid | Met |
+| Direction A over an OpenProposal-backed seller, with seller authority and real hold evidence (§5, §8.1) | `OpBackedSeller` with simulated hold receipts | Met (fixture) |
+| Direction B: Bridge Profile client to a native seller; original snapshot kept as authority (§5, §8.2) | Bridge API, seller snapshots unmodified, post-conditions on successors | Met against a separately implemented fixture |
+| Private Bridge API: ingestion, projection, request, commands with expected revision, operation and proposal reads, idempotency keys (§5) | `/bridge/v1/*` wire tests | Met |
+| Pre-dispatch refusal makes zero downstream calls (§6.9) | Preflight scenario and test | Met |
+| One commercial effect under replay; an uncertain outcome is never reported as success (§6.10, §7) | Replay tests; response-loss scenario reconciled by exact replay with no second booking | Met in memory; durability is Phase 3 |
+| Inspector: panels, field table, capabilities, evidence, commits, real transcript, unknown outcomes; seven scenarios plus the reverse direction (§10) | `npm run inspector`, nine live scenarios, checked in a browser | Met |
+| Secrets and confidential values kept out of output (§9) | Tokens random per run; transcripts and the inspector run checked for tokens and confidential rates | Met |
+| No external spend; local only | Everything on 127.0.0.1; synthetic sellers; simulated effects | Met |
+
+**Not met in Phase 2, by plan:**
+- **Durable state, outbox and crash testing** (§7). State is in memory (D-26); this is Phase 3.
+- **A local upstream training agent as an independent oracle** (§8.2). Without it, Direction B is tested only against our own separately written fixture, so no independent interoperability claim can be made. This is Phase 3.
+- **Roles beyond the buyer** (§9). Seller and operator roles do not exist yet. Production dispatch has no code path at all; every operation is recorded as fixture evidence. This is Phase 3.
+- **Full reconciliation** (D-15). Only the first step, exact replay, is built. Polling `get_task_status`, checking `get_media_buys`, and an operator path for manual review are Phase 3.
 
 ## Tests and evidence
 
 | Check | Result | Evidence level |
 |---|---|---|
 | `tsc --noEmit` (strict) | clean | n/a |
-| `node --test` | 122 pass, 0 fail, 0 skipped (sources fetched) | fixture, upstream example |
-| Every MCP response in wire tests and the demo vs AdCP 3.2.7 schemas | all valid (demo: 7/7 Direction A, 5/5 Direction B) | fixture |
-| One effect per logical command under replay | Direction A: 1 simulated booking; Direction B: 1 simulated media buy | fixture |
-| Pre-dispatch refusal | 0 seller calls | fixture |
-| Flight-widening seller | successor refused on `revise.flight_exact` | fixture |
-| Transcripts free of tokens and confidential rates | checked | fixture |
+| `node --test` | 128 pass, 0 fail, 0 skipped (sources fetched) | fixture, upstream example |
+| Inspector scenarios | 9 run live, every observed check passes | fixture |
+| MCP responses vs AdCP 3.2.7 schemas (wire tests, demo, inspector) | all valid | fixture |
+| Replay and response loss | one simulated booking or media buy per logical command | fixture |
 
-Every result is fixture evidence. The sellers are synthetic, nothing left 127.0.0.1, and no real inventory or spend was involved. No upstream implementation or outside endpoint has been tested, so no interoperability claim is made.
+Nothing here is upstream-local, partner-sandbox or production evidence. No interoperability claim is made.
 
-## Assumptions and limits
+## How to run
 
-- State is in memory and not durable (D-26). A restart loses proposals, operations and idempotency records.
-- The Direction A seller uses the fixture conventions in D-27. Sellers, catalogs, identities and capabilities are synthetic (B-7).
-- AdCP 3.2 only; no 3.3.0-beta.0 feature is used. MCP only; A2A is out of scope (U-21).
-- Node 22.21; Node 24 is not yet tested. The lockfile pins 104 third-party packages; 92 of them arrived with the MCP SDK and its HTTP stacks (Phase 1 had 12).
+`npm run check`, `npm run demo` (writes `docs/transcripts/`), and `npm run inspector` (opens on http://127.0.0.1:4317). See the README's Testing section.
 
-## Open
+## Carried into Phase 3
 
-- **Phase 2:** the inspector, and the Phase 2 exit review.
-- **Phase 3:**
-  - durable store and outbox;
-  - crash and timeout fault tests, and reconciliation through `get_task_status` and `get_media_buys` (D-15);
-  - the upstream training agent as a test oracle;
-  - rules 42, 45 and 49.a;
-  - the line-by-line 3.2.7 re-read of the idempotency and error rules (G-1).
-- **Release:** `THIRD_PARTY_NOTICES.md` (MCP SDK, zod, AJV, yaml, and the AdCP and OpenProposal licences) before anything is published.
+- **Persistence and recovery:**
+  - durable store (PostgreSQL or PGlite) with the outbox;
+  - crash tests before dispatch, after dispatch, and after a remote effect but before local acknowledgement;
+  - reconciliation through `get_task_status`, `get_media_buys` and manual review.
+- **Independent testing:** the 3.2.7 training agent as a local oracle. It needs `server/` sparse paths as their own lock change, and an upstream `npm install` in an isolated directory.
+- **Roles:** buyer, seller and operator; rules 42 and 45 (`reject_input`) and 49.a.
+- **Re-read:** the 3.2.7 idempotency and error rules, line by line (G-1).
+- **Before any release:** `THIRD_PARTY_NOTICES.md`.

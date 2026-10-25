@@ -82,6 +82,16 @@ describe("fixture seller over MCP (AdCP 3.2.7)", { skip: NO_ADCP }, () => {
     assert.ok(client.transcript.at(-1)!.response_schema_valid);
   });
 
+  it("negotiates the version: another major is refused, a higher 3.x release is served as 3.2 (N-11)", async () => {
+    const v4 = await client.call("request_proposals", { adcp_version: "4.0", idempotency_key: key("v4"), brief: "Version check.", brand: BRAND });
+    assert.equal((v4.adcp_error as any).code, "VERSION_UNSUPPORTED");
+    assert.ok(client.transcript.at(-1)!.response_schema_valid);
+    const legacy = await client.call("request_proposals", { adcp_major_version: 2, idempotency_key: key("v2"), brief: "Version check.", brand: BRAND });
+    assert.equal((legacy.adcp_error as any).code, "VERSION_UNSUPPORTED");
+    const newer = await client.call("request_proposals", { adcp_version: "3.3-beta.0", idempotency_key: key("v33"), brief: "Version check.", brand: BRAND });
+    assert.equal(newer.adcp_version, "3.2");
+  });
+
   it("fences a declined proposal (N-09)", async () => {
     const req = await client.call("request_proposals", { adcp_version: "3.2", idempotency_key: key("fence"), brief: "Decline check.", brand: BRAND });
     const id = (req.proposals as any[])[0].proposal_id;

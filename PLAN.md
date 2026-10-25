@@ -6,8 +6,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 |---|---|---|---|
 | 0. Source and decisions | Verified pins, source review, decisions, 71-row field policy, feedback draft | No unlabelled invented semantics | Done; owner review fixes applied |
 | 1. Pure profile and core | Private schema, both projections, provenance, exact money, loss reports | Both directions validated; unsupported inputs block | **Done** (gate met 25 October 2026) |
-| 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | **In progress**: wire flows done both ways; inspector next |
-| 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | Not started |
+| 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | **Done** (gate met 25 October 2026; see STATUS.md) |
+| 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | Next |
 | 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | Not started |
 | 5. Partner qualification | One seller and one buyer implementation, bounded sandbox | Jointly reviewed transcripts | Not started |
 
@@ -30,5 +30,5 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 3. Direction A: AdCP MCP gateway over an OpenProposal-backed fixture seller. **Done.**
 4. Direction B: private Bridge API to a native AdCP seller, with post-conditions and caller-scoped reads. **Done.**
 5. Demo runner and wire transcripts (`npm run demo`, `docs/transcripts/`). **Done.**
-6. Local inspector (source and target panels, field table, transcript, unknown outcomes). Next.
-7. Phase 2 exit review: real wire flows both ways, no external spend.
+6. Local inspector (source and target panels, field table, transcript, unknown outcomes). **Done** (`npm run inspector`).
+7. Phase 2 exit review: real wire flows both ways, no external spend. **Done**: gate met; the review and the items carried into Phase 3 are in STATUS.md.
