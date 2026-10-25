@@ -401,27 +401,45 @@ export class BridgeApi {
       return this.finish(op, outboxId, "RECONCILING", { ...op.response, task_id: op.task_id }, { strategy: "get_task_status", result: String(t.status ?? r.status) });
     }
     if (!op.request || !op.tool) throw new Error(`operation ${opId} has no stored request`);
-    const replay = await this.send(op.tool, op.request);
-    if (replay.status === "RECONCILING") {
-      await this.finish(op, outboxId, "RECONCILING", replay.response, { strategy: "exact_replay", result: "submitted; polling the task" });
-      return this.reconcileOperation(opId);
+    // security.mdx: past the declared replay window a resend may be treated as new, so check the natural key instead.
+    const pastWindow = this.pastReplayWindow(op);
+    let lastAnswer: Record<string, unknown> | null = null;
+    if (!pastWindow) {
+      const replay = await this.send(op.tool, op.request);
+      if (replay.status === "RECONCILING") {
+        await this.finish(op, outboxId, "RECONCILING", replay.response, { strategy: "exact_replay", result: "submitted; polling the task" });
+        return this.reconcileOperation(opId);
+      }
+      if (replay.status === "OUTCOME_UNKNOWN") return this.finish(op, outboxId, "OUTCOME_UNKNOWN", replay.response, { strategy: "exact_replay", result: "no answer" });
+      const error = (replay.response?.adcp_error ?? {}) as Record<string, unknown>;
+      // Rule 9: the original may still be executing; a transient error is not proof of failure either.
+      if (error.code === "IDEMPOTENCY_IN_FLIGHT" || error.recovery === "transient") {
+        return this.finish(op, outboxId, "OUTCOME_UNKNOWN", replay.response, { strategy: "exact_replay", result: `${String(error.code)}: still undetermined` });
+      }
+      if (error.code !== "IDEMPOTENCY_EXPIRED") {
+        return this.finish(op, outboxId, replay.status, replay.response, { strategy: "exact_replay", result: replay.response?.replayed === true ? "the seller replayed the original outcome" : `the seller answered ${replay.status}` });
+      }
+      lastAnswer = replay.response;
     }
-    if (replay.status === "OUTCOME_UNKNOWN") return this.finish(op, outboxId, "OUTCOME_UNKNOWN", replay.response, { strategy: "exact_replay", result: "no answer" });
-    const code = ((replay.response?.adcp_error ?? {}) as Record<string, unknown>).code;
-    if (code !== "IDEMPOTENCY_EXPIRED") {
-      return this.finish(op, outboxId, replay.status, replay.response, { strategy: "exact_replay", result: replay.response?.replayed === true ? "the seller replayed the original outcome" : `the seller answered ${replay.status}` });
-    }
+    const why = pastWindow ? "past the declared replay window, so not resent" : "IDEMPOTENCY_EXPIRED";
     if (op.command === "accept") {
       const look = await this.send("get_media_buys", {});
       const buys = ((look.response?.media_buys ?? []) as Record<string, any>[]).filter((b) => b.accepted_proposal_id === op.request?.proposal_id);
       if (look.status === "CONFIRMED" && buys.length === 1) {
         const b = buys[0]!;
         const evidence = { status: b.status, media_buy_id: b.media_buy_id, revision: b.revision, confirmed_at: b.confirmed_at, accepted_proposal: b.accepted_proposal, packages: b.packages };
-        return this.finish(op, outboxId, "CONFIRMED", evidence, { strategy: "get_media_buys", result: `accepted as ${String(b.media_buy_id)}` });
+        return this.finish(op, outboxId, "CONFIRMED", evidence, { strategy: "get_media_buys", result: `${why}; accepted as ${String(b.media_buy_id)}` });
       }
-      return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${buys.length} matching media buys; absence does not prove failure` });
+      return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${why}; ${buys.length} matching media buys; absence does not prove failure` });
     }
-    return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", replay.response, { strategy: "exact_replay", result: "past the replay window; this tool has no read-back in 3.2" });
+    return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", lastAnswer, { strategy: pastWindow ? "none" : "exact_replay", result: `${why}; AdCP 3.2 has no read-back for ${op.command}` });
+  }
+
+  /** True when the first send may be older than the seller's declared replay window, less the 60 s skew allowance. */
+  private pastReplayWindow(op: OperationRecord): boolean {
+    const ttl = this.cfg.context.seller_capabilities?.replay_ttl_seconds;
+    if (typeof ttl !== "number") return true;
+    return Date.parse(this.cfg.now()) - Date.parse(op.at) > (ttl - 60) * 1000;
   }
 
   private async reconcileRoute(principal: string, role: Role, opId: string): Promise<Reply> {

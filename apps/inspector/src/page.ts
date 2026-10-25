@@ -38,7 +38,7 @@ h2 { margin: 0; font-size: 19px; } h3 { margin: 0 0 6px; font-size: 14px; text-t
 .o-supported { color: var(--ok); background: var(--ok-soft); }
 .o-refused, .o-rejected_before_dispatch { color: var(--bad); background: var(--bad-soft); }
 .o-successor_rejected { color: var(--warn); background: var(--warn-soft); }
-.o-unknown_then_reconciled { color: var(--unk); background: var(--unk-soft); }
+.o-unknown_then_reconciled, .o-crashed_then_recovered { color: var(--unk); background: var(--unk-soft); }
 .unknown { border: 2px solid var(--unk); background: var(--unk-soft); color: var(--fg); padding: 10px 12px; border-radius: 6px; font-weight: 600; }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .checks li { display: flex; gap: 8px; align-items: baseline; }
@@ -81,7 +81,7 @@ details pre { margin: 0 10px 10px; }
 <script>
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const json = (v) => esc(JSON.stringify(v, null, 2));
-const OUTCOME = { supported: "supported", refused: "refused", rejected_before_dispatch: "rejected before dispatch", successor_rejected: "successor rejected", unknown_then_reconciled: "OUTCOME_UNKNOWN → reconciled" };
+const OUTCOME = { supported: "supported", refused: "refused", rejected_before_dispatch: "rejected before dispatch", successor_rejected: "successor rejected", unknown_then_reconciled: "OUTCOME_UNKNOWN → reconciled", crashed_then_recovered: "crash → recovered" };
 let run = null, current = 0, filter = "all";
 
 function nav() {
@@ -98,7 +98,7 @@ function detail() {
   const allPass = s.checks.every((c) => c.pass);
   document.getElementById("main").innerHTML =
     '<div><h2>' + esc(s.title) + '</h2><p>' + esc(s.shows) + '</p><p><span class="pill o-' + s.outcome + '">' + esc(OUTCOME[s.outcome]) + '</span> <span class="muted">Direction ' + s.direction + ' · ' + esc(s.evidence) + '</span></p></div>' +
-    (s.outcome === "unknown_then_reconciled" ? '<div class="unknown">An operation in this scenario had an UNKNOWN outcome. The bridge did not retry with a new key and did not report success until reconciliation confirmed it.</div>' : "") +
+    (s.outcome === "unknown_then_reconciled" || s.outcome === "crashed_then_recovered" ? '<div class="unknown">An operation in this scenario had an UNKNOWN outcome. The bridge did not retry with a new key and did not report success until reconciliation confirmed it.</div>' : "") +
     '<section><h3>Observed checks ' + (allPass ? '<span class="pass">all pass</span>' : '<span class="fail">FAILING</span>') + '</h3><ul class="checks">' +
       s.checks.map((c) => '<li><span class="' + (c.pass ? "pass" : "fail") + '">' + (c.pass ? "PASS" : "FAIL") + '</span><span>' + esc(c.label) + '</span></li>').join("") + '</ul></section>' +
     (s.blocking.length ? '<section><h3>Blocking reasons</h3>' + s.blocking.map((b) => '<div class="blk">' + esc(b.code || b.rule) + ' · ' + esc(b.rule) + ' · ' + esc(b.pointer) + '<br><span class="muted">' + esc(b.reason) + '</span></div>').join("") + '</section>' : "") +
@@ -112,7 +112,7 @@ function detail() {
       '</tbody></table></div></section>' : "") +
     '<section><h3>Wire transcript (' + s.transcript.length + ' calls)</h3>' + (s.transcript.length ? s.transcript.map((t) =>
       '<details><summary><span class="badge">' + t.channel.toUpperCase() + '</span><b>' + esc(t.name) + '</b>' +
-      (t.status !== undefined ? '<span class="badge ' + (t.status < 400 ? "ok" : "bad") + '">HTTP ' + t.status + '</span>' : "") +
+      (t.status === 0 ? '<span class="badge bad">no reply (connection died)</span>' : t.status !== undefined ? '<span class="badge ' + (t.status < 400 ? "ok" : "bad") + '">HTTP ' + t.status + '</span>' : "") +
       (t.schema_valid !== undefined ? '<span class="badge ' + (t.schema_valid ? "ok" : "bad") + '">' + (t.schema_valid ? "3.2.7 schema-valid" : "SCHEMA-INVALID") + '</span>' : "") +
       (t.replayed || (t.response && t.response.replayed) ? '<span class="badge rep">replayed</span>' : "") +
       '</summary><pre>request ' + json(t.request) + '</pre><pre>response ' + json(t.response) + '</pre></details>').join("") : '<p class="muted">No wire calls: this scenario was evaluated locally.</p>') + '</section>' +

@@ -1,11 +1,14 @@
 // Guided scenarios (CLAUDE_BUILD_PROMPT §10), each run live over real local wires. A scenario reports what actually
 // happened, including refusals and unknown outcomes; nothing is assumed or animated.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { manifest } from "@nfa-op-adcp/profile";
 import { compatibilityReport, evaluateAdcp, parseOpYaml, plain, termsDigest, type FieldRecord } from "@nfa-op-adcp/core";
 import type { WireEntry } from "@nfa-op-adcp/adcp-binding";
 import { BRAND, CLIENT_YAML, CTX, GOLDEN_YAML, startDirectionA, startDirectionB, type HttpEntry } from "./environments.ts";
 
-export type Outcome = "supported" | "refused" | "rejected_before_dispatch" | "successor_rejected" | "unknown_then_reconciled";
+export type Outcome = "supported" | "refused" | "rejected_before_dispatch" | "successor_rejected" | "unknown_then_reconciled" | "crashed_then_recovered";
 
 export interface TranscriptEntry {
   channel: "mcp" | "http";
@@ -244,13 +247,52 @@ async function directionBScenarios(): Promise<Scenario[]> {
   } finally {
     await wide.close();
   }
+  out.push(await crashScenario(brief));
   return out;
+}
+
+/** The process dies after the seller executed the accept but before the bridge recorded it; recovery runs on restart. */
+async function crashScenario(brief: string): Promise<Scenario> {
+  const dir = mkdtempSync(join(tmpdir(), "nfa-op-adcp-inspector-"));
+  const env = await startDirectionB({ data_dir: dir });
+  try {
+    const created = await env.call("POST", "/bridge/v1/proposals", { artifact_id: await env.ingest(CLIENT_YAML), brief }, key("c1"));
+    const id = created.body.bridge_proposal_id;
+    await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "revise", expected_revision: 1 }, key("c2"));
+    await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "finalize", expected_revision: 2 }, key("c3"));
+    env.faults.crash = "after_remote_effect";
+    const crashed = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "accept", expected_revision: 3 }, key("c4"));
+    const effectsAtCrash = env.seller.effects.filter((e) => e.kind === "simulated_media_buy").length;
+    await env.restart();
+    const open = await env.store.openOutbox();
+    const { recovered } = await env.api.recover();
+    const op = await env.store.getOperation(recovered[0]?.operation_id ?? "");
+    const retry = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "accept", expected_revision: 3 }, key("c4"));
+    const media = env.seller.effects.filter((e) => e.kind === "simulated_media_buy").length;
+    return base({
+      id: "crash-recovery", title: "Crash and recovery", direction: "B", outcome: "crashed_then_recovered",
+      shows: "A durable PGlite store. The seller books the accept, then the bridge process dies before recording the answer (fault injection), so the client gets no reply. On restart the outbox still holds the row as sent; recovery resends the exact request with the same key, the seller replays, and the client's retry gets the settled result. One booking.",
+      source: { label: "Outbox after restart, before recovery", value: open }, target: { label: "Recovered operation", value: { status: op?.status, reconciliation: op?.reconciliation, retry: { status: retry.status, replayed: retry.replayed, state: retry.body?.state } } },
+      transcript: [...http(env.http), ...mcp(env.mcp.transcript)], effects: env.seller.effects.slice(),
+      checks: [
+        { label: "No reply reached the client at the crash", pass: crashed.status === 0 },
+        { label: "The seller had already booked it", pass: effectsAtCrash === 1 },
+        { label: "The outbox row survived the restart as sent", pass: open.length === 1 && open[0]?.state === "sent" },
+        { label: "Recovery confirmed it by exact replay", pass: op?.status === "CONFIRMED" && op?.reconciliation?.[0]?.strategy === "exact_replay" },
+        { label: "The client's retry replays the settled 200", pass: retry.status === 200 && retry.replayed && retry.body?.state === "accepted" },
+        { label: "Exactly one simulated media buy", pass: media === 1 },
+      ],
+    });
+  } finally {
+    await env.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 export async function runScenarios(): Promise<Run> {
   const a = await directionAScenarios();
   const b = await directionBScenarios();
-  const order = ["initial-quote", "supported-revision", "terms-only-finalize", "fixture-hold", "accept-replay", "preflight-rejection", "response-loss", "reverse-direction", "successor-rejected"];
+  const order = ["initial-quote", "supported-revision", "terms-only-finalize", "fixture-hold", "accept-replay", "preflight-rejection", "response-loss", "crash-recovery", "reverse-direction", "successor-rejected"];
   const all = [...a, termsOnlyScenario(), ...b].sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
   return {
     generated_at: new Date().toISOString(), evaluation_clock: CTX.evaluated_at, profile_id: manifest.profile_id, mapping_version: manifest.manifest_version,

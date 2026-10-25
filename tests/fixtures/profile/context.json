@@ -7,7 +7,8 @@
     "adcp_version": "3.2",
     "lifecycle_tools": ["request_proposals", "refine_proposals", "accept_proposal", "decline_proposals"],
     "supported_dimensions": ["total_budget", "flight"],
-    "finalize_preserves_terms": true
+    "finalize_preserves_terms": true,
+    "replay_ttl_seconds": 86400
   },
   "identity_map": {
     "reg:fixture-seller": {"adcp_endpoint": "fixture://seller/mcp", "seller_name": "Fixture Seller (synthetic)"}

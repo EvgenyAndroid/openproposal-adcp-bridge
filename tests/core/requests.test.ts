@@ -51,6 +51,9 @@ describe("request_proposals (N-06)", () => {
     assert.ok(rules(b).has("9") && rules(b).has("capability.request_proposals"));
     assert.ok(rules(buildRequestProposals(golden(), { ...CTX, buyer: { authenticated: true } }, CMD)).has("D-06"));
     assert.ok(rules(buildRequestProposals(golden(), caps({ adcp_version: "3.3-beta.0" }), CMD)).has("capability.version"));
+    // security.mdx: no declared replay window, no state-mutating call (request_proposals included).
+    assert.ok(rules(buildRequestProposals(golden(), caps({ replay_ttl_seconds: undefined }), CMD)).has("capability.idempotency"));
+    assert.ok(rules(buildRequestProposals(golden(), caps({ replay_ttl_seconds: 60 }), CMD)).has("capability.idempotency"));
   });
 });
 

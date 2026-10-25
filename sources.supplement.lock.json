@@ -14,7 +14,9 @@
         "docs/media-buy",
         "docs/protocol",
         "docs/building/by-layer",
-        "static/schemas/source"
+        "static/schemas/source",
+        "server/src/training-agent",
+        "server/tests/unit"
       ],
       "url": "https://github.com/adcontextprotocol/adcp.git",
       "expected_files": [
@@ -127,6 +129,21 @@
           "path": "static/schemas/source/media-buy/get-media-buys-response.json",
           "sha256": "2d7f2ae602f5291d299cf0ab924229a7393a49599791fa87409372d2af638aa8",
           "bytes": 49939
+        },
+        {
+          "path": "server/src/training-agent/proposal-negotiation-profiles.ts",
+          "sha256": "5c35b4f254cbd7643880246e6833b0c8601e11f775d4ed504e393aa6689958b0",
+          "bytes": 18107
+        },
+        {
+          "path": "server/src/training-agent/frequency-caps.ts",
+          "sha256": "ce719f0632f049c07b8cea3a0b0ffa512b8ae63e3ec3aff18d247d52fe5d2617",
+          "bytes": 26889
+        },
+        {
+          "path": "package.json",
+          "sha256": "45f091913e3601acf17a42c4bdfbe65f5ac8842fcf7c4eeb29400ea560870c15",
+          "bytes": 35182
         }
       ]
     }

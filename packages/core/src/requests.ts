@@ -64,6 +64,10 @@ function capabilityChecks(tool: string, ctx: BridgeContext, block: (rule: string
   if (!caps) return block("capability.declared", "seller_capabilities", "The seller's get_adcp_capabilities result is not in the verified context.");
   if (caps.adcp_version !== "3.2") block("capability.version", "seller_capabilities/adcp_version", `v0.1 negotiates AdCP 3.2 only; the seller serves ${caps.adcp_version} (D-01, D-02).`);
   if (!caps.lifecycle_tools.includes(tool)) block(`capability.${tool}`, "seller_capabilities/lifecycle_tools", `The seller does not list ${tool}.`);
+  const ttl = caps.replay_ttl_seconds;
+  if (typeof ttl !== "number" || ttl < 3600 || ttl > 604800) {
+    block("capability.idempotency", "seller_capabilities/replay_ttl_seconds", "The seller does not declare adcp.idempotency.replay_ttl_seconds (3600-604800). 3.2.7 clients fail closed before any state-mutating task, since a retry could not be shown to deduplicate.");
+  }
 }
 
 /** request_proposals (N-06): brief, one brand source and an idempotency key only. No ask, constraints or criteria are invented. */

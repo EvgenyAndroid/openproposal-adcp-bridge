@@ -2,7 +2,7 @@
 
 A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0, public-comment draft) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations, with a published compatibility profile.
 
-**Status: private developer preview, Phase 2 complete.** The pure TypeScript core, an AdCP MCP gateway (Direction A), the private Bridge API (Direction B) and a synthetic native seller run on local ports. State is in memory (not durable), there is no live endpoint, and every hold and booking is simulated. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
+**Status: private developer preview, Phase 3 complete.** The pure TypeScript core, an AdCP MCP gateway (Direction A), the private Bridge API (Direction B) and a synthetic native seller run on local ports. State is in memory (not durable), there is no live endpoint, and every hold and booking is simulated. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
 
 ## What it will do
 
@@ -49,6 +49,12 @@ Phase 1 is a pure TypeScript core plus its tests. You need Node 22.18+ (TypeScri
    npm ci
    ```
 
+   Optional, for the upstream oracle tests (`tests/oracle`): install the AdCP 3.2.7 SDK pin and copy two hash-checked training-agent files into the gitignored `.oracle/` directory. It runs no install scripts. Without it, those tests are skipped.
+
+   ```sh
+   node scripts/oracle-setup.ts
+   ```
+
 3. Typecheck and run the tests, check the generated field policy, and regenerate the dry-run report:
 
    ```sh
@@ -59,9 +65,9 @@ Phase 1 is a pure TypeScript core plus its tests. You need Node 22.18+ (TypeScri
    npm run inspector
    ```
 
-Expected: `tsc` reports nothing, every test passes with none skipped, `field policy up to date`, the dry run prints one line per scenario ending with a supported round trip, and the demo runs both directions over real local MCP and HTTP wires, writing `docs/transcripts/direction-a.json` and `direction-b.json`; the inspector serves nine live scenarios on http://127.0.0.1:4317 (stop it with Ctrl+C). Without step 1, tests that read upstream sources (AdCP schemas and digest examples, OpenProposal examples) are skipped, not passed. Every result is fixture or upstream-example evidence (`STABILITY.md` rule 5); none is a partner or live result.
+Expected: `tsc` reports nothing, every test passes with none skipped, `field policy up to date`, the dry run prints one line per scenario ending with a supported round trip, and the demo runs both directions over real local MCP and HTTP wires, writing `docs/transcripts/direction-a.json` and `direction-b.json`; the inspector serves ten live scenarios on http://127.0.0.1:4317 (stop it with Ctrl+C). Without step 1, tests that read upstream sources (AdCP schemas and digest examples, OpenProposal examples) are skipped, not passed. Every result is fixture, upstream-example or (with the oracle) `upstream_local` evidence (`STABILITY.md` rule 5); none is a partner or live result. The durable store writes PGlite data directories under the system temp folder during tests and removes them afterwards.
 
-Layout: `packages/profile` (generated field policy, wrapper and context types), `packages/core` (pure engine), `tests/core` (`node:test`; `review.test.ts` holds the 25 October review regressions), `scripts/field_policy.py` (manifest generator), `scripts/dryrun.ts` (report), `packages/adcp-binding` (MCP transport), `packages/fixture-seller` (synthetic native seller), `packages/gateway` (Direction A gateway, Bridge API, store), `tests/wire` (real-wire tests), `scripts/demo.ts` (both directions with transcripts), `apps/inspector` (live scenarios UI). See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
+Layout: `packages/profile` (generated field policy, wrapper and context types), `packages/core` (pure engine), `tests/core` (`node:test`; `review.test.ts` holds the 25 October review regressions), `scripts/field_policy.py` (manifest generator), `scripts/dryrun.ts` (report), `packages/adcp-binding` (MCP transport), `packages/fixture-seller` (synthetic native seller), `packages/gateway` (Direction A gateway, Bridge API, store), `tests/wire` (real-wire, durability and fault tests), `tests/oracle` (upstream oracle), `scripts/oracle-setup.ts`, `scripts/demo.ts` (both directions with transcripts), `apps/inspector` (live scenarios UI). See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
 
 ## License
 

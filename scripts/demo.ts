@@ -65,7 +65,7 @@ async function directionB() {
       identity_map: { [sellerId]: { adcp_endpoint: srv.url, seller_name: "Fixture Native Seller (synthetic)" } },
       product_catalog: { native_news_display: { pricing_option_id: "native_cpm_usd", channel: "display", enforces: { properties: ["fixture-native-news"], formats: ["display/300x250"] } } },
       format_map: CTX.format_map,
-      seller_capabilities: { adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true },
+      seller_capabilities: { adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true, replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds },
     },
   });
   const http: { method: string; path: string; idempotency_key?: string; status: number; replayed: boolean; body: unknown }[] = [];

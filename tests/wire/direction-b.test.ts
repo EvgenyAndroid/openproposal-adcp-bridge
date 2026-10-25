@@ -34,6 +34,7 @@ async function setup(flight_policy: "exact" | "widen") {
       seller_capabilities: {
         adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions,
         finalize_preserves_terms: true, // connector configuration; every finalize is still checked against the source digest
+        replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds,
       },
     },
   });

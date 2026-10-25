@@ -96,6 +96,8 @@ export interface BridgeContext {
     supported_dimensions?: string[];
     /** Connector-proven: finalize copies commercial_terms unchanged (D-03). Never assumed. */
     finalize_preserves_terms?: boolean;
+    /** adcp.idempotency.replay_ttl_seconds from get_adcp_capabilities. Absent: every mutation is refused (security.mdx). */
+    replay_ttl_seconds?: number;
   };
   identity_map: Record<string, { adcp_endpoint: string; seller_name: string }>;
   buyer: { account?: unknown; brand?: unknown; authenticated?: boolean };

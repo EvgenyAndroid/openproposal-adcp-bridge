@@ -7,8 +7,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 | 0. Source and decisions | Verified pins, source review, decisions, 71-row field policy, feedback draft | No unlabelled invented semantics | Done; owner review fixes applied |
 | 1. Pure profile and core | Private schema, both projections, provenance, exact money, loss reports | Both directions validated; unsupported inputs block | **Done** (gate met 25 October 2026) |
 | 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | **Done** (gate met 25 October 2026; see STATUS.md) |
-| 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | Next |
-| 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | Not started |
+| 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | **Done** (gate met 25 October 2026; see STATUS.md) |
+| 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | Next (optional) |
 | 5. Partner qualification | One seller and one buyer implementation, bounded sandbox | Jointly reviewed transcripts | Not started |
 
 ## Phase 1 breakdown
@@ -32,3 +32,13 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 5. Demo runner and wire transcripts (`npm run demo`, `docs/transcripts/`). **Done.**
 6. Local inspector (source and target panels, field table, transcript, unknown outcomes). **Done** (`npm run inspector`).
 7. Phase 2 exit review: real wire flows both ways, no external spend. **Done**: gate met; the review and the items carried into Phase 3 are in STATUS.md.
+
+## Phase 3 breakdown
+
+1. Async store interface; durable PGlite store with migrations, tenant scoping, compare-and-swap and byte-verified artifacts. **Done** (D-31).
+2. Outbox dispatch and `recover()`; crash tests before dispatch, after dispatch and after the remote effect, each on a reopened data directory; timeout fault. **Done** (D-32).
+3. Full reconciliation: task polling, exact replay, `get_media_buys` past the window, manual review with an operator route. **Done** (D-33).
+4. Roles; rules 42, 45 and 49.a; the deferred list emptied. **Done** (D-35).
+5. Re-read of the 3.2.7 idempotency rules (G-1); fail-closed capability check. **Done** (D-34).
+6. Upstream training-agent policy and SDK as an `upstream_local` oracle. **Done** (D-36).
+7. Phase 3 exit review. **Done**: see STATUS.md.

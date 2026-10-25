@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { AdcpClient, startAdcpMcpServer } from "@nfa-op-adcp/adcp-binding";
+import { AdcpClient, adcpError, startAdcpMcpServer } from "@nfa-op-adcp/adcp-binding";
 import { FixtureSeller, type FixtureSellerConfig } from "@nfa-op-adcp/fixture-seller";
 import { MemoryStore, PgStore, startBridgeApi, type BridgeApiConfig, type SellerClient, type Store } from "@nfa-op-adcp/gateway";
 import { CTX, GOLDEN_YAML, NO_ADCP, SCHEMAS } from "../core/helpers.ts";
@@ -23,8 +23,12 @@ class FaultyClient implements SellerClient {
   readonly inner: AdcpClient;
   lose = new Set<string>();
   delayMs = 0;
+  /** Answer the next call of a tool with this body instead of reaching the seller. */
+  answer = new Map<string, Record<string, unknown>>();
   constructor(inner: AdcpClient) { this.inner = inner; }
   async call(tool: string, args: Record<string, unknown>) {
+    const canned = this.answer.get(tool);
+    if (canned) { this.answer.delete(tool); return canned; }
     const res = await this.inner.call(tool, args);
     if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
     if (this.lose.delete(tool)) throw new Error(`simulated response loss after ${tool} reached the seller`);
@@ -34,6 +38,7 @@ class FaultyClient implements SellerClient {
 
 async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durable?: boolean; timeoutMs?: number } = {}) {
   const sellerToken = randomUUID(), buyer = randomUUID(), sellerRole = randomUUID(), operator = randomUUID();
+  const clock = { now: CTX.evaluated_at };
   const seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy: "exact", accounts: { "bridge-gateway": { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } }, ...sellerCfg });
   const sellerSrv = await startAdcpMcpServer({ name: "fixture-native-seller", version: "0.1.0", schemaDir: SCHEMAS, tools: seller.tools(), tokens: new Map([[sellerToken, "bridge-gateway"]]) });
   const client = new FaultyClient(await new AdcpClient(sellerSrv.url, sellerToken, SCHEMAS).connect());
@@ -42,7 +47,7 @@ async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durab
   if (dataDir) dirs.push(dataDir);
   const openStore = async (): Promise<Store> => (dataDir ? PgStore.open(dataDir) : new MemoryStore());
   const cfg = (store: Store): BridgeApiConfig => ({
-    now: () => CTX.evaluated_at, store, dispatch_timeout_ms: opts.timeoutMs, faults: {},
+    now: () => clock.now, store, dispatch_timeout_ms: opts.timeoutMs, faults: {},
     tokens: new Map([[buyer, "buyer-agent"], [sellerRole, "seller-desk"], [operator, "ops"]]),
     principals: {
       "buyer-agent": { role: "buyer", account: { account_id: "fixture_account_1" }, brand: { domain: "fixture-brand.example" } },
@@ -55,7 +60,7 @@ async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durab
       identity_map: { [SELLER_ID]: { adcp_endpoint: sellerSrv.url, seller_name: "Fixture Native Seller (synthetic)" } },
       product_catalog: { native_news_display: { pricing_option_id: "native_cpm_usd", channel: "display", enforces: { properties: ["fixture-native-news"], formats: ["display/300x250"] } } },
       format_map: CTX.format_map,
-      seller_capabilities: { adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true },
+      seller_capabilities: { adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true, replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds },
     },
   });
   let store = await openStore();
@@ -73,7 +78,7 @@ async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durab
     }
   };
   const env = {
-    seller, client, call, tokens: { buyer, seller: sellerRole, operator },
+    seller, client, call, clock, tokens: { buyer, seller: sellerRole, operator },
     get api() { return api.api; },
     get config() { return config; },
     get store() { return store; },
@@ -158,6 +163,27 @@ describe("crash recovery on a durable store: exactly one effect", { skip: NO_ADC
     });
   }
 
+  it("after an outage longer than the replay window, checks get_media_buys instead of resending", async () => {
+    const env = await setup({}, { durable: true });
+    try {
+      const id = await env.committed("outage");
+      env.config.faults!.crash = "after_remote_effect";
+      await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accept, k("outage-accept"));
+      env.clock.now = new Date(Date.parse(CTX.evaluated_at) + 2 * 86400_000).toISOString(); // the declared window is 86 400 s
+      await env.restart();
+      const accepts = env.client.inner.transcript.filter((e) => e.tool === "accept_proposal").length;
+      const { recovered } = await env.api.recover();
+      assert.deepEqual(recovered.map((r) => r.status), ["CONFIRMED"]);
+      assert.equal(env.client.inner.transcript.filter((e) => e.tool === "accept_proposal").length, accepts); // not resent
+      const op = await env.store.getOperation(recovered[0]!.operation_id);
+      assert.equal(op?.reconciliation?.[0]?.strategy, "get_media_buys");
+      assert.match(String(op?.reconciliation?.[0]?.result), /past the declared replay window/);
+      assert.equal(env.buys(), 1);
+    } finally {
+      await env.close();
+    }
+  });
+
   it("keeps a client retry in flight until the crashed operation settles", async () => {
     const env = await setup({}, { durable: true });
     try {
@@ -194,6 +220,28 @@ describe("timeouts and the reconciliation chain", { skip: NO_ADCP }, () => {
       assert.equal(rec.body.replayed_by_seller, true);
       assert.equal(rec.body.state, "accepted");
       assert.equal(rec.body.operation.reconciliation[0].strategy, "exact_replay");
+      assert.equal(env.buys(), 1);
+    } finally {
+      await env.close();
+    }
+  });
+
+  it("keeps a transient or in-flight answer to a replay unknown, never a rejection (security.mdx rule 9)", async () => {
+    const env = await setup();
+    try {
+      const id = await env.committed("transient");
+      env.client.lose.add("accept_proposal");
+      const lost = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accept, k("transient-accept"));
+      const opId = lost.body.operation.operation_id;
+      env.client.answer.set("accept_proposal", adcpError("IDEMPOTENCY_IN_FLIGHT", "The first request is still executing.", "transient"));
+      const busy = await env.call("POST", `/bridge/v1/operations/${opId}/reconcile`, {}, k("transient-rec1"));
+      assert.equal(busy.status, 502);
+      assert.equal(busy.body.operation.status, "OUTCOME_UNKNOWN");
+      env.client.answer.set("accept_proposal", adcpError("SERVICE_UNAVAILABLE", "Try again.", "transient"));
+      assert.equal((await env.call("POST", `/bridge/v1/operations/${opId}/reconcile`, {}, k("transient-rec2"))).body.operation.status, "OUTCOME_UNKNOWN");
+      const done = await env.call("POST", `/bridge/v1/operations/${opId}/reconcile`, {}, k("transient-rec3"));
+      assert.equal(done.status, 200);
+      assert.equal(done.body.state, "accepted");
       assert.equal(env.buys(), 1);
     } finally {
       await env.close();

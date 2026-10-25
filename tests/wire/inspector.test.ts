@@ -14,7 +14,7 @@ describe("inspector scenarios", { skip: NO_ADCP }, () => {
     assert.deepEqual(run.scenarios.map((s) => [s.id, s.outcome]), [
       ["initial-quote", "supported"], ["supported-revision", "supported"], ["terms-only-finalize", "refused"], ["fixture-hold", "supported"],
       ["accept-replay", "supported"], ["preflight-rejection", "rejected_before_dispatch"], ["response-loss", "unknown_then_reconciled"],
-      ["reverse-direction", "supported"], ["successor-rejected", "successor_rejected"],
+      ["crash-recovery", "crashed_then_recovered"], ["reverse-direction", "supported"], ["successor-rejected", "successor_rejected"],
     ]);
     assert.ok(run.scenarios.some((s) => s.direction === "A") && run.scenarios.some((s) => s.direction === "B"));
   });
@@ -46,7 +46,7 @@ describe("inspector server", { skip: NO_ADCP }, () => {
     const html = await page.text();
     assert.ok(!/https?:\/\/(?!127\.0\.0\.1)/.test(html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "")), "page references an external host");
     const api = (await (await fetch(srv.url + "api/scenarios")).json()) as Run;
-    assert.equal(api.scenarios.length, 9);
+    assert.equal(api.scenarios.length, 10);
   });
 });
 
