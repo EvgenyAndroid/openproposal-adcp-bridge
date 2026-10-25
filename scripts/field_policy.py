@@ -238,7 +238,7 @@ LEAVES: dict[int, list] = {
     ],
     49: [
         ("a", "hold_available", "requestable", ("derived_by_profile", "capabilities", "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."), ("derived_by_profile", None, "True only when the connector advertises finalize with inventory-hold semantics."), "validate", "seller backend"),
-        ("b", "hold_duration", "requestable", ("unsupported", None, "3.2 has no requested hold duration. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."), ("unsupported", None, "Not derivable from expires_at alone."), "block_if_present", "seller"),
+        ("b", "hold_duration", "requestable", ("unsupported", None, "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."), ("unsupported", None, "Not derivable from expires_at alone."), "validate", "seller"),
         ("c", "hold_scope", "requestable", ("derived_by_profile", None, "`line_item` and `proposal` coincide in a single-line profile; any other case blocks."), ("derived_by_profile", None, "`proposal`."), "validate", "seller"),
         ("d", "state", "requestable", ("derived_by_profile", "refine:/refinements/0/action = finalize", "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."), ("derived_by_profile", f"{CP}:/proposal_status", "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. A terms-only commitment (3.3 beta) MUST NOT become `held`. Mapping decline -> `released` is unresolved (D-08)."), "validate", "seller backend"),
         ("e", "hold_expires_at", "requestable", ("forbidden", None, "Never authored by a buyer or the bridge."), ("derived_by_profile", f"{CP}:/expires_at (committed)", "Committed expires_at is the hold deadline in 3.2."), "validate", "seller backend"),
@@ -254,7 +254,7 @@ LEAVES: dict[int, list] = {
 
 # AdCP 3.3 beta features that touch a row: optional, capability-gated, off by default.
 BETA = {
-    6: "3.3 experimental list_proposals (feature id media_buy.open_opportunities) can read state; 3.2 has no proposal read tool.",
+    6: "3.3.0-beta.0 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
     49: "3.3 terms-only finalize (hold_semantics terms_only + delegated_composition, or hold_policy.available false) and extend_hold; experimental, flag-gated.",
     19: "3.3 commercial_terms.definition_pins cover publisher-catalog references; must be resolved before finalize/accept when negotiated at 3.3.",
     26: "3.3 definition_pins cover publisher-catalog format options.",

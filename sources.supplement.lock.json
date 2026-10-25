@@ -122,6 +122,11 @@
           "path": "docs/building/by-layer/L3/error-handling.mdx",
           "sha256": "3f16fa39ac9ef67e99d080322f33e046cc0ee92cdda923372028de9e54f2bc23",
           "bytes": 85570
+        },
+        {
+          "path": "static/schemas/source/media-buy/get-media-buys-response.json",
+          "sha256": "2d7f2ae602f5291d299cf0ab924229a7393a49599791fa87409372d2af638aa8",
+          "bytes": 49939
         }
       ]
     }

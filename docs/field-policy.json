@@ -270,7 +270,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/status",
-      "adcp_beta_note": "3.3 experimental list_proposals (feature id media_buy.open_opportunities) can read state; 3.2 has no proposal read tool.",
+      "adcp_beta_note": "3.3.0-beta.0 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "CanonicalProposal:/proposal_status",
@@ -2023,7 +2023,7 @@
           "op_to_adcp": {
             "classification": "unsupported",
             "adcp_target": null,
-            "reason": "3.2 has no requested hold duration. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+            "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
           },
           "adcp_to_op": {
             "classification": "unsupported",
@@ -2031,7 +2031,7 @@
             "reason": "Not derivable from expires_at alone."
           },
           "authority": "seller",
-          "execution_effect": "block_if_present"
+          "execution_effect": "validate"
         },
         {
           "rule_id": "49.c",

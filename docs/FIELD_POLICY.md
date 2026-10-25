@@ -98,7 +98,7 @@ OP pointer `/proposal/type`. Authority: profile rule. Effect: `validate`. Flags:
 
 OP pointer `/proposal/status`. Authority: seller (state) + bridge (evidence). Effect: `required`. Flags: #67.
 
-*AdCP 3.3 beta (optional, gated):* 3.3 experimental list_proposals (feature id media_buy.open_opportunities) can read state; 3.2 has no proposal read tool.
+*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
@@ -508,7 +508,7 @@ OP pointer `/line_items/*/hold_status`. Authority: see leaves. Effect: `see leav
 | Leaf | Marker | Effect | OP → AdCP | AdCP → OP |
 |---|---|---|---|---|
 | 49.a `hold_available` | requestable | `validate` | `derived_by_profile` capabilities: 3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt. | `derived_by_profile` : True only when the connector advertises finalize with inventory-hold semantics. |
-| 49.b `hold_duration` | requestable | `block_if_present` | `unsupported` : 3.2 has no requested hold duration. 3.3 hold_policy durations are seller-declared and capability-gated (beta). | `unsupported` : Not derivable from expires_at alone. |
+| 49.b `hold_duration` | requestable | `validate` | `unsupported` : A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta). | `unsupported` : Not derivable from expires_at alone. |
 | 49.c `hold_scope` | requestable | `validate` | `derived_by_profile` : `line_item` and `proposal` coincide in a single-line profile; any other case blocks. | `derived_by_profile` : `proposal`. |
 | 49.d `state` | requestable | `validate` | `derived_by_profile` refine:/refinements/0/action = finalize: `requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself. | `derived_by_profile` CanonicalProposal:/proposal_status: committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. A terms-only commitment (3.3 beta) MUST NOT become `held`. Mapping decline -> `released` is unresolved (D-08). |
 | 49.e `hold_expires_at` | requestable | `validate` | `forbidden` : Never authored by a buyer or the bridge. | `derived_by_profile` CanonicalProposal:/expires_at (committed): Committed expires_at is the hold deadline in 3.2. |
