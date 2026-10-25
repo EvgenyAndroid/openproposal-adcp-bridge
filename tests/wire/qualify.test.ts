@@ -1,0 +1,106 @@
+// Phase 5 preparation: the seller qualification runner, exercised only against local fixtures. Evidence: fixture.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { AdcpClient, startAdcpMcpServer, type ToolHandler } from "@nfa-op-adcp/adcp-binding";
+import { FixtureSeller } from "@nfa-op-adcp/fixture-seller";
+import { endpointPolicy, qualifySeller, type QualifyOptions } from "@nfa-op-adcp/gateway";
+import { CTX, NO_ADCP, ROOT, SCHEMAS } from "../core/helpers.ts";
+
+const OPTS: QualifyOptions = {
+  mode: "sandbox", brand: { domain: "fixture-brand.example" }, account: { account_id: "fixture_account_1" }, run_id: "t",
+  brief: "Business decision-makers, US, Q4 awareness, fixed CPM.",
+  commitment: { amount: 80000, currency: "USD", start: "2026-11-02T00:00:00-05:00", end: "2026-12-21T23:59:59-05:00" },
+};
+
+async function withSeller(edit: (tools: Record<string, { description: string; handler: ToolHandler }>) => void, run: (client: AdcpClient, seller: FixtureSeller) => Promise<void>, flight_policy: "exact" | "widen" = "exact") {
+  const token = randomUUID();
+  const seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy, accounts: { qualifier: { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } } });
+  const tools = seller.tools();
+  edit(tools);
+  const srv = await startAdcpMcpServer({ name: "fixture-native-seller", version: "0.1.0", schemaDir: SCHEMAS, tools, tokens: new Map([[token, "qualifier"]]) });
+  const client = await new AdcpClient(srv.url, token, SCHEMAS).connect();
+  try { await run(client, seller); } finally { await client.close(); await srv.close(); }
+}
+const failed = (r: { checks: { id: string; pass: boolean }[] }) => r.checks.filter((c) => !c.pass).map((c) => c.id);
+
+describe("seller qualification runner (local fixtures only)", { skip: NO_ADCP }, () => {
+  it("read-only mode makes no state-mutating call and passes a conforming seller", async () => {
+    await withSeller(() => {}, async (client, seller) => {
+      const r = await qualifySeller(client, { ...OPTS, mode: "read_only" });
+      assert.deepEqual(failed(r), []);
+      assert.deepEqual([...new Set(client.transcript.map((e) => e.tool))], ["get_adcp_capabilities"]);
+      assert.equal(seller.effects.length, 0);
+    });
+  });
+
+  it("sandbox mode runs the lifecycle, declines by default and books nothing", async () => {
+    await withSeller(() => {}, async (client, seller) => {
+      const r = await qualifySeller(client, OPTS);
+      assert.deepEqual(failed(r), [], JSON.stringify(r.checks, null, 1));
+      assert.ok(r.checks.some((c) => c.id === "lifecycle.decline"));
+      assert.equal(seller.effects.filter((e) => e.kind === "simulated_media_buy").length, 0);
+      assert.equal(r.schema_valid_calls, r.calls);
+    });
+  });
+
+  it("accepts only with the explicit opt-in", async () => {
+    await withSeller(() => {}, async (client, seller) => {
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
+      assert.deepEqual(failed(r), []);
+      assert.equal(seller.effects.filter((e) => e.kind === "simulated_media_buy").length, 1);
+    });
+  });
+
+  it("fails a seller that declares no replay window", async () => {
+    await withSeller((tools) => {
+      const inner = tools.get_adcp_capabilities!.handler;
+      tools.get_adcp_capabilities!.handler = async (a, c) => { const b = structuredClone(await inner(a, c)) as any; delete b.adcp.idempotency.replay_ttl_seconds; return b; };
+    }, async (client) => {
+      assert.ok(failed(await qualifySeller(client, { ...OPTS, mode: "read_only" })).includes("capabilities.replay_ttl"));
+    });
+  });
+
+  it("fails a seller that widens the flight, as the bridge's post-condition would", async () => {
+    await withSeller(() => {}, async (client) => {
+      assert.deepEqual(failed(await qualifySeller(client, OPTS)), ["revise.flight_exact"]);
+    }, "widen");
+  });
+
+  it("CLI: read-only against a loopback fixture, token from the environment only, never written", async () => {
+    const token = randomUUID();
+    const seller = new FixtureSeller({ now: () => CTX.evaluated_at, accounts: { qualifier: { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } } });
+    const srv = await startAdcpMcpServer({ name: "fixture-native-seller", version: "0.1.0", schemaDir: SCHEMAS, tools: seller.tools(), tokens: new Map([[token, "qualifier"]]) });
+    const dir = mkdtempSync(join(tmpdir(), "nfa-qualify-"));
+    try {
+      const out = join(dir, "q.json");
+      const run = spawn(process.execPath, [join(ROOT, "scripts", "qualify.ts"), "--endpoint", srv.url, "--out", out], { env: { ...process.env, NFA_QUALIFY_TOKEN: token } });
+      let stdout = "";
+      run.stdout.on("data", (b) => { stdout += String(b); });
+      const code = await new Promise<number | null>((r) => run.on("close", r));
+      assert.equal(code, 0, stdout);
+      assert.match(stdout, /QUALIFIED for the checks run \(read_only\); evidence: fixture/);
+      const written = readFileSync(out, "utf8");
+      assert.ok(!written.includes(token) && !stdout.includes(token));
+      assert.equal(JSON.parse(written).evidence, "fixture");
+      assert.equal(seller.effects.length, 0);
+    } finally {
+      await srv.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("qualification endpoint policy", () => {
+  it("allows loopback as fixture evidence and remote https as partner_sandbox; refuses the rest", () => {
+    assert.deepEqual(endpointPolicy("http://127.0.0.1:4000/mcp"), { ok: true, evidence: "fixture" });
+    assert.deepEqual(endpointPolicy("https://sandbox.partner.example/mcp"), { ok: true, evidence: "partner_sandbox" });
+    for (const bad of ["http://sandbox.partner.example/mcp", "https://user:pw@sandbox.partner.example/mcp", "https://sandbox.partner.example/mcp?token=x", "not a url"]) {
+      assert.equal(endpointPolicy(bad).ok, false, bad);
+    }
+  });
+});

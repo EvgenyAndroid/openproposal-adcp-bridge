@@ -1,0 +1,46 @@
+# Partner qualification (Phase 5 preparation)
+
+Phase 5 needs one partner seller and one partner buyer in a bounded sandbox, with jointly reviewed transcripts (PROPOSAL §12). Recruiting partners is outreach, which this build does not do. **This phase is blocked on the owner.** Everything below is ready for that conversation and has been run only against local fixtures.
+
+## What we ask a seller partner for
+
+- A **sandbox** AdCP 3.2 MCP endpoint over HTTPS, with no real inventory or spend behind it.
+- A sandbox bearer token scoped to one test account and brand. It goes in `NFA_QUALIFY_TOKEN` and is never written to disk, logs or transcripts.
+- Written agreement to run the sandbox lifecycle (requests, refinements, a finalize that places a hold, then a decline). Accept, which creates a media buy, is a separate opt-in.
+
+## What we run
+
+```sh
+NFA_QUALIFY_TOKEN=... node scripts/qualify.ts --endpoint https://sandbox.partner.example/mcp
+NFA_QUALIFY_TOKEN=... node scripts/qualify.ts --endpoint https://sandbox.partner.example/mcp --sandbox I-HAVE-PARTNER-AGREEMENT
+```
+
+The default mode is **read-only**: `tools/list` and `get_adcp_capabilities` only. Sandbox mode runs the lifecycle and declines at the end, so the hold is released and nothing is booked. `--accept` accepts instead. The runner refuses non-HTTPS remote endpoints and credentials or query strings in the URL. A loopback endpoint is labelled `fixture` evidence; a remote one is labelled `partner_sandbox`.
+
+| Check | Mode | Rule |
+|---|---|---|
+| `get_adcp_capabilities` served and schema-valid (3.2.7) | both | capabilities schema |
+| Major version 3 declared | both | N-11 |
+| `replay_ttl_seconds` declared, 3600 to 604800 | both | security.mdx rule 7; D-34 (the bridge refuses to mutate without it) |
+| Four lifecycle tools listed and served | both | proposal-negotiation.mdx |
+| `total_budget` and `flight` refinement dimensions | both | D-24 |
+| Major 4 request refused with `VERSION_UNSUPPORTED` | sandbox | N-11 |
+| Exact replay returns `replayed: true`; a changed payload returns `IDEMPOTENCY_CONFLICT` | sandbox | security.mdx rules 2, 4, 5 |
+| Revise meets the commitment exactly (budget, single-purchase exact flight) | sandbox | post-conditions `revise.total_budget`, `revise.flight_exact` |
+| Finalize commits without repricing and returns a hold deadline | sandbox | D-03, N-04 |
+| Decline (default) or accept with the committed digest (`--accept`) | sandbox | decline/accept task references |
+| Every response schema-valid | both | 3.2.7 response schemas |
+
+A seller can fail a check and still be usable for less. For example, a seller that widens the flight works for clients without an exact flight. The bridge enforces the same rules at runtime regardless of the qualification result.
+
+## What comes back
+
+Each run writes a JSON transcript to `.qualify/` (gitignored): the evidence label, the endpoint host, every check and every MCP request and response. No headers or tokens are recorded. Transcripts are reviewed with the partner before anything is shared or committed (the "jointly reviewed transcripts" gate).
+
+## Buyer side
+
+A buyer partner uses the private Bridge API (`/bridge/v1/*`, D-28) against a bridge instance we run. The Bridge API is a project interface, not an IAB or AdCP endpoint. Their qualification is the Direction B flow in `tests/wire/direction-b.test.ts` and `tests/wire/durability.test.ts`, run with their client. The Phase 4 IAB REST facade, if built, would let an unchanged IAB buyer SDK take part instead (see STATUS.md).
+
+## Not claimed
+
+A passing run is evidence about one sandbox at one time. It is not production qualification, and it does not establish interoperability beyond the checks listed.
