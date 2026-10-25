@@ -10,7 +10,7 @@ Both upstreams are moving. As of 25 October 2026:
 
 ## Rules
 
-1. **Stable core first.** Build the proposal lifecycle on AdCP 3.2's stable surfaces (`request_proposals`, `refine_proposals`, `accept_proposal`, `list_proposals`, `decline_proposals`). Treat 3.3 additions (definition pins, hold policy, terms-only finalize) as optional, capability-gated features, each behind a declared flag.
+1. **Stable core first.** Build the proposal lifecycle on AdCP 3.2's stable surfaces (`request_proposals`, `refine_proposals`, `accept_proposal`, `decline_proposals`). Treat 3.3 additions (definition pins, hold policy, terms-only finalize, `list_proposals`) as optional, capability-gated features, each behind a declared flag. `list_proposals` is not in AdCP 3.2; it was added in 3.3.0 as experimental (feature id `media_buy.open_opportunities`), so the 3.2 core has no proposal read tool.
 2. **Pin exact commits, never branches.** `handoff/sources.lock.json` is the baseline. Changing a pin is its own reviewed change, with recomputed hashes, a note on what changed semantically, and a full conformance run.
 3. **Version four things independently:** the source spec commit, the transport/SDK, the bridge profile, and the implementation release. A change in any one reruns the relevant suite.
 4. **Don't over-invest in contested draft fields.** OpenProposal's open questions (per-field mutability, `catalog_ref`, the `environments` enum, the format registry) may change. Map them behind the profile layer so a draft-2 change touches one module.
