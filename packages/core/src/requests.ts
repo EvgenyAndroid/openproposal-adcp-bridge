@@ -1,0 +1,214 @@
+// Direction B: build AdCP 3.2 request bodies for a Bridge Profile client talking to a native AdCP seller. Pure: the
+// result is a request to send plus a compatibility report; nothing is dispatched here.
+import { createHash } from "node:crypto";
+import { PROFILE_ID, manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
+import { codeFor, type CodedReason, type CompatibilityReport, type Guarantee, type AuthoritativeCall } from "./compat.ts";
+import { isInstant, isPositive, money, ms, wireNumber, type Dec } from "./primitives.ts";
+import { asArray, asRecord, dedupe, type BlockingReason } from "./report.ts";
+import { validateWrapper } from "./wrapper.ts";
+
+/** One logical bridge command. The downstream key is derived from it per provider (D-14). */
+export interface BridgeCommand {
+  command_id: string;
+  /** Authenticated principal that issued the command. */
+  principal: string;
+  /** Downstream provider / trust principal the request goes to (e.g. the seller endpoint). */
+  provider: string;
+}
+
+/** A check the seller's successor must pass before it is treated as satisfying the client's commitment. */
+export interface PostCondition {
+  id: string;
+  pointer: string;
+  expected: unknown;
+  why: string;
+}
+
+export interface RequestBuild {
+  request: Record<string, unknown> | null;
+  post_conditions: PostCondition[];
+  report: CompatibilityReport;
+}
+
+const WIRE = { adcp_version: "3.2", adcp_major_version: 3 } as const; // D-02
+
+/**
+ * D-14: a stable downstream idempotency key per (provider, principal, command). The client's own key never crosses
+ * the trust boundary; the same command always yields the same key, so a retry replays rather than re-executes.
+ */
+export function downstreamKey(cmd: BridgeCommand): string {
+  const h = createHash("sha256").update(`${cmd.provider}\u0000${cmd.principal}\u0000${cmd.command_id}`, "utf8").digest("hex");
+  return `nfa-op-adcp:${h.slice(0, 48)}`;
+}
+
+function sellerEndpoint(proposal: Record<string, unknown>, ctx: BridgeContext): string | undefined {
+  return ctx.identity_map?.[String(proposal.seller_id)]?.adcp_endpoint;
+}
+
+function report(operation: "request_proposals" | "refine_proposals", blockers: BlockingReason[], request: Record<string, unknown> | null,
+  ctx: BridgeContext, calls: AuthoritativeCall[], preserved: Guarantee[], missing: Guarantee[]): CompatibilityReport {
+  const coded: CodedReason[] = dedupe(blockers).map((b) => ({ ...b, ...codeFor(b.rule) }));
+  const ok = coded.length === 0;
+  return {
+    report_version: "0.1.0", decision: ok ? "supported" : "unsupported", profile_id: PROFILE_ID, profile_version: PROFILE_ID.split("-v").pop() ?? "",
+    mapping_version: manifest.manifest_version, direction: "op_to_adcp", operation, evidence: "fixture",
+    source_commit: null, connector_revision: ctx.connector_revision ?? null, source_artifact_id: null, source_hash: null, source: null,
+    field_mappings: [], declared_extensions: [], guarantees_preserved: ok ? preserved : [], guarantees_missing: ok ? missing : [],
+    blocking_reasons: coded, required_authoritative_calls: ok ? calls : [], dispatched: false,
+    pre_dispatch_result: ok ? null : "PRE_MUTATION_UNSUPPORTED", projection: ok ? request : null, projection_label: ok ? "executable" : null,
+  };
+}
+
+function capabilityChecks(tool: string, ctx: BridgeContext, block: (rule: string, pointer: string, reason: string) => void) {
+  const caps = ctx.seller_capabilities;
+  if (!caps) return block("capability.declared", "seller_capabilities", "The seller's get_adcp_capabilities result is not in the verified context.");
+  if (caps.adcp_version !== "3.2") block("capability.version", "seller_capabilities/adcp_version", `v0.1 negotiates AdCP 3.2 only; the seller serves ${caps.adcp_version} (D-01, D-02).`);
+  if (!caps.lifecycle_tools.includes(tool)) block(`capability.${tool}`, "seller_capabilities/lifecycle_tools", `The seller does not list ${tool}.`);
+}
+
+/** request_proposals (N-06): brief, one brand source and an idempotency key only. No ask, constraints or criteria are invented. */
+export function buildRequestProposals(wrapper: Wrapper, ctx: BridgeContext, cmd: BridgeCommand): RequestBuild {
+  const blockers: BlockingReason[] = [...validateWrapper(wrapper)];
+  const block = (rule: string, pointer: string, reason: string) => blockers.push({ rule, pointer, reason });
+  const p = asRecord(wrapper.proposal) ?? {};
+  if (p.type !== "custom") block("5", "/proposal/type", "Only a custom (brief-driven) proposal starts with request_proposals.");
+  const briefRef = p.brief_ref === undefined ? undefined : String(p.brief_ref);
+  const brief = briefRef ? ctx.brief_text?.[briefRef] : undefined;
+  if (!briefRef) block("N-OP6", "/proposal/brief_ref", "REQUIRED when type is custom.");
+  else if (!brief) block("9", "/proposal/brief_ref", "No authorized brief text supplied for this reference; the bridge does not dereference brief_ref itself.");
+  const endpoint = sellerEndpoint(p, ctx);
+  if (!endpoint) block("3", "/proposal/seller_id", "No configured seller identity mapping (D-06).");
+  if (!ctx.buyer?.brand) block("D-06", "identity_context/brand", "AdCP requires a brand; it must come from the authenticated identity context.");
+  capabilityChecks("request_proposals", ctx, block);
+  const ok = dedupe(blockers).length === 0;
+  const request = ok ? { ...WIRE, idempotency_key: downstreamKey(cmd), brief, brand: ctx.buyer.brand } : null;
+  const li = asRecord(asArray(wrapper.line_items)[0]) ?? {};
+  const missing: Guarantee[] = [];
+  if (asRecord(li.commitment)) {
+    missing.push({ id: "commitment.deferred", description: "request_proposals carries no constraints (N-06); the commitment follows as refine_proposals constraints on the seller's first draft.", pointers: ["/line_items/0/commitment"] });
+  }
+  const calls: AuthoritativeCall[] = [
+    { call: "request_proposals", target: endpoint ?? "seller endpoint", why: "The seller authors the first draft; the bridge never invents proposal or product ids." },
+    { call: "refine_proposals", target: endpoint ?? "seller endpoint", why: "Apply the client's commitment as typed constraints to the returned draft." },
+  ];
+  const preserved: Guarantee[] = [
+    { id: "brief.authorized", description: "The brief text comes from the authorized reference, unchanged.", pointers: ["/proposal/brief_ref"] },
+    { id: "identity.verified", description: "Brand comes from verified context, not the wrapper.", pointers: [] },
+    { id: "idempotency.derived", description: "A downstream key derived per provider; the client's key is not forwarded (D-14).", pointers: [] },
+  ];
+  return { request, post_conditions: [], report: report("request_proposals", blockers, request, ctx, calls, preserved, missing) };
+}
+
+export interface RefineInput {
+  /** The seller's AdCP proposal id to refine, from the bridge's id map. */
+  source_proposal_id: string;
+  action: "revise" | "finalize";
+}
+
+/**
+ * refine_proposals with exactly one refinement (D-13). `revise` turns the client's commitment into typed constraints:
+ * total_budget min = max = amount, and flight bounds. AdCP 3.2.7 flight constraints are bounds only, so exact flight
+ * equality is a post-condition on the successor. `finalize` carries no constraints and needs the seller's declared
+ * terms-preserving finalize (N-02, D-03).
+ */
+export function buildRefineProposals(wrapper: Wrapper, input: RefineInput, ctx: BridgeContext, cmd: BridgeCommand): RequestBuild {
+  const blockers: BlockingReason[] = [...validateWrapper(wrapper)];
+  const block = (rule: string, pointer: string, reason: string) => blockers.push({ rule, pointer, reason });
+  const p = asRecord(wrapper.proposal) ?? {};
+  const items = asArray(wrapper.line_items);
+  if (items.length !== 1) block("S4", "/line_items", `Exactly one line item is executable; got ${items.length}.`);
+  const li = asRecord(items[0]) ?? {};
+  const endpoint = sellerEndpoint(p, ctx);
+  if (!endpoint) block("3", "/proposal/seller_id", "No configured seller identity mapping (D-06).");
+  if (!input.source_proposal_id) block("1", "source_proposal_id", "The seller's proposal id is required (from the bridge id map).");
+  capabilityChecks("refine_proposals", ctx, block);
+  const post: PostCondition[] = [];
+  let refinement: Record<string, unknown> = { proposal_id: input.source_proposal_id, action: input.action };
+
+  if (input.action === "finalize") {
+    if (ctx.seller_capabilities?.finalize_preserves_terms !== true) {
+      block("capability.finalize", "seller_capabilities/finalize_preserves_terms", "The connector has not shown that finalize copies commercial_terms unchanged; finalize is refused before dispatch (N-02, D-03).");
+    }
+    post.push({ id: "finalize.terms_unchanged", pointer: "/terms_digest", expected: "equal to the source draft's terms_digest", why: "Finalize never reprices (D-03); a different digest is a connector fault." });
+    post.push({ id: "finalize.inventory_hold", pointer: "/proposal_status", expected: "committed", why: "In 3.2 a committed successor is an inventory hold until expires_at (N-04)." });
+  } else {
+    const c = asRecord(li.commitment) ?? {};
+    const dims = ctx.seller_capabilities?.supported_dimensions ?? [];
+    const amount = money(c.amount);
+    const constraints: Record<string, unknown> = {};
+    if (c.basis !== "spend") block("48.a", "/line_items/0/commitment/basis", "Only spend basis is executable.");
+    if (!amount || !isPositive(amount)) block("48.b", "/line_items/0/commitment/amount", "Amount must be a positive number.");
+    if (typeof c.currency !== "string" || !/^[A-Z]{3}$/.test(c.currency)) block("44", "/line_items/0/commitment/currency", "ISO-4217 alpha code required.");
+    const fs = c.flight_start, fe = c.flight_end;
+    for (const [k, v, rule] of [["flight_start", fs, "48.d"], ["flight_end", fe, "48.e"]] as const) {
+      if (!isInstant(v)) block(rule, `/line_items/0/commitment/${k}`, `\`${String(v)}\` is not an RFC 3339 instant with offset; no time zone is guessed (D-10).`);
+    }
+    if (isInstant(fs) && isInstant(fe) && ms(fe) <= ms(fs)) block("48.e", "/line_items/0/commitment/flight_end", "Flight ends before it starts.");
+    if (amount && isPositive(amount) && typeof c.currency === "string") {
+      if (!dims.includes("total_budget")) block("capability.total_budget", "seller_capabilities/supported_dimensions", "The seller does not declare the total_budget dimension; the budget is not dropped or moved into ask.");
+      else {
+        let wire: number | undefined;
+        try { wire = wireNumber(amount as Dec); } catch { block("48.b", "/line_items/0/commitment/amount", "Amount does not survive JCS number serialization exactly (D-05)."); }
+        if (wire !== undefined) {
+          constraints.total_budget = { min: wire, max: wire, currency: c.currency };
+          post.push({ id: "revise.total_budget", pointer: "/commercial_terms/total_budget", expected: { amount: wire, currency: c.currency }, why: "The successor's total budget must equal the commitment." });
+        }
+      }
+    }
+    if (isInstant(fs) && isInstant(fe)) {
+      if (!dims.includes("flight")) block("capability.flight", "seller_capabilities/supported_dimensions", "The seller does not declare the flight dimension; the flight is not dropped.");
+      else {
+        constraints.flight = { start_no_later_than: fs, end_no_earlier_than: fe };
+        post.push({ id: "revise.flight_exact", pointer: "/commercial_terms/purchases/0", expected: { start_time: fs, end_time: fe }, why: "3.2.7 flight constraints are bounds; the client's flight is exact, so the successor's purchase must match it exactly." });
+      }
+    }
+    if (!Object.keys(constraints).length) block("48", "/line_items/0/commitment", "No commitment term can be expressed as a typed constraint.");
+    refinement = { ...refinement, constraints };
+    post.push({ id: "revise.single_fixed_cpm", pointer: "/commercial_terms/purchases", expected: "exactly one purchase with fixed-price CPM", why: "The v0.1 executable subset (D-13)." });
+  }
+  const ok = dedupe(blockers).length === 0;
+  const request = ok ? { ...WIRE, idempotency_key: downstreamKey(cmd), refinements: [refinement] } : null;
+  const calls: AuthoritativeCall[] = [{ call: "refine_proposals", target: endpoint ?? "seller endpoint", why: input.action === "finalize" ? "The seller commits terms and places the inventory hold." : "The seller authors the revised draft." }];
+  const preserved: Guarantee[] = [
+    { id: "refine.single", description: "One refinement per call; the full 1-25 batch surface is not claimed (D-13).", pointers: [] },
+    { id: "idempotency.derived", description: "A downstream key derived per provider; the client's key is not forwarded (D-14).", pointers: [] },
+  ];
+  const missing: Guarantee[] = input.action === "revise"
+    ? [{ id: "flight.exact_on_wire", description: "AdCP 3.2.7 can only bound the flight; exactness is checked on the successor (post-condition).", pointers: ["/line_items/0/commitment/flight_start", "/line_items/0/commitment/flight_end"] }]
+    : [];
+  return { request, post_conditions: ok ? post : [], report: report("refine_proposals", blockers, request, ctx, calls, preserved, missing) };
+}
+
+/** Check a seller's successor against the post-conditions from buildRefineProposals. Returns the failed condition ids. */
+export function checkSuccessor(successor: Record<string, unknown>, conditions: PostCondition[], sourceDigest?: string): string[] {
+  const terms = asRecord(successor.commercial_terms) ?? {};
+  const purchases = asArray(terms.purchases).map((x) => asRecord(x) ?? {});
+  const failed: string[] = [];
+  for (const c of conditions) {
+    const exp = c.expected as Record<string, unknown>;
+    switch (c.id) {
+      case "revise.total_budget": {
+        const tb = asRecord(terms.total_budget) ?? {};
+        if (tb.amount !== exp.amount || tb.currency !== exp.currency) failed.push(c.id);
+        break;
+      }
+      case "revise.flight_exact":
+        if (purchases.length !== 1 || purchases[0]?.start_time !== exp.start_time || purchases[0]?.end_time !== exp.end_time) failed.push(c.id);
+        break;
+      case "revise.single_fixed_cpm": {
+        const pr = asRecord(purchases[0]?.pricing) ?? {};
+        if (purchases.length !== 1 || pr.pricing_model !== "cpm" || typeof pr.fixed_price !== "number") failed.push(c.id);
+        break;
+      }
+      case "finalize.terms_unchanged":
+        if (!sourceDigest || successor.terms_digest !== sourceDigest) failed.push(c.id);
+        break;
+      case "finalize.inventory_hold":
+        if (successor.proposal_status !== "committed" || "hold_policy" in successor) failed.push(c.id);
+        break;
+      default:
+        failed.push(c.id);
+    }
+  }
+  return failed;
+}

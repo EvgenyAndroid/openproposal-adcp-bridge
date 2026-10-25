@@ -88,6 +88,15 @@ export interface BridgeContext {
   session?: { adcp_version: string };
   /** Revision of the connector configuration that produced this context (reported, never trusted from artifacts). */
   connector_revision?: string;
+  /** The seller's declared capabilities (from get_adcp_capabilities), as verified by the connector. */
+  seller_capabilities?: {
+    adcp_version: string;
+    lifecycle_tools: string[];
+    /** media_buy.proposal_refinement.supported_dimensions */
+    supported_dimensions?: string[];
+    /** Connector-proven: finalize copies commercial_terms unchanged (D-03). Never assumed. */
+    finalize_preserves_terms?: boolean;
+  };
   identity_map: Record<string, { adcp_endpoint: string; seller_name: string }>;
   buyer: { account?: unknown; brand?: unknown; authenticated?: boolean };
   product_catalog: Record<string, Product>;
