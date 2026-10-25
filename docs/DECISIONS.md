@@ -8,7 +8,7 @@ This log separates three things that must never blur:
 
 Sources: OpenProposal `44dfaaf6`, AdCP v3.2.7 `8d1d3244` (baseline), AdCP v3.3.0-beta.0 `83ce75e5` (gated features only). See [SOURCE_REVIEW.md](SOURCE_REVIEW.md) for paths and hashes, and [FIELD_POLICY.md](FIELD_POLICY.md) for the per-field rules.
 
-Status of every D-entry: **proposed, pending owner review**, unless marked otherwise.
+Status of every D-entry: **proposed, pending owner review**, unless §4 records it as accepted.
 
 ## 1. Normative upstream requirements
 
@@ -65,7 +65,7 @@ Status of every D-entry: **proposed, pending owner review**, unless marked other
 | D-05 | **Money**: exact decimal strings internally; no binary floats in calculations. On the AdCP wire, money is a JSON number. A value is accepted only if its canonical decimal string equals the ECMAScript shortest round-trip rendering of the same number (the form JCS emits); otherwise the operation blocks. Rounding is never applied silently. | A-9: a JSON-number digest cannot carry arbitrary decimals. |
 | D-06 | **Identity**: every id is namespaced by tenant, protocol, endpoint, seller and revision. `product_id` and `pricing_option_id` come only from seller catalog configuration. Brand and account come from the authenticated `identity_context`, because OpenProposal has no brand or advertiser field. | Target completeness report; SOURCE_REVIEW OP fact 4. |
 | D-07 | **State table** (single-line profile). AdCP → OP: `draft` → `published`; `committed` → `published` with `hold_status.state: held` (3.2); `accepted` → `agreed` only with an accept_proposal success on record; declined → `withdrawn` (flagged: OP `withdrawn` reads as a seller action); past `expires_at` → `expired`. OP → AdCP: no status is ever written to AdCP; status changes come only from AdCP operations. OP `agreed` without acceptance evidence is not trusted. Line status mirrors proposal status; `sold_out` blocks. | A-5. |
-| D-08 | **Holds**: in 3.2, a committed proposal is an inventory hold; the bridge reports OP `held` only with a backend hold receipt (owner, scope, expiry, acknowledgement). Terms-only is a 3.3-gated mode and is never `held`. `hold_duration` cannot be requested in 3.2. **Open:** whether a declined committed proposal projects as `released`; until the owner decides, keep the last observed hold state and record the decline in `ext.nfa_op_adcp`. | N-04, N-B2, A-7. |
+| D-08 | **Holds**: in 3.2, a committed proposal is an inventory hold; the bridge reports OP `held` only with a backend hold receipt (owner, scope, expiry, acknowledgement). Terms-only is a 3.3-gated mode and is never `held`. `hold_duration` cannot be requested in 3.2. A declined committed proposal keeps its last observed hold state, and the decline is recorded under `ext.nfa_op_adcp.decline` (accepted default, B-4). `released` needs a seller confirmation. | N-04, N-B2, A-7. |
 | D-09 | **Four clocks** stay separate. Draft `expires_at` = earliest of `valid_until` and `price_valid_until`. Committed `expires_at` comes only from the seller. Flight comes only from `commitment`. Each expiry has its own error type. | N-05, N-OP5. |
 | D-10 | **Instants**: flight and validity values must be RFC 3339 date-times with an explicit offset. Date-only values (as in all upstream examples) are rejected for execution; no timezone is guessed. `asap` start cannot be projected to OP. | A-8. |
 | D-11 | **Execution route**: only an included `transaction_mechanism: DIRECT_IO` is executable. An AdCP accept creates a MediaBuy directly with the seller agent, which is closest to an OpenDirect order. PG, preferred deal, private and open auction need deal-id issuance and block. Consequence: the upstream display example (`PROGRAMMATIC_GUARANTEED`) is not an executable fixture; Phase 1 needs its own golden fixtures. | OP §1.1 downstream table. |
@@ -106,17 +106,27 @@ Each item blocks before dispatch when present with effect; it may still be prese
 | U-20 | Legacy `get_products`/`create_media_buy` fallback; never `create_media_buy` after accept | `x-legacy-fallback` |
 | U-21 | A2A transport | — |
 
-## 4. Decisions that block Phase 1
+## 4. Phase 1 gate: owner decisions
 
-| ID | Owner decision needed | Blocks |
+Approved by the owner on 25 October 2026 (relayed by the coordinating session, quoting Ev: "Accept the session's recommended defaults for B-1 to B-7"). D-01, D-05, D-07, D-08, D-10, D-11, D-15 and D-19 are therefore **accepted**; the other D-entries remain proposed.
+
+| ID | Decision | Status |
 |---|---|---|
-| B-1 | **Done** (`STABILITY.md` amended): `list_proposals` is 3.3.0-beta.0 experimental and gated; 3.2 reads accepted snapshots through `get_media_buys`. Still to confirm: D-01/D-15. | Gateway tool set, reconciliation design |
-| B-2 | **Approve the 3.2.7 supplement pin** (D-19), and say whether to widen its sparse paths to `server/` so the 3.2.7 training agent can serve as a stable-version test oracle. | Conformance plan |
-| B-3 | **Money rule D-05** (exact-round-trip JSON numbers only). | Core money types, digest tests |
-| B-4 | **State table D-07**, including declined → `withdrawn` and the open decline → `released` question (D-08). | Projection both directions |
-| B-5 | **DIRECT_IO-only route (D-11)** and the consequence that no upstream example is executable. | Golden fixtures |
-| B-6 | **Instant rule D-10** (reject date-only flights). | Parser, fixtures |
-| B-7 | **Identity source** for brand/account in Direction B and the authorized seller in Direction A (a synthetic fixture seller is enough for Phase 1). | `identity_context` schema |
-| B-8 | **Resolved: comment deadline is 10 November 2026** (IAB Tech Lab announcement of 23 October; SOURCE_REVIEW A-1). Remaining decision: whether and when to file the feedback draft. | Feedback timing |
+| B-1 | `STABILITY.md` corrected: `list_proposals` is 3.3.0-beta.0 experimental and gated (D-01). AdCP 3.2 has no general proposal-listing operation; accepted snapshots are read through `get_media_buys` (D-15). | Accepted |
+| B-2 | 3.2.7 supplement pin approved (D-19). Widening its sparse paths to `server/` was raised as a question, not recommended, so it is **not done**. The training agent is a Phase 3 conformance oracle and needs an upstream `npm install`, which Phase 1 avoids. Revisit then as its own lock change. | Accepted (pin); widening deferred |
+| B-3 | Money rule D-05. | Accepted |
+| B-4 | State table D-07, with declined → `withdrawn`. Decline → `released` uses the recommended default in D-08: keep the last observed hold state and record the decline under `ext.nfa_op_adcp.decline`. Recorded as a profile convention. | Accepted |
+| B-5 | DIRECT_IO-only route (D-11). No upstream example is executable as-is; Phase 1 uses its own golden fixtures. | Accepted |
+| B-6 | Instant rule D-10. | Accepted |
+| B-7 | A synthetic fixture seller and fixture identities for Phase 1 (`tests/fixtures/profile/context.json`). Real identity sources for brand/account (Direction B) and the authorized seller (Direction A) stay open. | Accepted for Phase 1; production identity open |
+| B-8 | Comment period runs to **10 November 2026** per the banner on IAB Tech Lab's announcement page (SOURCE_REVIEW A-1). The feedback draft stays unfiled; Ev decides on filing. | Resolved |
 
-Non-owner work to do first in Phase 1: re-read the 3.2.7 idempotency fingerprint rules and error-handling producer rules line by line (SOURCE_REVIEW G-1), and resolve transitive `$ref`s for the 3.2.7 schemas offline (G-5).
+Phase 1 started on 25 October 2026. Still to do inside Phase 1: re-read the 3.2.7 idempotency fingerprint and error-handling producer rules line by line (SOURCE_REVIEW G-1). They matter to Phase 2/3 dispatch, not to the pure core.
+
+## 5. Phase 1 implementation conventions
+
+| ID | Decision | Why |
+|---|---|---|
+| D-20 | **Node 22 locally.** The machine has Node 22.21.0; Node 24 (the AdCP repo's runtime) is not installed. The core uses no Node 24-only API and declares `engines.node >= 22`. Recheck on Node 24 before Phase 2. | Avoids a runtime install for a pure library. |
+| D-21 | **Minimal dependencies**, exact versions in `package-lock.json`: `typescript` 6.0.3, `ajv` 8.20.0, `ajv-formats` 3.0.1, `yaml` 2.9.1, `@types/node` 22.20.5. Tests use the built-in `node:test` on TypeScript sources with type stripping; no test framework. RFC 8785 JCS, exact decimals and instants are implemented in the core and tested against RFC 8785 vectors and the four AdCP 3.2.7 published digests. | Fewer moving parts; JCS and fixed-point decimals are small. |
+| D-22 | **One mapping core.** The Phase 0 Python dry-run harness is retired; the TypeScript core now produces `docs/dryrun/report.json`. `scripts/field_policy.py` stays as the generator of the manifest, which is documentation, and a TypeScript test checks that the core implements every manifest rule id. | PROPOSAL §9: no parallel translators. |
