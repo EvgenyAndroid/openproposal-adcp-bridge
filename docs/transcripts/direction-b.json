@@ -1,0 +1,3586 @@
+{
+  "evidence": "fixture",
+  "note": "Local demo on 127.0.0.1. Synthetic sellers; every hold and booking is simulated; no real inventory or spend. Tokens were random per run and are not recorded.",
+  "direction": "B: Bridge Profile client -> Bridge API (HTTP) -> bridge -> MCP -> native fixture seller",
+  "bridge_api": [
+    {
+      "method": "GET",
+      "path": "/bridge/v1/capabilities",
+      "status": 200,
+      "replayed": false,
+      "body": {
+        "api": "nfa-op-adcp bridge API v1 (project interface, not an IAB or AdCP endpoint)",
+        "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+        "mapping_version": "0.2.0-phase0",
+        "operations": [
+          "artifacts",
+          "projections",
+          "proposals",
+          "commands:revise",
+          "commands:finalize",
+          "commands:accept",
+          "commands:decline"
+        ],
+        "store": {
+          "durable": false
+        },
+        "evidence": "fixture",
+        "sellers": [
+          {
+            "seller_id": "reg:fixture-native-seller",
+            "adcp_version": "3.2",
+            "lifecycle_tools": [
+              "request_proposals",
+              "refine_proposals",
+              "accept_proposal",
+              "decline_proposals"
+            ],
+            "supported_dimensions": [
+              "total_budget",
+              "flight"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/artifacts",
+      "status": 201,
+      "replayed": false,
+      "body": {
+        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "byte_length": 1827
+      },
+      "request": {
+        "content_type": "application/yaml",
+        "content": "# SYNTHETIC FIXTURE. Bridge profile nfa-op-adcp/fixed-cpm-v0.1, not an upstream example.\n# Shape follows OpenProposal 3.0 draft-1 (44dfaaf6) §4-§5 inside the bridge's private\n# {proposal, line_items[]} wrapper (DECISIONS D-04). Seller, ids and rates are fictional.\nprofile: nfa-op-adcp/fixed-cpm-v0.1\nproposal:\n  proposal_id:  \"fixture-seller/q4-2026-display\"\n  version:      1\n  seller_id:    \"reg:fixture-native-seller\"\n  seller_name:  \"Fixture Seller (synthetic)\"\n  type:         custom\n  status:       published\n  valid_from:   \"2026-10-01T00:00:00Z\"\n  valid_until:  \"2026-11-30T23:59:59Z\"\n  brief_ref:    \"bridge:brief/fixture-0001\"\n  description:  \"Synthetic business-news display line for bridge conformance fixtures.\"\nline_items:\n  - line_item_id: \"fixture-display-300x250\"\n    status:       published\n    channel:      display\n    properties:   { available: [{ id: \"fixture-news\" }], included: [\"fixture-news\"] }\n    formats:      { available: [\"display/300x250\"], included: [\"display/300x250\"] }\n    pricing:\n      - cost_method:       CPM\n        gross_rate:        24.00\n        agreed_rate:       24.00\n        price_valid_until: \"2026-11-15T23:59:59Z\"\n        currency:          USD\n    commitment_bounds: { min_budget: 10000.00, max_budget: 500000.00 }\n    commitment:\n      basis:           spend\n      amount:          80000.00\n      currency:        USD\n      flight_start:    \"2026-11-02T00:00:00-05:00\"\n      flight_end:      \"2026-12-21T23:59:59-05:00\"\n      idempotency_key: \"fixture-buyer-commit-0001-display\"\n    hold_status:   { hold_available: true, hold_duration: \"P7D\", hold_scope: line_item, state: none }\n    min_spend:     10000.00\n    visibility:    named\n    transaction_mechanism: { available: [\"DIRECT_IO\"], included: [\"DIRECT_IO\"] }\n    correlation_id: \"fixture-q4/display\"\nselections: {}\n"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/projections",
+      "status": 200,
+      "replayed": false,
+      "body": {
+        "report_version": "0.1.0",
+        "decision": "unsupported",
+        "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+        "profile_version": "0.1",
+        "mapping_version": "0.2.0-phase0",
+        "direction": "op_to_adcp",
+        "operation": "project",
+        "evidence": "fixture",
+        "source_commit": null,
+        "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+        "source_artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "source_hash": "c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "source": {
+          "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+          "sha256": "c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+          "byte_length": 1827,
+          "content_type": "application/yaml",
+          "protocol": "openproposal",
+          "version": "3.0-draft-1",
+          "commit": null,
+          "document_id": null,
+          "revision": null,
+          "retrieved_at": "2026-10-25T00:00:00Z",
+          "retrieved_from": "bridge-api:/bridge/v1/artifacts",
+          "authenticated_source": "buyer-agent"
+        },
+        "field_mappings": [
+          {
+            "rule": "1",
+            "pointer": "/proposal/proposal_id",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
+            "verdict": "mapped",
+            "value": "fixture-seller/q4-2026-display",
+            "reason": "AdCP proposal_id is minted by the seller agent per immutable snapshot. Map through a namespaced id table; never reuse the OP id as the AdCP id."
+          },
+          {
+            "rule": "2",
+            "pointer": "/proposal/version",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
+            "verdict": "mapped",
+            "value": 1,
+            "reason": "Each OP version maps to a new immutable AdCP snapshot with parent_proposal_id; AdCP has no revision counter."
+          },
+          {
+            "rule": "3",
+            "pointer": "/proposal/seller_id",
+            "classification": "derived_by_profile",
+            "adcp_target": "connector config: seller agent endpoint + account",
+            "verdict": "mapped",
+            "value": "reg:fixture-native-seller",
+            "reason": "AdCP proposals carry no seller_id; seller identity is the authenticated agent endpoint. Requires an exact configured registry-to-endpoint mapping."
+          },
+          {
+            "rule": "4",
+            "pointer": "/proposal/seller_name",
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "verdict": "preserved",
+            "value": "Fixture Seller (synthetic)",
+            "reason": "No AdCP proposal field. Never an authority lookup key."
+          },
+          {
+            "rule": "5",
+            "pointer": "/proposal/type",
+            "classification": "derived_by_profile",
+            "adcp_target": "operation: request_proposals",
+            "verdict": "mapped",
+            "value": "custom",
+            "reason": "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."
+          },
+          {
+            "rule": "6",
+            "pointer": "/proposal/status",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/proposal_status",
+            "verdict": "mapped",
+            "value": "published",
+            "reason": "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."
+          },
+          {
+            "rule": "8.a",
+            "pointer": "/proposal/valid_from",
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "verdict": "preserved",
+            "value": "2026-10-01T00:00:00Z",
+            "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
+          },
+          {
+            "rule": "8.b",
+            "pointer": "/proposal/valid_until",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/expires_at (draft)",
+            "verdict": "mapped",
+            "value": "2026-11-30T23:59:59Z",
+            "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
+          },
+          {
+            "rule": "9",
+            "pointer": "/proposal/brief_ref",
+            "classification": "derived_by_profile",
+            "adcp_target": "request_proposals:/brief",
+            "verdict": "mapped",
+            "value": "bridge:brief/fixture-0001",
+            "reason": "request_proposals requires brief text. brief_ref is a reference; the wrapper must carry the authorized brief text. The bridge never dereferences brief_ref on its own."
+          },
+          {
+            "rule": "11",
+            "pointer": "/proposal/description",
+            "classification": "exact",
+            "adcp_target": "CanonicalProposal:/description",
+            "verdict": "mapped",
+            "value": "Synthetic business-news display line for bridge conformance fixtures.",
+            "reason": "Descriptive prose, non-binding. AdCP caps description at 2000 chars; longer text blocks projection rather than truncating."
+          },
+          {
+            "rule": "16",
+            "pointer": "/line_items/0/line_item_id",
+            "classification": "extension",
+            "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
+            "verdict": "extension",
+            "value": "fixture-display-300x250",
+            "reason": "A purchase has no id. Direction A (bridge is the seller agent) may carry it in purchase ext, inside the digest. Direction B keeps it only in the bridge id map; it never edits seller terms."
+          },
+          {
+            "rule": "17",
+            "pointer": "/line_items/0/status",
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "verdict": "preserved",
+            "value": "published",
+            "reason": "No per-purchase status in AdCP. `sold_out` blocks execution before dispatch."
+          },
+          {
+            "rule": "18",
+            "pointer": "/line_items/0/channel",
+            "classification": "derived_by_profile",
+            "adcp_target": "product catalog: product.channels",
+            "verdict": "mapped",
+            "value": "display",
+            "reason": "v0.1 executes `display` only, validated against the configured product. Other channels block."
+          },
+          {
+            "rule": "19",
+            "pointer": "/line_items/0/properties",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/product_id",
+            "verdict": "mapped",
+            "value": {
+              "available": [
+                {
+                  "id": "fixture-news"
+                }
+              ],
+              "included": [
+                "fixture-news"
+              ]
+            },
+            "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
+          },
+          {
+            "rule": "26",
+            "pointer": "/line_items/0/formats",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
+            "verdict": "mapped",
+            "value": {
+              "available": [
+                "display/300x250"
+              ],
+              "included": [
+                "display/300x250"
+              ]
+            },
+            "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
+          },
+          {
+            "rule": "38.a",
+            "pointer": "/line_items/0/pricing",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing",
+            "verdict": "mapped",
+            "value": "1 row(s)",
+            "reason": "Exactly one row is executable. Whether multiple rows are alternatives or additive is undefined upstream, so more than one row blocks."
+          },
+          {
+            "rule": "39",
+            "pointer": "/line_items/0/pricing/0/cost_method",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
+            "verdict": "mapped",
+            "value": "CPM",
+            "reason": "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."
+          },
+          {
+            "rule": "40",
+            "pointer": "/line_items/0/pricing/0/gross_rate",
+            "classification": "unsupported",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+            "verdict": "lost",
+            "value": "24.00",
+            "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          },
+          {
+            "rule": "41",
+            "pointer": "/line_items/0/pricing/0/agreed_rate",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/fixed_price",
+            "verdict": "mapped",
+            "value": "24.00",
+            "reason": "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."
+          },
+          {
+            "rule": "43",
+            "pointer": "/line_items/0/pricing/0/price_valid_until",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/expires_at (draft)",
+            "verdict": "mapped",
+            "value": "2026-11-15T23:59:59Z",
+            "reason": "Draft expires_at = earliest of valid_until and price_valid_until. Enforced before dispatch as a separate clock."
+          },
+          {
+            "rule": "44",
+            "pointer": "/line_items/0/pricing/0/currency",
+            "classification": "exact",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
+            "verdict": "mapped",
+            "value": "USD",
+            "reason": "ISO-4217 alpha code; must equal commitment.currency and total_budget.currency. No FX."
+          },
+          {
+            "rule": "47.a",
+            "pointer": "/line_items/0/commitment_bounds/min_budget",
+            "classification": "unsupported",
+            "adcp_target": null,
+            "verdict": "lost",
+            "value": "10000.00",
+            "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
+          },
+          {
+            "rule": "47.a",
+            "pointer": "/line_items/0/commitment_bounds/max_budget",
+            "classification": "unsupported",
+            "adcp_target": null,
+            "verdict": "lost",
+            "value": "500000.00",
+            "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
+          },
+          {
+            "rule": "48.a",
+            "pointer": "/line_items/0/commitment/basis",
+            "classification": "derived_by_profile",
+            "adcp_target": null,
+            "verdict": "mapped",
+            "value": "spend",
+            "reason": "Only `spend` is executable; `units` blocks."
+          },
+          {
+            "rule": "48.b",
+            "pointer": "/line_items/0/commitment/amount",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/total_budget/amount | refine:/refinements/0/constraints/total_budget",
+            "verdict": "mapped",
+            "value": "80000.00",
+            "reason": "Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend."
+          },
+          {
+            "rule": "48.c",
+            "pointer": "/line_items/0/commitment/currency",
+            "classification": "exact",
+            "adcp_target": "/commercial_terms/total_budget/currency",
+            "verdict": "mapped",
+            "value": "USD",
+            "reason": "Must equal pricing currency."
+          },
+          {
+            "rule": "48.d",
+            "pointer": "/line_items/0/commitment/flight_start",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/start_time, /commercial_terms/purchases/0/start_time",
+            "verdict": "mapped",
+            "value": "2026-11-02T00:00:00-05:00",
+            "reason": "Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing."
+          },
+          {
+            "rule": "48.e",
+            "pointer": "/line_items/0/commitment/flight_end",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/end_time, /commercial_terms/purchases/0/end_time",
+            "verdict": "mapped",
+            "value": "2026-12-21T23:59:59-05:00",
+            "reason": "As flight_start; must be after flight_start."
+          },
+          {
+            "rule": "48.g",
+            "pointer": "/line_items/0/commitment/idempotency_key",
+            "classification": "derived_by_profile",
+            "adcp_target": "bridge command key",
+            "verdict": "mapped",
+            "value": "fixture-buyer-commit-0001-display",
+            "reason": "Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider."
+          },
+          {
+            "rule": "49.a",
+            "pointer": "/line_items/0/hold_status/hold_available",
+            "classification": "derived_by_profile",
+            "adcp_target": "capabilities",
+            "verdict": "mapped",
+            "value": true,
+            "reason": "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."
+          },
+          {
+            "rule": "49.b",
+            "pointer": "/line_items/0/hold_status/hold_duration",
+            "classification": "unsupported",
+            "adcp_target": null,
+            "verdict": "lost",
+            "value": "P7D",
+            "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          },
+          {
+            "rule": "49.c",
+            "pointer": "/line_items/0/hold_status/hold_scope",
+            "classification": "derived_by_profile",
+            "adcp_target": null,
+            "verdict": "mapped",
+            "value": "line_item",
+            "reason": "`line_item` and `proposal` coincide in a single-line profile; any other case blocks."
+          },
+          {
+            "rule": "49.d",
+            "pointer": "/line_items/0/hold_status/state",
+            "classification": "derived_by_profile",
+            "adcp_target": "refine:/refinements/0/action = finalize",
+            "verdict": "mapped",
+            "value": "none",
+            "reason": "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."
+          },
+          {
+            "rule": "50",
+            "pointer": "/line_items/0/min_spend",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+            "verdict": "mapped",
+            "value": "10000.00",
+            "reason": "Same currency as pricing; also validated against commitment.amount before dispatch."
+          },
+          {
+            "rule": "58",
+            "pointer": "/line_items/0/visibility",
+            "classification": "derived_by_profile",
+            "adcp_target": "bridge access control",
+            "verdict": "mapped",
+            "value": "named",
+            "reason": "Enforced before any projection or discovery. registry_gated/named offers never appear in an unauthenticated response."
+          },
+          {
+            "rule": "63",
+            "pointer": "/line_items/0/transaction_mechanism",
+            "classification": "derived_by_profile",
+            "adcp_target": "operation: accept_proposal",
+            "verdict": "mapped",
+            "value": {
+              "available": [
+                "DIRECT_IO"
+              ],
+              "included": [
+                "DIRECT_IO"
+              ]
+            },
+            "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
+          },
+          {
+            "rule": "69",
+            "pointer": "/line_items/0/correlation_id",
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "verdict": "preserved",
+            "value": "fixture-q4/display",
+            "reason": "Never used as an idempotency key."
+          }
+        ],
+        "declared_extensions": [],
+        "guarantees_preserved": [],
+        "guarantees_missing": [],
+        "blocking_reasons": [
+          {
+            "rule": "9",
+            "pointer": "/proposal/brief_ref",
+            "reason": "No authorized brief text supplied for this reference; the bridge does not dereference brief_ref itself.",
+            "code": "bridge.authority_missing",
+            "resolution": "Configure the seller identity mapping, the authenticated brand and account, the authorized brief text, and an eligible buyer identity."
+          },
+          {
+            "rule": "19",
+            "pointer": "/line_items/0/properties",
+            "reason": "No configured product enforces exactly {\"properties\":[\"fixture-news\"],\"formats\":[\"display/300x250\"]} on channel `display`; unenforced terms are not dropped (D-12).",
+            "code": "bridge.composition_unenforced",
+            "resolution": "Select the seller's declared default, or configure a product that enforces every composition and targeting term exactly."
+          }
+        ],
+        "required_authoritative_calls": [],
+        "dispatched": false,
+        "pre_dispatch_result": null,
+        "projection": null,
+        "projection_label": null
+      },
+      "request": {
+        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals",
+      "idempotency_key": "demo-b-create-0000000000000000",
+      "status": 201,
+      "replayed": false,
+      "body": {
+        "bridge_proposal_id": "bp_0001",
+        "revision": 1,
+        "operation_id": "op_0002",
+        "adcp_proposal_id": "fx_prop_0001",
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0001",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "draft",
+              "reason": null
+            },
+            {
+              "rule": "8.b / 43 / 49.e",
+              "pointer": "/expires_at",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "2026-11-01T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Fixture native seller: news display (synthetic)",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "fixture-brand.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "native_news_display",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 22,
+              "reason": null
+            },
+            {
+              "rule": "50",
+              "pointer": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": 5000,
+              "reason": null
+            },
+            {
+              "rule": "26",
+              "pointer": "/commercial_terms/purchases/0/format_option_refs",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ],
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-30T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-30T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 50000,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:XTNNYK5BCzBaRNU5tJ5leIBPCDArJLWLcuj2XNA9F0c",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "fixture-seller/q4-2026-display",
+              "seller_id": "reg:fixture-native-seller",
+              "seller_name": "Fixture Native Seller (synthetic)",
+              "version": 1,
+              "type": "custom",
+              "status": "published",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "brief_ref": "bridge:brief/fixture-0001",
+              "valid_until": "2026-11-01T00:00:00Z"
+            },
+            "line_items": [
+              {
+                "line_item_id": "fx_prop_0001/purchase/0",
+                "status": "published",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 22,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 50000,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00-05:00",
+                  "flight_end": "2026-11-30T23:59:59-05:00",
+                  "idempotency_key": "fixture-buyer-commit-0001-display"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "http://127.0.0.1:57232/mcp",
+                    "id": "fx_prop_0001",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "fixture-native-news"
+                ],
+                "formats": [
+                  "display/300x250"
+                ],
+                "min_spend": 5000,
+                "correlation_id": "fixture-q4/display"
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:XTNNYK5BCzBaRNU5tJ5leIBPCDArJLWLcuj2XNA9F0c",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "draft",
+                "pricing_option_id": "native_cpm_usd",
+                "product_id": "native_news_display",
+                "version_basis": "observed parent depth (minimum)"
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      },
+      "request": {
+        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "brief": "Business decision-makers, US, Q4 awareness, fixed CPM."
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals/bp_0001/commands",
+      "idempotency_key": "demo-b-revise-0000000000000000",
+      "status": 200,
+      "replayed": false,
+      "body": {
+        "bridge_proposal_id": "bp_0001",
+        "revision": 2,
+        "state": "draft",
+        "operation": {
+          "bridge_proposal_id": "bp_0001",
+          "principal": "buyer-agent",
+          "command": "revise",
+          "status": "CONFIRMED",
+          "dispatched": true,
+          "request": {
+            "adcp_version": "3.2",
+            "adcp_major_version": 3,
+            "idempotency_key": "nfa-op-adcp:f8499afd30b20ddc6ac7b920be469ed98400041966212f07",
+            "refinements": [
+              {
+                "proposal_id": "fx_prop_0001",
+                "action": "revise",
+                "constraints": {
+                  "total_budget": {
+                    "min": 80000,
+                    "max": 80000,
+                    "currency": "USD"
+                  },
+                  "flight": {
+                    "start_no_later_than": "2026-11-02T00:00:00-05:00",
+                    "end_no_earlier_than": "2026-12-21T23:59:59-05:00"
+                  }
+                }
+              }
+            ]
+          },
+          "response": {
+            "adcp_version": "3.2",
+            "status": "completed",
+            "results": [
+              {
+                "source_proposal_id": "fx_prop_0001",
+                "outcome": "revised",
+                "proposals": [
+                  {
+                    "proposal_id": "fx_prop_0002",
+                    "parent_proposal_id": "fx_prop_0001",
+                    "proposal_kind": "new_media_buy",
+                    "proposal_status": "draft",
+                    "expires_at": "2026-11-01T00:00:00Z",
+                    "name": "Fixture native seller: news display (synthetic)",
+                    "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+                    "commercial_terms": {
+                      "brand": {
+                        "domain": "fixture-brand.example"
+                      },
+                      "purchases": [
+                        {
+                          "product_id": "native_news_display",
+                          "pricing_option_id": "native_cpm_usd",
+                          "pricing": {
+                            "pricing_option_id": "native_cpm_usd",
+                            "pricing_model": "cpm",
+                            "currency": "USD",
+                            "fixed_price": 22,
+                            "min_spend_per_package": 5000
+                          },
+                          "format_option_refs": [
+                            {
+                              "scope": "product",
+                              "format_option_id": "display_300x250"
+                            }
+                          ],
+                          "start_time": "2026-11-02T00:00:00-05:00",
+                          "end_time": "2026-12-21T23:59:59-05:00"
+                        }
+                      ],
+                      "start_time": "2026-11-02T00:00:00-05:00",
+                      "end_time": "2026-12-21T23:59:59-05:00",
+                      "total_budget": {
+                        "amount": 80000,
+                        "currency": "USD"
+                      }
+                    },
+                    "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+                  }
+                ]
+              }
+            ],
+            "products": []
+          },
+          "report": {
+            "report_version": "0.1.0",
+            "decision": "supported",
+            "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+            "profile_version": "0.1",
+            "mapping_version": "0.2.0-phase0",
+            "direction": "op_to_adcp",
+            "operation": "refine_proposals",
+            "evidence": "fixture",
+            "source_commit": null,
+            "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+            "source_artifact_id": null,
+            "source_hash": null,
+            "source": null,
+            "field_mappings": [],
+            "declared_extensions": [],
+            "guarantees_preserved": [
+              {
+                "id": "refine.single",
+                "description": "One refinement per call; the full 1-25 batch surface is not claimed (D-13).",
+                "pointers": []
+              },
+              {
+                "id": "idempotency.derived",
+                "description": "A downstream key derived per provider; the client's key is not forwarded (D-14).",
+                "pointers": []
+              }
+            ],
+            "guarantees_missing": [
+              {
+                "id": "flight.exact_on_wire",
+                "description": "AdCP 3.2.7 can only bound the flight; exactness is checked on the successor (post-condition).",
+                "pointers": [
+                  "/line_items/0/commitment/flight_start",
+                  "/line_items/0/commitment/flight_end"
+                ]
+              }
+            ],
+            "blocking_reasons": [],
+            "required_authoritative_calls": [
+              {
+                "call": "refine_proposals",
+                "target": "http://127.0.0.1:57232/mcp",
+                "why": "The seller authors the revised draft."
+              }
+            ],
+            "dispatched": false,
+            "pre_dispatch_result": null,
+            "projection": {
+              "adcp_version": "3.2",
+              "adcp_major_version": 3,
+              "idempotency_key": "nfa-op-adcp:f8499afd30b20ddc6ac7b920be469ed98400041966212f07",
+              "refinements": [
+                {
+                  "proposal_id": "fx_prop_0001",
+                  "action": "revise",
+                  "constraints": {
+                    "total_budget": {
+                      "min": 80000,
+                      "max": 80000,
+                      "currency": "USD"
+                    },
+                    "flight": {
+                      "start_no_later_than": "2026-11-02T00:00:00-05:00",
+                      "end_no_earlier_than": "2026-12-21T23:59:59-05:00"
+                    }
+                  }
+                }
+              ]
+            },
+            "projection_label": "executable"
+          },
+          "post_condition_failures": [],
+          "operation_id": "op_0003",
+          "at": "2026-10-25T00:00:00Z",
+          "evidence": "fixture"
+        },
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0002",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0001",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "draft",
+              "reason": null
+            },
+            {
+              "rule": "8.b / 43 / 49.e",
+              "pointer": "/expires_at",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "2026-11-01T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Fixture native seller: news display (synthetic)",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "fixture-brand.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "native_news_display",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 22,
+              "reason": null
+            },
+            {
+              "rule": "50",
+              "pointer": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": 5000,
+              "reason": null
+            },
+            {
+              "rule": "26",
+              "pointer": "/commercial_terms/purchases/0/format_option_refs",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ],
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 80000,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "fixture-seller/q4-2026-display",
+              "seller_id": "reg:fixture-native-seller",
+              "seller_name": "Fixture Native Seller (synthetic)",
+              "version": 2,
+              "type": "custom",
+              "status": "published",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "brief_ref": "bridge:brief/fixture-0001",
+              "valid_until": "2026-11-01T00:00:00Z"
+            },
+            "line_items": [
+              {
+                "line_item_id": "fx_prop_0002/purchase/0",
+                "status": "published",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 22,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 80000,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00-05:00",
+                  "flight_end": "2026-12-21T23:59:59-05:00",
+                  "idempotency_key": "fixture-buyer-commit-0001-display"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "http://127.0.0.1:57232/mcp",
+                    "id": "fx_prop_0002",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "fixture-native-news"
+                ],
+                "formats": [
+                  "display/300x250"
+                ],
+                "min_spend": 5000,
+                "correlation_id": "fixture-q4/display"
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "draft",
+                "pricing_option_id": "native_cpm_usd",
+                "product_id": "native_news_display",
+                "version_basis": "observed parent depth (minimum)"
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      },
+      "request": {
+        "command": "revise",
+        "expected_revision": 1
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals/bp_0001/commands",
+      "idempotency_key": "demo-b-finalize-0000000000000000",
+      "status": 200,
+      "replayed": false,
+      "body": {
+        "bridge_proposal_id": "bp_0001",
+        "revision": 3,
+        "state": "committed",
+        "operation": {
+          "bridge_proposal_id": "bp_0001",
+          "principal": "buyer-agent",
+          "command": "finalize",
+          "status": "CONFIRMED",
+          "dispatched": true,
+          "request": {
+            "adcp_version": "3.2",
+            "adcp_major_version": 3,
+            "idempotency_key": "nfa-op-adcp:4e29438908546676a0b03cdea47958dc1130f057e61f3065",
+            "refinements": [
+              {
+                "proposal_id": "fx_prop_0002",
+                "action": "finalize"
+              }
+            ]
+          },
+          "response": {
+            "adcp_version": "3.2",
+            "status": "completed",
+            "results": [
+              {
+                "source_proposal_id": "fx_prop_0002",
+                "outcome": "finalized",
+                "proposal": {
+                  "proposal_id": "fx_prop_0003",
+                  "parent_proposal_id": "fx_prop_0002",
+                  "proposal_kind": "new_media_buy",
+                  "proposal_status": "committed",
+                  "expires_at": "2026-10-28T00:00:00Z",
+                  "name": "Fixture native seller: news display (synthetic)",
+                  "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+                  "commercial_terms": {
+                    "brand": {
+                      "domain": "fixture-brand.example"
+                    },
+                    "purchases": [
+                      {
+                        "product_id": "native_news_display",
+                        "pricing_option_id": "native_cpm_usd",
+                        "pricing": {
+                          "pricing_option_id": "native_cpm_usd",
+                          "pricing_model": "cpm",
+                          "currency": "USD",
+                          "fixed_price": 22,
+                          "min_spend_per_package": 5000
+                        },
+                        "format_option_refs": [
+                          {
+                            "scope": "product",
+                            "format_option_id": "display_300x250"
+                          }
+                        ],
+                        "start_time": "2026-11-02T00:00:00-05:00",
+                        "end_time": "2026-12-21T23:59:59-05:00"
+                      }
+                    ],
+                    "start_time": "2026-11-02T00:00:00-05:00",
+                    "end_time": "2026-12-21T23:59:59-05:00",
+                    "total_budget": {
+                      "amount": 80000,
+                      "currency": "USD"
+                    }
+                  },
+                  "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+                }
+              }
+            ],
+            "products": []
+          },
+          "report": {
+            "report_version": "0.1.0",
+            "decision": "supported",
+            "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+            "profile_version": "0.1",
+            "mapping_version": "0.2.0-phase0",
+            "direction": "op_to_adcp",
+            "operation": "refine_proposals",
+            "evidence": "fixture",
+            "source_commit": null,
+            "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+            "source_artifact_id": null,
+            "source_hash": null,
+            "source": null,
+            "field_mappings": [],
+            "declared_extensions": [],
+            "guarantees_preserved": [
+              {
+                "id": "refine.single",
+                "description": "One refinement per call; the full 1-25 batch surface is not claimed (D-13).",
+                "pointers": []
+              },
+              {
+                "id": "idempotency.derived",
+                "description": "A downstream key derived per provider; the client's key is not forwarded (D-14).",
+                "pointers": []
+              }
+            ],
+            "guarantees_missing": [],
+            "blocking_reasons": [],
+            "required_authoritative_calls": [
+              {
+                "call": "refine_proposals",
+                "target": "http://127.0.0.1:57232/mcp",
+                "why": "The seller commits terms and places the inventory hold."
+              }
+            ],
+            "dispatched": false,
+            "pre_dispatch_result": null,
+            "projection": {
+              "adcp_version": "3.2",
+              "adcp_major_version": 3,
+              "idempotency_key": "nfa-op-adcp:4e29438908546676a0b03cdea47958dc1130f057e61f3065",
+              "refinements": [
+                {
+                  "proposal_id": "fx_prop_0002",
+                  "action": "finalize"
+                }
+              ]
+            },
+            "projection_label": "executable"
+          },
+          "post_condition_failures": [],
+          "operation_id": "op_0004",
+          "at": "2026-10-25T00:00:00Z",
+          "evidence": "fixture"
+        },
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0003",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0002",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "committed",
+              "reason": null
+            },
+            {
+              "rule": "8.b / 43 / 49.e",
+              "pointer": "/expires_at",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "2026-10-28T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Fixture native seller: news display (synthetic)",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "fixture-brand.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "native_news_display",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 22,
+              "reason": null
+            },
+            {
+              "rule": "50",
+              "pointer": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": 5000,
+              "reason": null
+            },
+            {
+              "rule": "26",
+              "pointer": "/commercial_terms/purchases/0/format_option_refs",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ],
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 80000,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            },
+            {
+              "id": "hold.inventory",
+              "description": "A 3.2 committed proposal is an inventory hold; the hold expiry is the seller's.",
+              "pointers": [
+                "/line_items/0/hold_status"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "fixture-seller/q4-2026-display",
+              "seller_id": "reg:fixture-native-seller",
+              "seller_name": "Fixture Native Seller (synthetic)",
+              "version": 2,
+              "type": "custom",
+              "status": "published",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "brief_ref": "bridge:brief/fixture-0001"
+            },
+            "line_items": [
+              {
+                "line_item_id": "fx_prop_0003/purchase/0",
+                "status": "published",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 22,
+                    "currency": "USD",
+                    "price_valid_until": "2026-10-28T00:00:00Z"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 80000,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00-05:00",
+                  "flight_end": "2026-12-21T23:59:59-05:00",
+                  "idempotency_key": "fixture-buyer-commit-0001-display"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "http://127.0.0.1:57232/mcp",
+                    "id": "fx_prop_0003",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "fixture-native-news"
+                ],
+                "formats": [
+                  "display/300x250"
+                ],
+                "min_spend": 5000,
+                "hold_status": {
+                  "hold_available": true,
+                  "hold_scope": "proposal",
+                  "state": "held",
+                  "hold_expires_at": "2026-10-28T00:00:00Z"
+                },
+                "correlation_id": "fixture-q4/display"
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "committed",
+                "pricing_option_id": "native_cpm_usd",
+                "product_id": "native_news_display",
+                "version_basis": "observed parent depth (minimum)"
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      },
+      "request": {
+        "command": "finalize",
+        "expected_revision": 2
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals/bp_0001/commands",
+      "idempotency_key": "demo-b-accept-0000000000000000",
+      "status": 200,
+      "replayed": false,
+      "body": {
+        "bridge_proposal_id": "bp_0001",
+        "revision": 4,
+        "state": "accepted",
+        "operation": {
+          "bridge_proposal_id": "bp_0001",
+          "principal": "buyer-agent",
+          "command": "accept",
+          "status": "CONFIRMED",
+          "dispatched": true,
+          "request": {
+            "adcp_version": "3.2",
+            "adcp_major_version": 3,
+            "idempotency_key": "nfa-op-adcp:9691e9b183bc449eea714c7e295d40d2853e8c663d10f4b3",
+            "account": {
+              "account_id": "fixture_account_1"
+            },
+            "proposal_id": "fx_prop_0003",
+            "proposal_terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+          },
+          "response": {
+            "status": "completed",
+            "media_buy_id": "fx_mb_0004",
+            "revision": 1,
+            "media_buy_status": "pending_creatives",
+            "confirmed_at": "2026-10-25T00:00:00Z",
+            "accepted_proposal": {
+              "proposal_id": "fx_prop_0003",
+              "parent_proposal_id": "fx_prop_0002",
+              "proposal_kind": "new_media_buy",
+              "proposal_status": "accepted",
+              "name": "Fixture native seller: news display (synthetic)",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "commercial_terms": {
+                "brand": {
+                  "domain": "fixture-brand.example"
+                },
+                "purchases": [
+                  {
+                    "product_id": "native_news_display",
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing": {
+                      "pricing_option_id": "native_cpm_usd",
+                      "pricing_model": "cpm",
+                      "currency": "USD",
+                      "fixed_price": 22,
+                      "min_spend_per_package": 5000
+                    },
+                    "format_option_refs": [
+                      {
+                        "scope": "product",
+                        "format_option_id": "display_300x250"
+                      }
+                    ],
+                    "start_time": "2026-11-02T00:00:00-05:00",
+                    "end_time": "2026-12-21T23:59:59-05:00"
+                  }
+                ],
+                "start_time": "2026-11-02T00:00:00-05:00",
+                "end_time": "2026-12-21T23:59:59-05:00",
+                "total_budget": {
+                  "amount": 80000,
+                  "currency": "USD"
+                }
+              },
+              "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+              "media_buy_id": "fx_mb_0004",
+              "accepted_at": "2026-10-25T00:00:00Z"
+            },
+            "purchase_bindings": [
+              {
+                "purchase_index": 0,
+                "product_id": "native_news_display",
+                "package_id": "fx_mb_0004_pkg_0"
+              }
+            ],
+            "available_actions": []
+          },
+          "report": {
+            "report_version": "0.1.0",
+            "decision": "supported",
+            "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+            "profile_version": "0.1",
+            "mapping_version": "0.2.0-phase0",
+            "direction": "op_to_adcp",
+            "operation": "accept_proposal",
+            "evidence": "fixture",
+            "source_commit": null,
+            "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+            "source_artifact_id": null,
+            "source_hash": null,
+            "source": null,
+            "field_mappings": [],
+            "declared_extensions": [],
+            "guarantees_preserved": [
+              {
+                "id": "terms.digest",
+                "description": "The stored committed digest is sent unchanged.",
+                "pointers": [
+                  "/terms_digest"
+                ]
+              }
+            ],
+            "guarantees_missing": [],
+            "blocking_reasons": [],
+            "required_authoritative_calls": [
+              {
+                "call": "accept_proposal",
+                "target": "http://127.0.0.1:57232/mcp",
+                "why": "The seller executes the media buy; acceptance is reported only from its response."
+              }
+            ],
+            "dispatched": false,
+            "pre_dispatch_result": null,
+            "projection": {
+              "adcp_version": "3.2",
+              "adcp_major_version": 3,
+              "idempotency_key": "nfa-op-adcp:9691e9b183bc449eea714c7e295d40d2853e8c663d10f4b3",
+              "account": {
+                "account_id": "fixture_account_1"
+              },
+              "proposal_id": "fx_prop_0003",
+              "proposal_terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+            },
+            "projection_label": "executable"
+          },
+          "post_condition_failures": [],
+          "operation_id": "op_0005",
+          "at": "2026-10-25T00:00:00Z",
+          "evidence": "fixture"
+        },
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0003",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0002",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "accepted",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Fixture native seller: news display (synthetic)",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "fixture-brand.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "native_news_display",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 22,
+              "reason": null
+            },
+            {
+              "rule": "50",
+              "pointer": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": 5000,
+              "reason": null
+            },
+            {
+              "rule": "26",
+              "pointer": "/commercial_terms/purchases/0/format_option_refs",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ],
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 80000,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/media_buy_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "fx_mb_0004",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/accepted_at",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-10-25T00:00:00Z",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "fixture-seller/q4-2026-display",
+              "seller_id": "reg:fixture-native-seller",
+              "seller_name": "Fixture Native Seller (synthetic)",
+              "version": 2,
+              "type": "custom",
+              "status": "agreed",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "brief_ref": "bridge:brief/fixture-0001"
+            },
+            "line_items": [
+              {
+                "line_item_id": "fx_prop_0003/purchase/0",
+                "status": "agreed",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 22,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 80000,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00-05:00",
+                  "flight_end": "2026-12-21T23:59:59-05:00",
+                  "idempotency_key": "fixture-buyer-commit-0001-display"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "http://127.0.0.1:57232/mcp",
+                    "id": "fx_prop_0003",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "fixture-native-news"
+                ],
+                "formats": [
+                  "display/300x250"
+                ],
+                "min_spend": 5000,
+                "hold_status": {
+                  "state": "converted"
+                },
+                "correlation_id": "fixture-q4/display"
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "accepted",
+                "pricing_option_id": "native_cpm_usd",
+                "product_id": "native_news_display",
+                "version_basis": "observed parent depth (minimum)",
+                "acceptance_evidence": {
+                  "media_buy_id": "fx_mb_0004",
+                  "accepted_at": "2026-10-25T00:00:00Z"
+                }
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      },
+      "request": {
+        "command": "accept",
+        "expected_revision": 3
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals/bp_0001/commands",
+      "idempotency_key": "demo-b-accept-0000000000000000",
+      "status": 200,
+      "replayed": true,
+      "body": {
+        "bridge_proposal_id": "bp_0001",
+        "revision": 4,
+        "state": "accepted",
+        "operation": {
+          "bridge_proposal_id": "bp_0001",
+          "principal": "buyer-agent",
+          "command": "accept",
+          "status": "CONFIRMED",
+          "dispatched": true,
+          "request": {
+            "adcp_version": "3.2",
+            "adcp_major_version": 3,
+            "idempotency_key": "nfa-op-adcp:9691e9b183bc449eea714c7e295d40d2853e8c663d10f4b3",
+            "account": {
+              "account_id": "fixture_account_1"
+            },
+            "proposal_id": "fx_prop_0003",
+            "proposal_terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+          },
+          "response": {
+            "status": "completed",
+            "media_buy_id": "fx_mb_0004",
+            "revision": 1,
+            "media_buy_status": "pending_creatives",
+            "confirmed_at": "2026-10-25T00:00:00Z",
+            "accepted_proposal": {
+              "proposal_id": "fx_prop_0003",
+              "parent_proposal_id": "fx_prop_0002",
+              "proposal_kind": "new_media_buy",
+              "proposal_status": "accepted",
+              "name": "Fixture native seller: news display (synthetic)",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "commercial_terms": {
+                "brand": {
+                  "domain": "fixture-brand.example"
+                },
+                "purchases": [
+                  {
+                    "product_id": "native_news_display",
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing": {
+                      "pricing_option_id": "native_cpm_usd",
+                      "pricing_model": "cpm",
+                      "currency": "USD",
+                      "fixed_price": 22,
+                      "min_spend_per_package": 5000
+                    },
+                    "format_option_refs": [
+                      {
+                        "scope": "product",
+                        "format_option_id": "display_300x250"
+                      }
+                    ],
+                    "start_time": "2026-11-02T00:00:00-05:00",
+                    "end_time": "2026-12-21T23:59:59-05:00"
+                  }
+                ],
+                "start_time": "2026-11-02T00:00:00-05:00",
+                "end_time": "2026-12-21T23:59:59-05:00",
+                "total_budget": {
+                  "amount": 80000,
+                  "currency": "USD"
+                }
+              },
+              "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+              "media_buy_id": "fx_mb_0004",
+              "accepted_at": "2026-10-25T00:00:00Z"
+            },
+            "purchase_bindings": [
+              {
+                "purchase_index": 0,
+                "product_id": "native_news_display",
+                "package_id": "fx_mb_0004_pkg_0"
+              }
+            ],
+            "available_actions": []
+          },
+          "report": {
+            "report_version": "0.1.0",
+            "decision": "supported",
+            "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+            "profile_version": "0.1",
+            "mapping_version": "0.2.0-phase0",
+            "direction": "op_to_adcp",
+            "operation": "accept_proposal",
+            "evidence": "fixture",
+            "source_commit": null,
+            "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+            "source_artifact_id": null,
+            "source_hash": null,
+            "source": null,
+            "field_mappings": [],
+            "declared_extensions": [],
+            "guarantees_preserved": [
+              {
+                "id": "terms.digest",
+                "description": "The stored committed digest is sent unchanged.",
+                "pointers": [
+                  "/terms_digest"
+                ]
+              }
+            ],
+            "guarantees_missing": [],
+            "blocking_reasons": [],
+            "required_authoritative_calls": [
+              {
+                "call": "accept_proposal",
+                "target": "http://127.0.0.1:57232/mcp",
+                "why": "The seller executes the media buy; acceptance is reported only from its response."
+              }
+            ],
+            "dispatched": false,
+            "pre_dispatch_result": null,
+            "projection": {
+              "adcp_version": "3.2",
+              "adcp_major_version": 3,
+              "idempotency_key": "nfa-op-adcp:9691e9b183bc449eea714c7e295d40d2853e8c663d10f4b3",
+              "account": {
+                "account_id": "fixture_account_1"
+              },
+              "proposal_id": "fx_prop_0003",
+              "proposal_terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+            },
+            "projection_label": "executable"
+          },
+          "post_condition_failures": [],
+          "operation_id": "op_0005",
+          "at": "2026-10-25T00:00:00Z",
+          "evidence": "fixture"
+        },
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0003",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0002",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "accepted",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Fixture native seller: news display (synthetic)",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "fixture-brand.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "native_news_display",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 22,
+              "reason": null
+            },
+            {
+              "rule": "50",
+              "pointer": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": 5000,
+              "reason": null
+            },
+            {
+              "rule": "26",
+              "pointer": "/commercial_terms/purchases/0/format_option_refs",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ],
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 80000,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/media_buy_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "fx_mb_0004",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/accepted_at",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-10-25T00:00:00Z",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "fixture-seller/q4-2026-display",
+              "seller_id": "reg:fixture-native-seller",
+              "seller_name": "Fixture Native Seller (synthetic)",
+              "version": 2,
+              "type": "custom",
+              "status": "agreed",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "brief_ref": "bridge:brief/fixture-0001"
+            },
+            "line_items": [
+              {
+                "line_item_id": "fx_prop_0003/purchase/0",
+                "status": "agreed",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 22,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 80000,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00-05:00",
+                  "flight_end": "2026-12-21T23:59:59-05:00",
+                  "idempotency_key": "fixture-buyer-commit-0001-display"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "http://127.0.0.1:57232/mcp",
+                    "id": "fx_prop_0003",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "fixture-native-news"
+                ],
+                "formats": [
+                  "display/300x250"
+                ],
+                "min_spend": 5000,
+                "hold_status": {
+                  "state": "converted"
+                },
+                "correlation_id": "fixture-q4/display"
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "accepted",
+                "pricing_option_id": "native_cpm_usd",
+                "product_id": "native_news_display",
+                "version_basis": "observed parent depth (minimum)",
+                "acceptance_evidence": {
+                  "media_buy_id": "fx_mb_0004",
+                  "accepted_at": "2026-10-25T00:00:00Z"
+                }
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      },
+      "request": {
+        "command": "accept",
+        "expected_revision": 3
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/bridge/v1/proposals/bp_0001",
+      "status": 200,
+      "replayed": false,
+      "body": {
+        "bridge_proposal_id": "bp_0001",
+        "principal": "buyer-agent",
+        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "seller_id": "reg:fixture-native-seller",
+        "revision": 4,
+        "snapshots": [
+          {
+            "proposal_id": "fx_prop_0001",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "draft",
+            "expires_at": "2026-11-01T00:00:00Z",
+            "name": "Fixture native seller: news display (synthetic)",
+            "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "fixture-brand.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "native_news_display",
+                  "pricing_option_id": "native_cpm_usd",
+                  "pricing": {
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 22,
+                    "min_spend_per_package": 5000
+                  },
+                  "format_option_refs": [
+                    {
+                      "scope": "product",
+                      "format_option_id": "display_300x250"
+                    }
+                  ],
+                  "start_time": "2026-11-02T00:00:00-05:00",
+                  "end_time": "2026-11-30T23:59:59-05:00"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00-05:00",
+              "end_time": "2026-11-30T23:59:59-05:00",
+              "total_budget": {
+                "amount": 50000,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:XTNNYK5BCzBaRNU5tJ5leIBPCDArJLWLcuj2XNA9F0c"
+          },
+          {
+            "proposal_id": "fx_prop_0002",
+            "parent_proposal_id": "fx_prop_0001",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "draft",
+            "expires_at": "2026-11-01T00:00:00Z",
+            "name": "Fixture native seller: news display (synthetic)",
+            "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "fixture-brand.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "native_news_display",
+                  "pricing_option_id": "native_cpm_usd",
+                  "pricing": {
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 22,
+                    "min_spend_per_package": 5000
+                  },
+                  "format_option_refs": [
+                    {
+                      "scope": "product",
+                      "format_option_id": "display_300x250"
+                    }
+                  ],
+                  "start_time": "2026-11-02T00:00:00-05:00",
+                  "end_time": "2026-12-21T23:59:59-05:00"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00-05:00",
+              "end_time": "2026-12-21T23:59:59-05:00",
+              "total_budget": {
+                "amount": 80000,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+          },
+          {
+            "proposal_id": "fx_prop_0003",
+            "parent_proposal_id": "fx_prop_0002",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "committed",
+            "expires_at": "2026-10-28T00:00:00Z",
+            "name": "Fixture native seller: news display (synthetic)",
+            "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "fixture-brand.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "native_news_display",
+                  "pricing_option_id": "native_cpm_usd",
+                  "pricing": {
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 22,
+                    "min_spend_per_package": 5000
+                  },
+                  "format_option_refs": [
+                    {
+                      "scope": "product",
+                      "format_option_id": "display_300x250"
+                    }
+                  ],
+                  "start_time": "2026-11-02T00:00:00-05:00",
+                  "end_time": "2026-12-21T23:59:59-05:00"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00-05:00",
+              "end_time": "2026-12-21T23:59:59-05:00",
+              "total_budget": {
+                "amount": 80000,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+          },
+          {
+            "proposal_id": "fx_prop_0003",
+            "parent_proposal_id": "fx_prop_0002",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "accepted",
+            "name": "Fixture native seller: news display (synthetic)",
+            "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "fixture-brand.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "native_news_display",
+                  "pricing_option_id": "native_cpm_usd",
+                  "pricing": {
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 22,
+                    "min_spend_per_package": 5000
+                  },
+                  "format_option_refs": [
+                    {
+                      "scope": "product",
+                      "format_option_id": "display_300x250"
+                    }
+                  ],
+                  "start_time": "2026-11-02T00:00:00-05:00",
+                  "end_time": "2026-12-21T23:59:59-05:00"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00-05:00",
+              "end_time": "2026-12-21T23:59:59-05:00",
+              "total_budget": {
+                "amount": 80000,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+            "media_buy_id": "fx_mb_0004",
+            "accepted_at": "2026-10-25T00:00:00Z"
+          }
+        ],
+        "current_proposal_id": "fx_prop_0003",
+        "state": "accepted",
+        "operations": [
+          "op_0002",
+          "op_0003",
+          "op_0004",
+          "op_0005"
+        ],
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0003",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "fx_prop_0002",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "accepted",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Fixture native seller: news display (synthetic)",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "fixture-brand.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "native_news_display",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "native_cpm_usd",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 22,
+              "reason": null
+            },
+            {
+              "rule": "50",
+              "pointer": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": 5000,
+              "reason": null
+            },
+            {
+              "rule": "26",
+              "pointer": "/commercial_terms/purchases/0/format_option_refs",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ],
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-12-21T23:59:59-05:00",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 80000,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/media_buy_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "fx_mb_0004",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/accepted_at",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-10-25T00:00:00Z",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "fixture-seller/q4-2026-display",
+              "seller_id": "reg:fixture-native-seller",
+              "seller_name": "Fixture Native Seller (synthetic)",
+              "version": 2,
+              "type": "custom",
+              "status": "agreed",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "brief_ref": "bridge:brief/fixture-0001"
+            },
+            "line_items": [
+              {
+                "line_item_id": "fx_prop_0003/purchase/0",
+                "status": "agreed",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 22,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 80000,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00-05:00",
+                  "flight_end": "2026-12-21T23:59:59-05:00",
+                  "idempotency_key": "fixture-buyer-commit-0001-display"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "http://127.0.0.1:57232/mcp",
+                    "id": "fx_prop_0003",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "fixture-native-news"
+                ],
+                "formats": [
+                  "display/300x250"
+                ],
+                "min_spend": 5000,
+                "hold_status": {
+                  "state": "converted"
+                },
+                "correlation_id": "fixture-q4/display"
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "accepted",
+                "pricing_option_id": "native_cpm_usd",
+                "product_id": "native_news_display",
+                "version_basis": "observed parent depth (minimum)",
+                "acceptance_evidence": {
+                  "media_buy_id": "fx_mb_0004",
+                  "accepted_at": "2026-10-25T00:00:00Z"
+                }
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      }
+    }
+  ],
+  "seller_wire": [
+    {
+      "tool": "get_adcp_capabilities",
+      "request": {},
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "adcp": {
+          "major_versions": [
+            3
+          ],
+          "idempotency": {
+            "supported": true,
+            "replay_ttl_seconds": 86400
+          }
+        },
+        "supported_protocols": [
+          "media_buy"
+        ],
+        "media_buy": {
+          "lifecycle_tools": [
+            "request_proposals",
+            "refine_proposals",
+            "accept_proposal",
+            "decline_proposals"
+          ],
+          "proposal_refinement": {
+            "supported_dimensions": [
+              "total_budget",
+              "flight"
+            ]
+          },
+          "portfolio": {
+            "publisher_domains": [
+              "fixture-news.example"
+            ],
+            "primary_channels": [
+              "display"
+            ]
+          }
+        }
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "request_proposals",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:bd5f521cb93ab1d849cad8695ffda3d529c3bf69f68f7a81",
+        "brief": "Business decision-makers, US, Q4 awareness, fixed CPM.",
+        "brand": {
+          "domain": "fixture-brand.example"
+        }
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "outcome": "proposed",
+        "proposals": [
+          {
+            "proposal_id": "fx_prop_0001",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "draft",
+            "expires_at": "2026-11-01T00:00:00Z",
+            "name": "Fixture native seller: news display (synthetic)",
+            "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "fixture-brand.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "native_news_display",
+                  "pricing_option_id": "native_cpm_usd",
+                  "pricing": {
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 22,
+                    "min_spend_per_package": 5000
+                  },
+                  "format_option_refs": [
+                    {
+                      "scope": "product",
+                      "format_option_id": "display_300x250"
+                    }
+                  ],
+                  "start_time": "2026-11-02T00:00:00-05:00",
+                  "end_time": "2026-11-30T23:59:59-05:00"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00-05:00",
+              "end_time": "2026-11-30T23:59:59-05:00",
+              "total_budget": {
+                "amount": 50000,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:XTNNYK5BCzBaRNU5tJ5leIBPCDArJLWLcuj2XNA9F0c"
+          }
+        ],
+        "products": [
+          {
+            "product_id": "native_news_display",
+            "name": "News display (synthetic)",
+            "description": "Synthetic display product of the bridge's fixture seller."
+          }
+        ]
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "refine_proposals",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:f8499afd30b20ddc6ac7b920be469ed98400041966212f07",
+        "refinements": [
+          {
+            "proposal_id": "fx_prop_0001",
+            "action": "revise",
+            "constraints": {
+              "total_budget": {
+                "min": 80000,
+                "max": 80000,
+                "currency": "USD"
+              },
+              "flight": {
+                "start_no_later_than": "2026-11-02T00:00:00-05:00",
+                "end_no_earlier_than": "2026-12-21T23:59:59-05:00"
+              }
+            }
+          }
+        ]
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "results": [
+          {
+            "source_proposal_id": "fx_prop_0001",
+            "outcome": "revised",
+            "proposals": [
+              {
+                "proposal_id": "fx_prop_0002",
+                "parent_proposal_id": "fx_prop_0001",
+                "proposal_kind": "new_media_buy",
+                "proposal_status": "draft",
+                "expires_at": "2026-11-01T00:00:00Z",
+                "name": "Fixture native seller: news display (synthetic)",
+                "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+                "commercial_terms": {
+                  "brand": {
+                    "domain": "fixture-brand.example"
+                  },
+                  "purchases": [
+                    {
+                      "product_id": "native_news_display",
+                      "pricing_option_id": "native_cpm_usd",
+                      "pricing": {
+                        "pricing_option_id": "native_cpm_usd",
+                        "pricing_model": "cpm",
+                        "currency": "USD",
+                        "fixed_price": 22,
+                        "min_spend_per_package": 5000
+                      },
+                      "format_option_refs": [
+                        {
+                          "scope": "product",
+                          "format_option_id": "display_300x250"
+                        }
+                      ],
+                      "start_time": "2026-11-02T00:00:00-05:00",
+                      "end_time": "2026-12-21T23:59:59-05:00"
+                    }
+                  ],
+                  "start_time": "2026-11-02T00:00:00-05:00",
+                  "end_time": "2026-12-21T23:59:59-05:00",
+                  "total_budget": {
+                    "amount": 80000,
+                    "currency": "USD"
+                  }
+                },
+                "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+              }
+            ]
+          }
+        ],
+        "products": []
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "refine_proposals",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:4e29438908546676a0b03cdea47958dc1130f057e61f3065",
+        "refinements": [
+          {
+            "proposal_id": "fx_prop_0002",
+            "action": "finalize"
+          }
+        ]
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "results": [
+          {
+            "source_proposal_id": "fx_prop_0002",
+            "outcome": "finalized",
+            "proposal": {
+              "proposal_id": "fx_prop_0003",
+              "parent_proposal_id": "fx_prop_0002",
+              "proposal_kind": "new_media_buy",
+              "proposal_status": "committed",
+              "expires_at": "2026-10-28T00:00:00Z",
+              "name": "Fixture native seller: news display (synthetic)",
+              "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+              "commercial_terms": {
+                "brand": {
+                  "domain": "fixture-brand.example"
+                },
+                "purchases": [
+                  {
+                    "product_id": "native_news_display",
+                    "pricing_option_id": "native_cpm_usd",
+                    "pricing": {
+                      "pricing_option_id": "native_cpm_usd",
+                      "pricing_model": "cpm",
+                      "currency": "USD",
+                      "fixed_price": 22,
+                      "min_spend_per_package": 5000
+                    },
+                    "format_option_refs": [
+                      {
+                        "scope": "product",
+                        "format_option_id": "display_300x250"
+                      }
+                    ],
+                    "start_time": "2026-11-02T00:00:00-05:00",
+                    "end_time": "2026-12-21T23:59:59-05:00"
+                  }
+                ],
+                "start_time": "2026-11-02T00:00:00-05:00",
+                "end_time": "2026-12-21T23:59:59-05:00",
+                "total_budget": {
+                  "amount": 80000,
+                  "currency": "USD"
+                }
+              },
+              "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+            }
+          }
+        ],
+        "products": []
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "accept_proposal",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:9691e9b183bc449eea714c7e295d40d2853e8c663d10f4b3",
+        "account": {
+          "account_id": "fixture_account_1"
+        },
+        "proposal_id": "fx_prop_0003",
+        "proposal_terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk"
+      },
+      "response": {
+        "status": "completed",
+        "media_buy_id": "fx_mb_0004",
+        "revision": 1,
+        "media_buy_status": "pending_creatives",
+        "confirmed_at": "2026-10-25T00:00:00Z",
+        "accepted_proposal": {
+          "proposal_id": "fx_prop_0003",
+          "parent_proposal_id": "fx_prop_0002",
+          "proposal_kind": "new_media_buy",
+          "proposal_status": "accepted",
+          "name": "Fixture native seller: news display (synthetic)",
+          "description": "Synthetic display inventory from the bridge's fixture seller. No real inventory exists.",
+          "commercial_terms": {
+            "brand": {
+              "domain": "fixture-brand.example"
+            },
+            "purchases": [
+              {
+                "product_id": "native_news_display",
+                "pricing_option_id": "native_cpm_usd",
+                "pricing": {
+                  "pricing_option_id": "native_cpm_usd",
+                  "pricing_model": "cpm",
+                  "currency": "USD",
+                  "fixed_price": 22,
+                  "min_spend_per_package": 5000
+                },
+                "format_option_refs": [
+                  {
+                    "scope": "product",
+                    "format_option_id": "display_300x250"
+                  }
+                ],
+                "start_time": "2026-11-02T00:00:00-05:00",
+                "end_time": "2026-12-21T23:59:59-05:00"
+              }
+            ],
+            "start_time": "2026-11-02T00:00:00-05:00",
+            "end_time": "2026-12-21T23:59:59-05:00",
+            "total_budget": {
+              "amount": 80000,
+              "currency": "USD"
+            }
+          },
+          "terms_digest": "sha256:3rS6fczVNDx1P0M-FSc7IDCou8NhvWSpAxbPwH7Z_xk",
+          "media_buy_id": "fx_mb_0004",
+          "accepted_at": "2026-10-25T00:00:00Z"
+        },
+        "purchase_bindings": [
+          {
+            "purchase_index": 0,
+            "product_id": "native_news_display",
+            "package_id": "fx_mb_0004_pkg_0"
+          }
+        ],
+        "available_actions": []
+      },
+      "response_schema_valid": true
+    }
+  ],
+  "seller_effects": [
+    {
+      "kind": "proposal_created",
+      "id": "fx_prop_0001",
+      "at": "2026-10-25T00:00:00Z"
+    },
+    {
+      "kind": "proposal_created",
+      "id": "fx_prop_0002",
+      "at": "2026-10-25T00:00:00Z"
+    },
+    {
+      "kind": "simulated_inventory_hold",
+      "id": "fx_prop_0003",
+      "at": "2026-10-25T00:00:00Z"
+    },
+    {
+      "kind": "simulated_media_buy",
+      "id": "fx_mb_0004",
+      "at": "2026-10-25T00:00:00Z"
+    }
+  ]
+}

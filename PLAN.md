@@ -6,7 +6,7 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 |---|---|---|---|
 | 0. Source and decisions | Verified pins, source review, decisions, 71-row field policy, feedback draft | No unlabelled invented semantics | Done; owner review fixes applied |
 | 1. Pure profile and core | Private schema, both projections, provenance, exact money, loss reports | Both directions validated; unsupported inputs block | **Done** (gate met 25 October 2026) |
-| 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | Next |
+| 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | **In progress**: wire flows done both ways; inspector next |
 | 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | Not started |
 | 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | Not started |
 | 5. Partner qualification | One seller and one buyer implementation, bounded sandbox | Jointly reviewed transcripts | Not started |
@@ -22,3 +22,13 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 7. Full compatibility report: profile and mapping versions, guarantees preserved and missing, required authoritative calls, `bridge.*` diagnostic codes (D-16). **Done.**
 8. Direction B request building (`request_proposals`, one-refinement `refine_proposals` constraints) as pure functions validated against the 3.2.7 request schemas. **Done.**
 9. Exit review against the Phase 1 gate. **Done**: gate met; open items moved to Phase 2 and 3 in STATUS.md.
+
+## Phase 2 breakdown
+
+1. AdCP MCP binding on the real Streamable HTTP transport, request and response validation against 3.2.7. **Done.**
+2. Synthetic native fixture seller, separately implemented from the mapper. **Done.**
+3. Direction A: AdCP MCP gateway over an OpenProposal-backed fixture seller. **Done.**
+4. Direction B: private Bridge API to a native AdCP seller, with post-conditions and caller-scoped reads. **Done.**
+5. Demo runner and wire transcripts (`npm run demo`, `docs/transcripts/`). **Done.**
+6. Local inspector (source and target panels, field table, transcript, unknown outcomes). Next.
+7. Phase 2 exit review: real wire flows both ways, no external spend.
