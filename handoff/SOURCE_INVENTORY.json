@@ -1,0 +1,58 @@
+[
+  {
+    "id": "adcp",
+    "commit": "83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc",
+    "materialization": "sparse git checkout",
+    "files_loaded": 2916,
+    "key_files_hashed": 16,
+    "source_tests_run": "See VALIDATION.md; not full runtime validation"
+  },
+  {
+    "id": "openproposal",
+    "commit": "44dfaaf618736219426c311ec997b6d37e94b950",
+    "materialization": "source archive",
+    "files_loaded": 28,
+    "key_files_hashed": 5,
+    "source_tests_run": "See VALIDATION.md; not full runtime validation"
+  },
+  {
+    "id": "buyer-agent",
+    "commit": "47ac319c9b5e8dd230eab7ae4a3c7406bf101d55",
+    "materialization": "source archive",
+    "files_loaded": 514,
+    "key_files_hashed": 4,
+    "source_tests_run": "See VALIDATION.md; not full runtime validation"
+  },
+  {
+    "id": "seller-agent",
+    "commit": "ba54aac199e2df42c7dd1bb6b91b291fe2859cf5",
+    "materialization": "source archive",
+    "files_loaded": 400,
+    "key_files_hashed": 5,
+    "source_tests_run": "See VALIDATION.md; not full runtime validation"
+  },
+  {
+    "id": "iab-agentic-primitives",
+    "commit": "ee9ea3c1c612b1be6ae00b75e0ab1b81435f62cc",
+    "materialization": "source archive",
+    "files_loaded": 189,
+    "key_files_hashed": 2,
+    "source_tests_run": "See VALIDATION.md; not full runtime validation"
+  },
+  {
+    "id": "agentic-direct",
+    "commit": "915bda98f4de986aa0bbafe1d64df52fae974e62",
+    "materialization": "source archive",
+    "files_loaded": 29,
+    "key_files_hashed": 3,
+    "source_tests_run": "See VALIDATION.md; not full runtime validation"
+  },
+  {
+    "id": "aamp",
+    "commit": "0f3eaff7a979df835f6bee5290333c8e3666c95d",
+    "materialization": "source archive",
+    "files_loaded": 2,
+    "key_files_hashed": 2,
+    "source_tests_run": "See VALIDATION.md; not full runtime validation"
+  }
+]

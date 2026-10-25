@@ -1,0 +1,14 @@
+{
+  "date": "2026-10-25",
+  "adcp_schema_json_files_parsed": 1062,
+  "openproposal_yaml_examples_parsed": 4,
+  "field_catalog_rows": 71,
+  "bootstrap_all_seven_sources": "passed",
+  "bootstrap_verify_all_seven_sources": "passed",
+  "reviewed_file_hashes": 37,
+  "unknown_source_rejected": true,
+  "unrelated_directory_preserved": true,
+  "adapter_implemented": false,
+  "agent_runtimes_tested": false,
+  "live_transactions": 0
+}

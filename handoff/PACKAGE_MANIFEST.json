@@ -1,0 +1,82 @@
+[
+  {
+    "path": "CLAUDE_BUILD_PROMPT.md",
+    "bytes": 24669,
+    "sha256": "7d086ef57339e449952847a66147fad30348913fcbc44237f74ab67b439533f0"
+  },
+  {
+    "path": "PROPOSAL.md",
+    "bytes": 35794,
+    "sha256": "c93b91b054936942041affb8f680bac0be666df9bb1c737037897e63a29c09ca"
+  },
+  {
+    "path": "README.md",
+    "bytes": 4649,
+    "sha256": "f1caa8cf93c3072c4b84434ec1915ea2686e5f6d15b169d5905289d77e6fee00"
+  },
+  {
+    "path": "SOURCE_INVENTORY.json",
+    "bytes": 1814,
+    "sha256": "13a483663ddcc1913a200d3bbd1905a62bcc209a8a784bd40eeb7602382f5a55"
+  },
+  {
+    "path": "SOURCE_MAP.md",
+    "bytes": 5270,
+    "sha256": "b9cd59d37c528aae4d416e5de43e3e13e2c47707d32115935b003e2531c6add9"
+  },
+  {
+    "path": "VALIDATION.md",
+    "bytes": 2887,
+    "sha256": "52c9742ce231252a0dc5ee9bd117374ce42d19e12b0813f23f516cf154712906"
+  },
+  {
+    "path": "audits/aamp-code-audit.md",
+    "bytes": 26131,
+    "sha256": "6cb397a09c42f9c2821816cd19ebd4aa28c6f962bc63ed8960668293b7c4f1a4"
+  },
+  {
+    "path": "audits/adcp-audit.md",
+    "bytes": 28808,
+    "sha256": "458abff1934c891cfc45deb5bf90551cc8c886f92bb1d00306ff270cd64c715e"
+  },
+  {
+    "path": "audits/architecture.md",
+    "bytes": 26745,
+    "sha256": "9065ba7c7f031a609faa2222676772fcd9de37da0ceb58b4cc2289e4bcaa3652"
+  },
+  {
+    "path": "audits/openproposal-audit.md",
+    "bytes": 35378,
+    "sha256": "6530fcf9779d607ae09b62b2f1bc9fabf8ace02a08b47754dae38d92ee18d1b7"
+  },
+  {
+    "path": "audits/prior-art-evidence.json",
+    "bytes": 164022,
+    "sha256": "4f7023986b0be770fd0c399e28abe60315ec4715b79550cc4d64d611069952ef"
+  },
+  {
+    "path": "audits/prior-art.md",
+    "bytes": 20057,
+    "sha256": "14f75cd40d857958e8cd131fdba4557f340755dedafd44fa2dddb1a6e5591b55"
+  },
+  {
+    "path": "openproposal-field-catalog.json",
+    "bytes": 17982,
+    "sha256": "2eb7f8f2573ab58cdfb3851153cfcbbe3a921f4982898bf75f61fb362bb60bf5"
+  },
+  {
+    "path": "scripts/bootstrap_sources.py",
+    "bytes": 7837,
+    "sha256": "3f0941172cf8ef3da628cd8c331fb88c85ea7a0ddf73c71b4c80d74a473f6765"
+  },
+  {
+    "path": "sources.lock.json",
+    "bytes": 11354,
+    "sha256": "2e4902ffac2a072ae7545763ff928ef32854364218a25f8e8152eeee1ac86c3a"
+  },
+  {
+    "path": "validation-summary.json",
+    "bytes": 429,
+    "sha256": "c09f650c8386a408906ce6460b65e02f22cb2218419f8b1051f367992ab4eecf"
+  }
+]

@@ -1,0 +1,10 @@
+node_modules/
+reference_sources/
+handoff/reference_sources/
+handoff/SOURCE_VERIFICATION.json
+.env
+.env.*
+!.env.example
+dist/
+coverage/
+*.log

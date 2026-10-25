@@ -1,0 +1,790 @@
+{
+  "source_commit": "44dfaaf618736219426c311ec997b6d37e94b950",
+  "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md#appendix-a--field-index",
+  "field_table_rows": 71,
+  "note": "71 table rows, including one grouped valid_from/valid_until row and separate scoped status rows; not 71 unique top-level JSON properties. mixed is used in field tables but not defined among the seven basic markers.",
+  "fields": [
+    {
+      "index": 1,
+      "field_text": "`proposal_id`",
+      "names": [
+        "proposal_id"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "immutable",
+      "scope": "proposal"
+    },
+    {
+      "index": 2,
+      "field_text": "`version`",
+      "names": [
+        "version"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "Integer",
+      "marker": "derived",
+      "scope": "proposal"
+    },
+    {
+      "index": 3,
+      "field_text": "`seller_id`",
+      "names": [
+        "seller_id"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "immutable",
+      "scope": "proposal"
+    },
+    {
+      "index": 4,
+      "field_text": "`seller_name`",
+      "names": [
+        "seller_name"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "immutable",
+      "scope": "proposal"
+    },
+    {
+      "index": 5,
+      "field_text": "`type`",
+      "names": [
+        "type"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "Enum",
+      "marker": "immutable",
+      "scope": "proposal"
+    },
+    {
+      "index": 6,
+      "field_text": "`status`",
+      "names": [
+        "status"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "Enum",
+      "marker": "derived",
+      "scope": "proposal"
+    },
+    {
+      "index": 7,
+      "field_text": "`assent`",
+      "names": [
+        "assent"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "Object",
+      "marker": "derived",
+      "scope": "proposal"
+    },
+    {
+      "index": 8,
+      "field_text": "`valid_from` \u00b7 `valid_until`",
+      "names": [
+        "valid_from",
+        "valid_until"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "Timestamp",
+      "marker": "seller-set",
+      "scope": "proposal"
+    },
+    {
+      "index": 9,
+      "field_text": "`brief_ref`",
+      "names": [
+        "brief_ref"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "supplied",
+      "scope": "proposal"
+    },
+    {
+      "index": 10,
+      "field_text": "`negotiation_history[]`",
+      "names": [
+        "negotiation_history[]"
+      ],
+      "section": "4.1 Identity and lifecycle",
+      "type": "Array[Object]",
+      "marker": "derived",
+      "scope": "proposal"
+    },
+    {
+      "index": 11,
+      "field_text": "`description`",
+      "names": [
+        "description"
+      ],
+      "section": "4.2 Agent comprehension",
+      "type": "String",
+      "marker": "seller-set",
+      "scope": "proposal"
+    },
+    {
+      "index": 12,
+      "field_text": "`specifications`",
+      "names": [
+        "specifications"
+      ],
+      "section": "4.2 Agent comprehension",
+      "type": "String/Object",
+      "marker": "seller-set",
+      "scope": "proposal"
+    },
+    {
+      "index": 13,
+      "field_text": "`best_for[]`",
+      "names": [
+        "best_for[]"
+      ],
+      "section": "4.2 Agent comprehension",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "scope": "proposal"
+    },
+    {
+      "index": 14,
+      "field_text": "`not_suitable_for[]`",
+      "names": [
+        "not_suitable_for[]"
+      ],
+      "section": "4.2 Agent comprehension",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "scope": "proposal"
+    },
+    {
+      "index": 15,
+      "field_text": "`seasonality_notes`",
+      "names": [
+        "seasonality_notes"
+      ],
+      "section": "4.2 Agent comprehension",
+      "type": "String",
+      "marker": "seller-set",
+      "scope": "proposal"
+    },
+    {
+      "index": 16,
+      "field_text": "`line_item_id`",
+      "names": [
+        "line_item_id"
+      ],
+      "section": "5.1 Identity",
+      "type": "String",
+      "marker": "immutable",
+      "scope": "line_item"
+    },
+    {
+      "index": 17,
+      "field_text": "`status`",
+      "names": [
+        "status"
+      ],
+      "section": "5.1 Identity",
+      "type": "Enum",
+      "marker": "derived",
+      "scope": "line_item"
+    },
+    {
+      "index": 18,
+      "field_text": "`channel`",
+      "names": [
+        "channel"
+      ],
+      "section": "5.1 Identity",
+      "type": "Enum",
+      "marker": "immutable",
+      "scope": "line_item"
+    },
+    {
+      "index": 19,
+      "field_text": "`properties`",
+      "names": [
+        "properties"
+      ],
+      "section": "5.2 Inventory composition",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 20,
+      "field_text": "`content_detail`",
+      "names": [
+        "content_detail"
+      ],
+      "section": "5.2 Inventory composition",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 21,
+      "field_text": "`environments`",
+      "names": [
+        "environments"
+      ],
+      "section": "5.2 Inventory composition",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 22,
+      "field_text": "`audiences`",
+      "names": [
+        "audiences"
+      ],
+      "section": "5.3 Audience reach",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 23,
+      "field_text": "`addressable_scale`",
+      "names": [
+        "addressable_scale"
+      ],
+      "section": "5.3 Audience reach",
+      "type": "Integer",
+      "marker": "derived",
+      "scope": "line_item"
+    },
+    {
+      "index": 24,
+      "field_text": "`activation_route`",
+      "names": [
+        "activation_route"
+      ],
+      "section": "5.3 Audience reach",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 25,
+      "field_text": "`buyer_supplied`",
+      "names": [
+        "buyer_supplied"
+      ],
+      "section": "5.3 Audience reach",
+      "type": "Object",
+      "marker": "supplied",
+      "scope": "line_item"
+    },
+    {
+      "index": 26,
+      "field_text": "`formats`",
+      "names": [
+        "formats"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 27,
+      "field_text": "`specs`",
+      "names": [
+        "specs"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 28,
+      "field_text": "`third_party_tags`",
+      "names": [
+        "third_party_tags"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 29,
+      "field_text": "`creative_delivery`",
+      "names": [
+        "creative_delivery"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 30,
+      "field_text": "`assets[]`",
+      "names": [
+        "assets[]"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Array[Object]",
+      "marker": "supplied",
+      "scope": "line_item"
+    },
+    {
+      "index": 31,
+      "field_text": "`materials_due`",
+      "names": [
+        "materials_due"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Timestamp/Offset",
+      "marker": "requestable",
+      "scope": "line_item"
+    },
+    {
+      "index": 32,
+      "field_text": "`approval`",
+      "names": [
+        "approval"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 33,
+      "field_text": "`production`",
+      "names": [
+        "production"
+      ],
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 34,
+      "field_text": "`geo`",
+      "names": [
+        "geo"
+      ],
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "scope": "line_item"
+    },
+    {
+      "index": 35,
+      "field_text": "`device`",
+      "names": [
+        "device"
+      ],
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "scope": "line_item"
+    },
+    {
+      "index": 36,
+      "field_text": "`daypart`",
+      "names": [
+        "daypart"
+      ],
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "scope": "line_item"
+    },
+    {
+      "index": 37,
+      "field_text": "`frequency_cap`",
+      "names": [
+        "frequency_cap"
+      ],
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "scope": "line_item"
+    },
+    {
+      "index": 38,
+      "field_text": "`pricing[]`",
+      "names": [
+        "pricing[]"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Array[Object]",
+      "marker": "mixed",
+      "scope": "line_item"
+    },
+    {
+      "index": 39,
+      "field_text": "`pricing[].cost_method`",
+      "names": [
+        "pricing[].cost_method"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Enum",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 40,
+      "field_text": "`pricing[].gross_rate`",
+      "names": [
+        "pricing[].gross_rate"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 41,
+      "field_text": "`pricing[].agreed_rate`",
+      "names": [
+        "pricing[].agreed_rate"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "derived",
+      "scope": "line_item"
+    },
+    {
+      "index": 42,
+      "field_text": "`pricing[].seller_rate`",
+      "names": [
+        "pricing[].seller_rate"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 43,
+      "field_text": "`pricing[].price_valid_until`",
+      "names": [
+        "pricing[].price_valid_until"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Timestamp",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 44,
+      "field_text": "`pricing[].currency`",
+      "names": [
+        "pricing[].currency"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "String",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 45,
+      "field_text": "`pricing[].floor`",
+      "names": [
+        "pricing[].floor"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 46,
+      "field_text": "`availability`",
+      "names": [
+        "availability"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "derived",
+      "scope": "line_item"
+    },
+    {
+      "index": 47,
+      "field_text": "`commitment_bounds`",
+      "names": [
+        "commitment_bounds"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 48,
+      "field_text": "`commitment`",
+      "names": [
+        "commitment"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "settable",
+      "scope": "line_item"
+    },
+    {
+      "index": 49,
+      "field_text": "`hold_status`",
+      "names": [
+        "hold_status"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "requestable",
+      "scope": "line_item"
+    },
+    {
+      "index": 50,
+      "field_text": "`min_spend`",
+      "names": [
+        "min_spend"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 51,
+      "field_text": "`cancellation_policy`",
+      "names": [
+        "cancellation_policy"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 52,
+      "field_text": "`exclusivity`",
+      "names": [
+        "exclusivity"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 53,
+      "field_text": "`creative_policy`",
+      "names": [
+        "creative_policy"
+      ],
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 54,
+      "field_text": "`committed_metrics[]`",
+      "names": [
+        "committed_metrics[]"
+      ],
+      "section": "5.7 Guarantees",
+      "type": "Array[Object]",
+      "marker": "requestable",
+      "scope": "line_item"
+    },
+    {
+      "index": 55,
+      "field_text": "`measurement_source`",
+      "names": [
+        "measurement_source"
+      ],
+      "section": "5.7 Guarantees",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 56,
+      "field_text": "`shortfall_remedy`",
+      "names": [
+        "shortfall_remedy"
+      ],
+      "section": "5.7 Guarantees",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 57,
+      "field_text": "`reporting`",
+      "names": [
+        "reporting"
+      ],
+      "section": "5.7 Guarantees",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 58,
+      "field_text": "`visibility`",
+      "names": [
+        "visibility"
+      ],
+      "section": "5.8 Transaction eligibility",
+      "type": "Enum",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 59,
+      "field_text": "`required_credentials[]`",
+      "names": [
+        "required_credentials[]"
+      ],
+      "section": "5.8 Transaction eligibility",
+      "type": "Array[Object]",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 60,
+      "field_text": "`eligible_bidders[]`",
+      "names": [
+        "eligible_bidders[]"
+      ],
+      "section": "5.8 Transaction eligibility",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 61,
+      "field_text": "`terms_acceptance_required`",
+      "names": [
+        "terms_acceptance_required"
+      ],
+      "section": "5.8 Transaction eligibility",
+      "type": "Boolean",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 62,
+      "field_text": "`buying_route`",
+      "names": [
+        "buying_route"
+      ],
+      "section": "5.9 Execution",
+      "type": "Enum",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 63,
+      "field_text": "`transaction_mechanism`",
+      "names": [
+        "transaction_mechanism"
+      ],
+      "section": "5.9 Execution",
+      "type": "Object",
+      "marker": "selectable",
+      "scope": "line_item"
+    },
+    {
+      "index": 64,
+      "field_text": "`serving_mode`",
+      "names": [
+        "serving_mode"
+      ],
+      "section": "5.9 Execution",
+      "type": "Enum",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 65,
+      "field_text": "`deal_id_issuance`",
+      "names": [
+        "deal_id_issuance"
+      ],
+      "section": "5.9 Execution",
+      "type": "String",
+      "marker": "derived",
+      "scope": "line_item"
+    },
+    {
+      "index": 66,
+      "field_text": "`buyer_requirements`",
+      "names": [
+        "buyer_requirements"
+      ],
+      "section": "5.9 Execution",
+      "type": "Object",
+      "marker": "mixed",
+      "scope": "line_item"
+    },
+    {
+      "index": 67,
+      "field_text": "`serving_platform`",
+      "names": [
+        "serving_platform"
+      ],
+      "section": "5.9 Execution",
+      "type": "String",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 68,
+      "field_text": "`external_references[]`",
+      "names": [
+        "external_references[]"
+      ],
+      "section": "5.10 External references and settlement",
+      "type": "Array[Object]",
+      "marker": "derived",
+      "scope": "line_item"
+    },
+    {
+      "index": 69,
+      "field_text": "`correlation_id`",
+      "names": [
+        "correlation_id"
+      ],
+      "section": "5.10 External references and settlement",
+      "type": "String",
+      "marker": "derived",
+      "scope": "line_item"
+    },
+    {
+      "index": 70,
+      "field_text": "`billing`",
+      "names": [
+        "billing"
+      ],
+      "section": "5.10 External references and settlement",
+      "type": "Object",
+      "marker": "seller-set",
+      "scope": "line_item"
+    },
+    {
+      "index": 71,
+      "field_text": "`supported_order_systems[]`",
+      "names": [
+        "supported_order_systems[]"
+      ],
+      "section": "5.10 External references and settlement",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "scope": "line_item"
+    }
+  ]
+}
