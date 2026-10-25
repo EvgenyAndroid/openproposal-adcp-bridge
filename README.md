@@ -2,7 +2,7 @@
 
 A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0, public-comment draft) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations, with a published compatibility profile.
 
-**Status: private developer preview. Nothing here is built yet.** This repository holds the source-reviewed build package in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
+**Status: private developer preview, Phase 1 in progress.** The pure TypeScript mapping core and its tests exist; there is no gateway, connector, store or live endpoint yet, and nothing transacts. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
 
 ## What it will do
 
@@ -32,7 +32,7 @@ python scripts/bootstrap_sources.py --verify
 
 ## Testing
 
-The Phase 0 field policy and its dry-run harness are tested with Python 3.11+ and Git; no Docker, no network beyond the source fetch, and nothing is dispatched. From the repository root:
+Phase 1 is a pure TypeScript core plus its tests. You need Node 22.18+ (TypeScript runs through Node's type stripping, so there is no build step), npm, Python 3.11+ (standard library only, for the source loader and the field-policy generator) and Git. No Docker, no network beyond the source and package fetch, and nothing is dispatched. From the repository root:
 
 1. Fetch and verify both source locks. The handoff lock holds the seven reviewed sources; the supplement lock adds the AdCP v3.2.7 baseline.
 
@@ -43,21 +43,23 @@ The Phase 0 field policy and its dry-run harness are tested with Python 3.11+ an
    python -I handoff/scripts/bootstrap_sources.py --lock sources.supplement.lock.json --destination reference_sources --verify
    ```
 
-2. Install the pinned test dependencies (a virtual environment is recommended):
+2. Install the pinned packages from the lockfile:
 
    ```sh
-   python -m pip install -r requirements-dev.txt
+   npm ci
    ```
 
-3. Check that the generated field policy matches its generator, regenerate the dry-run report, and run the tests:
+3. Typecheck and run the tests, check the generated field policy, and regenerate the dry-run report:
 
    ```sh
-   python -I scripts/field_policy.py --check
-   python -I scripts/policy_dryrun.py
-   python -I -m unittest discover -s tests/phase0 -v
+   npm run check
+   npm run policy:check
+   npm run dryrun
    ```
 
-Expected: `field policy up to date`, and all tests pass with none skipped. Without step 1, tests that read upstream sources (AdCP schemas and digest examples, OpenProposal examples) are skipped, not passed. Every result is fixture or upstream-example evidence (`STABILITY.md` rule 5); none is a partner or live result.
+Expected: `tsc` reports nothing, every test passes with none skipped, `field policy up to date`, and the dry run prints one line per scenario ending with a supported round trip. Without step 1, tests that read upstream sources (AdCP schemas and digest examples, OpenProposal examples) are skipped, not passed. Every result is fixture or upstream-example evidence (`STABILITY.md` rule 5); none is a partner or live result.
+
+Layout: `packages/profile` (generated field policy, wrapper and context types), `packages/core` (pure engine), `tests/core` (`node:test`; `review.test.ts` holds the 25 October review regressions), `scripts/field_policy.py` (manifest generator), `scripts/dryrun.ts` (report). See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
 
 ## License
 

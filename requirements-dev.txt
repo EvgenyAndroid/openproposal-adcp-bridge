@@ -1,9 +1,0 @@
-# Phase 0 policy harness and tests (scripts/policy_dryrun.py, tests/phase0). Python 3.11+.
-# Exact versions verified on the owner's machine on 25 October 2026 (Python 3.14.0).
-PyYAML==6.0.3
-jsonschema==4.26.0
-referencing==0.37.0
-# jsonschema's own dependencies, pinned for reproducibility
-attrs==26.1.0
-jsonschema-specifications==2025.9.1
-rpds-py==0.30.0
