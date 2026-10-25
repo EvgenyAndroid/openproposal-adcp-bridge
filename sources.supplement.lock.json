@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "review_date": "2026-10-25",
+  "policy": "Repo-level supplement to handoff/sources.lock.json. Adds the AdCP 3.2 stable comparison baseline required by STABILITY.md rule 1. Immutable commit; no automatic updates; loader runs no upstream code.",
+  "sources": [
+    {
+      "id": "adcp-3-2",
+      "repository": "adcontextprotocol/adcp",
+      "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e",
+      "label": "v3.2.7",
+      "role": "Stable (GA) comparison baseline for the proposal lifecycle",
+      "license_note": "Apache-2.0; inspect LICENSE and notices",
+      "sparse_paths": [
+        "docs/media-buy",
+        "docs/protocol",
+        "docs/building/by-layer",
+        "static/schemas/source"
+      ],
+      "url": "https://github.com/adcontextprotocol/adcp.git",
+      "expected_files": [
+        {
+          "path": "static/schemas/source/core/canonical-proposal.json",
+          "sha256": "af3b98b37ead9a93ad8b7fcc15829c670bfe54e0c7f8b4403562444f0bf851df",
+          "bytes": 4888
+        },
+        {
+          "path": "static/schemas/source/media-buy/commercial-terms.json",
+          "sha256": "eb0d01267e971e30150c5dc85ede01458b3bed4b19561b1695d74310dd24afa6",
+          "bytes": 6510
+        },
+        {
+          "path": "static/schemas/source/media-buy/product-purchase.json",
+          "sha256": "7fd58adc8d9fa705b3f5de74239a409a1238d74a8532f355daa7551c4b996014",
+          "bytes": 6835
+        },
+        {
+          "path": "static/schemas/source/core/canonical-pricing-option.json",
+          "sha256": "837ce91e0f0c4d4e7d7219c969d4bb766a662c20a7351ae16e7dc9385b31b913",
+          "bytes": 2620
+        },
+        {
+          "path": "static/schemas/source/media-buy/proposal-refinement.json",
+          "sha256": "217680424186aed1fa353e27876e675136937ab578ab0c7aab78139d740962a4",
+          "bytes": 7529
+        },
+        {
+          "path": "static/schemas/source/media-buy/request-proposals-request.json",
+          "sha256": "522543ddaee1d992ca12ccdb41d42d2ef47c1d250d2addf36e55132f552f9a58",
+          "bytes": 3507
+        },
+        {
+          "path": "static/schemas/source/media-buy/refine-proposals-request.json",
+          "sha256": "d2442e738c6163b45ad4bec868ba426c03af651997ca712c81c4f1b4cb2735ac",
+          "bytes": 2914
+        },
+        {
+          "path": "static/schemas/source/media-buy/accept-proposal-request.json",
+          "sha256": "e9b68a8acf994063206258f84719165a421e1f9cfd19e1e962978529745e5d6b",
+          "bytes": 6089
+        },
+        {
+          "path": "static/schemas/source/media-buy/decline-proposals-request.json",
+          "sha256": "ec1f3f639f37cac1c384881b1c9700e1720824b32b1d8c72eb51054a5f683237",
+          "bytes": 2749
+        },
+        {
+          "path": "static/schemas/source/core/version-envelope.json",
+          "sha256": "66a294ca3d1ffe5fb816ed594fb2330a621c44ac783be4b9fffcb1eae14fe1ca",
+          "bytes": 2736
+        },
+        {
+          "path": "static/schemas/source/core/error.json",
+          "sha256": "b4e16c7c1b66ab847adabb105578a6db1505acec1c56c61b918251d4fa86338a",
+          "bytes": 16009
+        },
+        {
+          "path": "static/schemas/source/protocol/get-adcp-capabilities-response.json",
+          "sha256": "610ab2af335ccfc1aa0be40535e414dd097bea14ef0e945c4655bf7daa09d00a",
+          "bytes": 205033
+        },
+        {
+          "path": "static/schemas/source/enums/proposal-status.json",
+          "sha256": "7199d097fbf0fe6053d66e5b0e574caeadd49cba82b66a5c32002abb251230ce",
+          "bytes": 1272
+        },
+        {
+          "path": "docs/media-buy/product-discovery/proposal-negotiation.mdx",
+          "sha256": "f4663ca897adea50352c3865ff5fc7dd946a04054ab7204138fc5a40b7aa7b11",
+          "bytes": 41179
+        },
+        {
+          "path": "docs/media-buy/product-discovery/refinement.mdx",
+          "sha256": "317d8422e62e6606b6a3b853b882560a4a660e0ba2cd7e6a91f5a91151b8bb82",
+          "bytes": 24449
+        },
+        {
+          "path": "docs/media-buy/task-reference/request_proposals.mdx",
+          "sha256": "4f1b488ef39d98917e4b1a6206d323acf9f90116a8bd670b30cc98bbe67d95b1",
+          "bytes": 22137
+        },
+        {
+          "path": "docs/media-buy/task-reference/refine_proposals.mdx",
+          "sha256": "bd7090a82b21217210c42769e94d5e108d7469144e24afd48f773a8c6055d8cc",
+          "bytes": 19583
+        },
+        {
+          "path": "docs/media-buy/task-reference/accept_proposal.mdx",
+          "sha256": "ac31557c9260301345388e414a51e2ee3efb270184575e059c5fbe2c8a509e39",
+          "bytes": 3713
+        },
+        {
+          "path": "docs/media-buy/task-reference/decline_proposals.mdx",
+          "sha256": "44a8ebf185261bf8939a5de66a85b4b5e669067ad283f3a5ddb9a46ba93923e5",
+          "bytes": 2410
+        },
+        {
+          "path": "docs/building/by-layer/L1/security.mdx",
+          "sha256": "dde818ab928e56d312429557f09946ad041d66dbc0c9b67f88f4a07da01fca4e",
+          "bytes": 329951
+        },
+        {
+          "path": "docs/building/by-layer/L3/error-handling.mdx",
+          "sha256": "3f16fa39ac9ef67e99d080322f33e046cc0ee92cdda923372028de9e54f2bc23",
+          "bytes": 85570
+        }
+      ]
+    }
+  ]
+}
