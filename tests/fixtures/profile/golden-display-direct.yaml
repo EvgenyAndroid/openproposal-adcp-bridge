@@ -1,0 +1,41 @@
+# SYNTHETIC FIXTURE. Bridge profile nfa-op-adcp/fixed-cpm-v0.1, not an upstream example.
+# Shape follows OpenProposal 3.0 draft-1 (44dfaaf6) §4-§5 inside the bridge's private
+# {proposal, line_items[]} wrapper (DECISIONS D-04). Seller, ids and rates are fictional.
+profile: nfa-op-adcp/fixed-cpm-v0.1
+proposal:
+  proposal_id:  "fixture-seller/q4-2026-display"
+  version:      1
+  seller_id:    "reg:fixture-seller"
+  seller_name:  "Fixture Seller (synthetic)"
+  type:         custom
+  status:       published
+  valid_from:   "2026-10-01T00:00:00Z"
+  valid_until:  "2026-11-30T23:59:59Z"
+  brief_ref:    "bridge:brief/fixture-0001"
+  description:  "Synthetic business-news display line for bridge conformance fixtures."
+line_items:
+  - line_item_id: "fixture-display-300x250"
+    status:       published
+    channel:      display
+    properties:   { available: [{ id: "fixture-news" }], included: ["fixture-news"] }
+    formats:      { available: ["display/300x250"], included: ["display/300x250"] }
+    pricing:
+      - cost_method:       CPM
+        gross_rate:        24.00
+        agreed_rate:       24.00
+        price_valid_until: "2026-11-15T23:59:59Z"
+        currency:          USD
+    commitment_bounds: { min_budget: 10000.00, max_budget: 500000.00 }
+    commitment:
+      basis:           spend
+      amount:          80000.00
+      currency:        USD
+      flight_start:    "2026-11-02T00:00:00-05:00"
+      flight_end:      "2026-12-21T23:59:59-05:00"
+      idempotency_key: "fixture-buyer-commit-0001-display"
+    hold_status:   { hold_available: true, hold_duration: "P7D", hold_scope: line_item, state: none }
+    min_spend:     10000.00
+    visibility:    named
+    transaction_mechanism: { available: ["DIRECT_IO"], included: ["DIRECT_IO"] }
+    correlation_id: "fixture-q4/display"
+selections: {}

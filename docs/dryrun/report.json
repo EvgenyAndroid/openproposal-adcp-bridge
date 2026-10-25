@@ -1,0 +1,3573 @@
+{
+  "generated_by": "scripts/policy_dryrun.py",
+  "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+  "manifest_version": "0.1.0-phase0",
+  "sources": {
+    "openproposal": {
+      "repository": "IABTechLab/OpenProposal",
+      "commit": "44dfaaf618736219426c311ec997b6d37e94b950",
+      "label": "v3.0 draft-1 (licensed main)"
+    },
+    "adcp_stable": {
+      "repository": "adcontextprotocol/adcp",
+      "label": "v3.2.7",
+      "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e",
+      "role": "baseline for every mapping"
+    },
+    "adcp_beta": {
+      "repository": "adcontextprotocol/adcp",
+      "label": "v3.3.0-beta.0",
+      "commit": "83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc",
+      "role": "optional capability-gated features only"
+    },
+    "catalog": "handoff/openproposal-field-catalog.json"
+  },
+  "evaluated_at": "2026-10-25T00:00:00Z",
+  "note": "Phase 0 policy dry run. No network, no upstream code, nothing dispatched. Fixture results are simulated.",
+  "op_to_adcp": [
+    {
+      "name": "golden fixture: display, DIRECT_IO, fixed CPM (synthetic)",
+      "direction": "op_to_adcp",
+      "evidence": "fixture",
+      "decision": "supported",
+      "dispatched": false,
+      "blocking_reasons": [],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal/proposal_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
+          "verdict": "mapped",
+          "value": "fixture-seller/q4-2026-display",
+          "reason": "AdCP proposal_id is minted by the seller agent per immutable snapshot. Map through a namespaced id table; never reuse the OP id as the AdCP id."
+        },
+        {
+          "rule": "2",
+          "pointer": "/proposal/version",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
+          "verdict": "mapped",
+          "value": 1,
+          "reason": "Each OP version maps to a new immutable AdCP snapshot with parent_proposal_id; AdCP has no revision counter."
+        },
+        {
+          "rule": "3",
+          "pointer": "/proposal/seller_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "connector config: seller agent endpoint + account",
+          "verdict": "mapped",
+          "value": "reg:fixture-seller",
+          "reason": "AdCP proposals carry no seller_id; seller identity is the authenticated agent endpoint. Requires an exact configured registry-to-endpoint mapping."
+        },
+        {
+          "rule": "4",
+          "pointer": "/proposal/seller_name",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Fixture Seller (synthetic)",
+          "reason": "No AdCP proposal field. Never an authority lookup key."
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal/type",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: request_proposals",
+          "verdict": "mapped",
+          "value": "custom",
+          "reason": "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal/status",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_status",
+          "verdict": "mapped",
+          "value": "published",
+          "reason": "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."
+        },
+        {
+          "rule": "8.a",
+          "pointer": "/proposal/valid_from",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+        },
+        {
+          "rule": "8.b",
+          "pointer": "/proposal/valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-11-30T23:59:59Z",
+          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+        },
+        {
+          "rule": "9",
+          "pointer": "/proposal/brief_ref",
+          "classification": "derived_by_profile",
+          "adcp_target": "request_proposals:/brief",
+          "verdict": "mapped",
+          "value": "bridge:brief/fixture-0001",
+          "reason": "request_proposals requires brief text. brief_ref is a reference; the wrapper must carry the authorized brief text. The bridge never dereferences brief_ref on its own."
+        },
+        {
+          "rule": "11",
+          "pointer": "/proposal/description",
+          "classification": "exact",
+          "adcp_target": "CanonicalProposal:/description",
+          "verdict": "mapped",
+          "value": "Synthetic business-news display line for bridge conformance fixtures.",
+          "reason": "Descriptive prose, non-binding. AdCP caps description at 2000 chars; longer text blocks projection rather than truncating."
+        },
+        {
+          "rule": "16",
+          "pointer": "/line_items/0/line_item_id",
+          "classification": "extension",
+          "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
+          "verdict": "extension",
+          "value": "fixture-display-300x250",
+          "reason": "A purchase has no id. Direction A (bridge is the seller agent) may carry it in purchase ext, inside the digest. Direction B keeps it only in the bridge id map; it never edits seller terms."
+        },
+        {
+          "rule": "17",
+          "pointer": "/line_items/0/status",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "published",
+          "reason": "No per-purchase status in AdCP. `sold_out` blocks execution before dispatch."
+        },
+        {
+          "rule": "18",
+          "pointer": "/line_items/0/channel",
+          "classification": "derived_by_profile",
+          "adcp_target": "product catalog: product.channels",
+          "verdict": "mapped",
+          "value": "display",
+          "reason": "v0.1 executes `display` only, validated against the configured product. Other channels block."
+        },
+        {
+          "rule": "19",
+          "pointer": "/line_items/0/properties",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/product_id",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              {
+                "id": "fixture-news"
+              }
+            ],
+            "included": [
+              "fixture-news"
+            ]
+          },
+          "reason": "The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected."
+        },
+        {
+          "rule": "26",
+          "pointer": "/line_items/0/formats",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "display/300x250"
+            ],
+            "included": [
+              "display/300x250"
+            ]
+          },
+          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+        },
+        {
+          "rule": "38.a",
+          "pointer": "/line_items/0/pricing",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing",
+          "verdict": "mapped",
+          "value": "1 row(s)",
+          "reason": "Exactly one row is executable. Whether multiple rows are alternatives or additive is undefined upstream, so more than one row blocks."
+        },
+        {
+          "rule": "39",
+          "pointer": "/line_items/0/pricing/0/cost_method",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "verdict": "mapped",
+          "value": "CPM",
+          "reason": "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."
+        },
+        {
+          "rule": "40",
+          "pointer": "/line_items/0/pricing/0/gross_rate",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+          "verdict": "lost",
+          "value": "24.00",
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+        },
+        {
+          "rule": "41",
+          "pointer": "/line_items/0/pricing/0/agreed_rate",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/fixed_price",
+          "verdict": "mapped",
+          "value": "24.00",
+          "reason": "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."
+        },
+        {
+          "rule": "43",
+          "pointer": "/line_items/0/pricing/0/price_valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-11-15T23:59:59Z",
+          "reason": "Draft expires_at = earliest of valid_until and price_valid_until. Enforced before dispatch as a separate clock."
+        },
+        {
+          "rule": "44",
+          "pointer": "/line_items/0/pricing/0/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "ISO-4217 alpha code; must equal commitment.currency and total_budget.currency. No FX."
+        },
+        {
+          "rule": "47.a",
+          "pointer": "/line_items/0/commitment_bounds/min_budget",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
+          "verdict": "mapped",
+          "value": "10000.00",
+          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+        },
+        {
+          "rule": "47.a",
+          "pointer": "/line_items/0/commitment_bounds/max_budget",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
+          "verdict": "mapped",
+          "value": "500000.00",
+          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+        },
+        {
+          "rule": "48.a",
+          "pointer": "/line_items/0/commitment/basis",
+          "classification": "derived_by_profile",
+          "adcp_target": null,
+          "verdict": "mapped",
+          "value": "spend",
+          "reason": "Only `spend` is executable; `units` blocks."
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/line_items/0/commitment/amount",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/total_budget/amount | refine:/refinements/0/constraints/total_budget",
+          "verdict": "mapped",
+          "value": "80000.00",
+          "reason": "Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend."
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/line_items/0/commitment/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/total_budget/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "Must equal pricing currency."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/line_items/0/commitment/flight_start",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/start_time, /commercial_terms/purchases/0/start_time",
+          "verdict": "mapped",
+          "value": "2026-11-02T00:00:00-05:00",
+          "reason": "Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing."
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/line_items/0/commitment/flight_end",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/end_time, /commercial_terms/purchases/0/end_time",
+          "verdict": "mapped",
+          "value": "2026-12-21T23:59:59-05:00",
+          "reason": "As flight_start; must be after flight_start."
+        },
+        {
+          "rule": "48.g",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "classification": "derived_by_profile",
+          "adcp_target": "bridge command key",
+          "verdict": "mapped",
+          "value": "fixture-buyer-commit-0001-display",
+          "reason": "Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider."
+        },
+        {
+          "rule": "49.a",
+          "pointer": "/line_items/0/hold_status/hold_available",
+          "classification": "derived_by_profile",
+          "adcp_target": "capabilities",
+          "verdict": "mapped",
+          "value": true,
+          "reason": "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."
+        },
+        {
+          "rule": "49.b",
+          "pointer": "/line_items/0/hold_status/hold_duration",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": "P7D",
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+        },
+        {
+          "rule": "49.c",
+          "pointer": "/line_items/0/hold_status/hold_scope",
+          "classification": "derived_by_profile",
+          "adcp_target": null,
+          "verdict": "mapped",
+          "value": "line_item",
+          "reason": "`line_item` and `proposal` coincide in a single-line profile; any other case blocks."
+        },
+        {
+          "rule": "49.d",
+          "pointer": "/line_items/0/hold_status/state",
+          "classification": "derived_by_profile",
+          "adcp_target": "refine:/refinements/0/action = finalize",
+          "verdict": "mapped",
+          "value": "none",
+          "reason": "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."
+        },
+        {
+          "rule": "50",
+          "pointer": "/line_items/0/min_spend",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+          "verdict": "mapped",
+          "value": "10000.00",
+          "reason": "Same currency as pricing; also validated against commitment.amount before dispatch."
+        },
+        {
+          "rule": "58",
+          "pointer": "/line_items/0/visibility",
+          "classification": "derived_by_profile",
+          "adcp_target": "bridge access control",
+          "verdict": "mapped",
+          "value": "named",
+          "reason": "Enforced before any projection or discovery. registry_gated/named offers never appear in an unauthenticated response."
+        },
+        {
+          "rule": "63",
+          "pointer": "/line_items/0/transaction_mechanism",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: accept_proposal",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "DIRECT_IO"
+            ],
+            "included": [
+              "DIRECT_IO"
+            ]
+          },
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+        },
+        {
+          "rule": "69",
+          "pointer": "/line_items/0/correlation_id",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "fixture-q4/display",
+          "reason": "Never used as an idempotency key."
+        }
+      ],
+      "projection": {
+        "proposal_id": "bridge:fixture-seller/q4-2026-display@1",
+        "proposal_kind": "new_media_buy",
+        "proposal_status": "draft",
+        "name": "Fixture Seller (synthetic): fixture-display-300x250",
+        "description": "Synthetic business-news display line for bridge conformance fixtures.",
+        "expires_at": "2026-11-15T23:59:59Z",
+        "commercial_terms": {
+          "brand": {
+            "domain": "fixture-brand.example"
+          },
+          "purchases": [
+            {
+              "product_id": "fixture_news_display",
+              "pricing_option_id": "fixture_cpm_usd",
+              "pricing": {
+                "pricing_option_id": "fixture_cpm_usd",
+                "pricing_model": "cpm",
+                "currency": "USD",
+                "fixed_price": 24,
+                "min_spend_per_package": 10000
+              },
+              "format_option_refs": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00-05:00",
+              "end_time": "2026-12-21T23:59:59-05:00",
+              "ext": {
+                "nfa_op_adcp": {
+                  "line_item_id": "fixture-display-300x250"
+                }
+              }
+            }
+          ],
+          "start_time": "2026-11-02T00:00:00-05:00",
+          "end_time": "2026-12-21T23:59:59-05:00",
+          "total_budget": {
+            "amount": 80000,
+            "currency": "USD"
+          }
+        },
+        "terms_digest": "sha256:T_B_S8Y5Y0O2FZnru387s-6FIeZs1EhYl_9JhnzXCwM",
+        "total_budget_guidance": {
+          "currency": "USD",
+          "min": 10000,
+          "max": 500000
+        }
+      },
+      "schema_errors": []
+    },
+    {
+      "name": "upstream example: proposal.yaml + line-item-display.yaml",
+      "direction": "op_to_adcp",
+      "evidence": "upstream_example",
+      "decision": "unsupported",
+      "dispatched": false,
+      "blocking_reasons": [
+        {
+          "rule": "5",
+          "pointer": "/proposal/type",
+          "reason": "Only `custom` (brief-driven) proposals map to request_proposals; `standard` is inspection-only (U-19)."
+        },
+        {
+          "rule": "3",
+          "pointer": "/proposal/seller_id",
+          "reason": "No configured seller identity mapping (D-06)."
+        },
+        {
+          "rule": "S3",
+          "pointer": "/line_items/0",
+          "reason": "Unresolved catalog_ref; no resolver is configured (OQ-2)."
+        },
+        {
+          "rule": "19",
+          "pointer": "/line_items/0/properties",
+          "reason": "Included properties do not map to a configured seller product_id."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/line_items/0/commitment/flight_start",
+          "reason": "`2026-10-06` is not an RFC 3339 instant with offset; no time zone is guessed (D-10)."
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/line_items/0/commitment/flight_end",
+          "reason": "`2026-12-21` is not an RFC 3339 instant with offset; no time zone is guessed (D-10)."
+        },
+        {
+          "rule": "63",
+          "pointer": "/line_items/0/transaction_mechanism",
+          "reason": "Included mechanism ['PROGRAMMATIC_GUARANTEED'] is not executable; only DIRECT_IO (D-11)."
+        },
+        {
+          "rule": "66.a",
+          "pointer": "/line_items/0/buyer_requirements/seat_required",
+          "reason": "DSP seat routing is unsupported (U-13)."
+        },
+        {
+          "rule": "66",
+          "pointer": "/line_items/0/buyer_requirements/dsp_seat_id",
+          "reason": "Buyer seat identity needs a seat identity map (U-13)."
+        },
+        {
+          "rule": "66",
+          "pointer": "/line_items/0/buyer_requirements/dsp_id",
+          "reason": "Buyer seat identity needs a seat identity map (U-13)."
+        },
+        {
+          "rule": "66",
+          "pointer": "/line_items/0/buyer_requirements/seat_owner_entity",
+          "reason": "Buyer seat identity needs a seat identity map (U-13)."
+        },
+        {
+          "rule": "37",
+          "pointer": "/line_items/0/frequency_cap",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        },
+        {
+          "rule": "54",
+          "pointer": "/line_items/0/committed_metrics",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        },
+        {
+          "rule": "55",
+          "pointer": "/line_items/0/measurement_source",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        },
+        {
+          "rule": "56",
+          "pointer": "/line_items/0/shortfall_remedy",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        },
+        {
+          "rule": "57",
+          "pointer": "/line_items/0/reporting",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        },
+        {
+          "rule": "25",
+          "pointer": "/line_items/0/buyer_supplied/suppression_list",
+          "reason": "Buyer audience data egress is unsupported (U-09)."
+        },
+        {
+          "rule": "59",
+          "pointer": "/line_items/0/required_credentials",
+          "reason": "No connector configuration satisfies the declared credential requirement."
+        }
+      ],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal/proposal_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
+          "verdict": "mapped",
+          "value": "examplepub-us-q4-2026-omni",
+          "reason": "AdCP proposal_id is minted by the seller agent per immutable snapshot. Map through a namespaced id table; never reuse the OP id as the AdCP id."
+        },
+        {
+          "rule": "2",
+          "pointer": "/proposal/version",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
+          "verdict": "mapped",
+          "value": 1,
+          "reason": "Each OP version maps to a new immutable AdCP snapshot with parent_proposal_id; AdCP has no revision counter."
+        },
+        {
+          "rule": "3",
+          "pointer": "/proposal/seller_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "connector config: seller agent endpoint + account",
+          "verdict": "mapped",
+          "value": "reg:examplepub-digital",
+          "reason": "AdCP proposals carry no seller_id; seller identity is the authenticated agent endpoint. Requires an exact configured registry-to-endpoint mapping."
+        },
+        {
+          "rule": "4",
+          "pointer": "/proposal/seller_name",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Example Publisher US",
+          "reason": "No AdCP proposal field. Never an authority lookup key."
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal/type",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: request_proposals",
+          "verdict": "mapped",
+          "value": "standard",
+          "reason": "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal/status",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_status",
+          "verdict": "mapped",
+          "value": "published",
+          "reason": "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."
+        },
+        {
+          "rule": "8.a",
+          "pointer": "/proposal/valid_from",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+        },
+        {
+          "rule": "8.b",
+          "pointer": "/proposal/valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-12-31T23:59:59Z",
+          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+        },
+        {
+          "rule": "11",
+          "pointer": "/proposal/description",
+          "classification": "exact",
+          "adcp_target": "CanonicalProposal:/description",
+          "verdict": "mapped",
+          "value": "Cross-channel Example Publisher US package spanning display, in-stream video and CTV. Business and financial audience skew, weekday-heavy delivery.\n",
+          "reason": "Descriptive prose, non-binding. AdCP caps description at 2000 chars; longer text blocks projection rather than truncating."
+        },
+        {
+          "rule": "12",
+          "pointer": "/proposal/specifications",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Display and video across two business-news sites; CTV via weather and sports app inventory. First-party B2B and investor audiences available with clean-room activation.\n",
+          "reason": "No typed AdCP target."
+        },
+        {
+          "rule": "13",
+          "pointer": "/proposal/best_for",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": [
+            "B2B",
+            "financial services",
+            "high-income reach"
+          ],
+          "reason": "Advisory only; never a match condition."
+        },
+        {
+          "rule": "14",
+          "pointer": "/proposal/not_suitable_for",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": [
+            "youth",
+            "endemic gaming"
+          ],
+          "reason": "Advisory only; never converted to mandatory exclusions."
+        },
+        {
+          "rule": "15",
+          "pointer": "/proposal/seasonality_notes",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Earnings weeks carry materially higher engagement.",
+          "reason": "Descriptive; no schedule or price rule."
+        },
+        {
+          "rule": "16",
+          "pointer": "/line_items/0/line_item_id",
+          "classification": "extension",
+          "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
+          "verdict": "extension",
+          "value": "business-daily-display",
+          "reason": "A purchase has no id. Direction A (bridge is the seller agent) may carry it in purchase ext, inside the digest. Direction B keeps it only in the bridge id map; it never edits seller terms."
+        },
+        {
+          "rule": "17",
+          "pointer": "/line_items/0/status",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "published",
+          "reason": "No per-purchase status in AdCP. `sold_out` blocks execution before dispatch."
+        },
+        {
+          "rule": "18",
+          "pointer": "/line_items/0/channel",
+          "classification": "derived_by_profile",
+          "adcp_target": "product catalog: product.channels",
+          "verdict": "mapped",
+          "value": "display",
+          "reason": "v0.1 executes `display` only, validated against the configured product. Other channels block."
+        },
+        {
+          "rule": "19",
+          "pointer": "/line_items/0/properties",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/product_id",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              {
+                "id": "business-daily",
+                "domains": [
+                  "business-daily.example"
+                ]
+              },
+              {
+                "id": "markets-weekly",
+                "domains": [
+                  "markets-weekly.example"
+                ]
+              }
+            ],
+            "included": [
+              "business-daily"
+            ],
+            "pricing": {
+              "markets-weekly": {
+                "delta_cpm": "2.00"
+              }
+            },
+            "max_select": 2
+          },
+          "reason": "The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected."
+        },
+        {
+          "rule": "21",
+          "pointer": "/line_items/0/environments",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "available": [
+              "web_desktop",
+              "web_mobile"
+            ],
+            "included": [
+              "web_desktop",
+              "web_mobile"
+            ]
+          },
+          "reason": "Enum is unvalidated (OQ-7). Checked only for equality with the included default."
+        },
+        {
+          "rule": "22",
+          "pointer": "/line_items/0/audiences",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "available": [
+              {
+                "catalog_ref": "examplepub/audiences/smb-decision-makers@3"
+              },
+              {
+                "id": "ep:hnw-investors",
+                "provenance": "modeled",
+                "addressable_scale": 1100000
+              },
+              {
+                "id": "ep:cfo-finance-leaders",
+                "provenance": "first_party",
+                "addressable_scale": 480000
+              }
+            ],
+            "included": [
+              "ep:smb-decision-makers"
+            ],
+            "pricing": {
+              "ep:hnw-investors": {
+                "delta_cpm": "4.00"
+              },
+              "ep:cfo-finance-leaders": {
+                "delta_cpm": "6.50"
+              }
+            },
+            "max_select": 2
+          },
+          "reason": "Audience data, permissions and catalog_ref resolution are out of v0.1. Default audience must already be part of the configured product."
+        },
+        {
+          "rule": "23",
+          "pointer": "/line_items/0/addressable_scale",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": 3200000,
+          "reason": "Reach estimate; never mapped to impressions or a guarantee."
+        },
+        {
+          "rule": "24",
+          "pointer": "/line_items/0/activation_route",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "available": [
+              "publisher_side",
+              "clean_room"
+            ],
+            "included": [
+              "publisher_side"
+            ],
+            "pricing": {
+              "clean_room": {
+                "delta_cpm": "1.50"
+              }
+            }
+          },
+          "reason": "clean_room / id_partner are not connectors."
+        },
+        {
+          "rule": "25.a",
+          "pointer": "/line_items/0/buyer_supplied/segments_allowed",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": true,
+          "reason": "Seller permission."
+        },
+        {
+          "rule": "25.b",
+          "pointer": "/line_items/0/buyer_supplied/suppression_allowed",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": true,
+          "reason": "Seller permission."
+        },
+        {
+          "rule": "25.c",
+          "pointer": "/line_items/0/buyer_supplied/match_rate_expected",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "0.65",
+          "reason": "Seller expectation, not a guarantee."
+        },
+        {
+          "rule": "25.e",
+          "pointer": "/line_items/0/buyer_supplied/suppression_list",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": {
+            "source": "advertiser_crm",
+            "size": 340000,
+            "match_method": "ramp_id"
+          },
+          "reason": "Buyer data; out of v0.1 (the display example carries one)."
+        },
+        {
+          "rule": "26",
+          "pointer": "/line_items/0/formats",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "display/300x250",
+              "display/728x90",
+              "display/970x250"
+            ],
+            "included": [
+              "display/300x250"
+            ],
+            "pricing": {
+              "display/970x250": {
+                "delta_cpm": "3.00"
+              }
+            }
+          },
+          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+        },
+        {
+          "rule": "29",
+          "pointer": "/line_items/0/creative_delivery",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "method": "buyer_hosted",
+            "protocol": "javascript_tag",
+            "secure_required": true
+          },
+          "reason": "Creative delivery is out of v0.1."
+        },
+        {
+          "rule": "31",
+          "pointer": "/line_items/0/materials_due",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "2026-09-24",
+          "reason": "A requested later date needs seller assent; requestable changes are out of v0.1."
+        },
+        {
+          "rule": "34",
+          "pointer": "/line_items/0/geo",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "allowed": [
+              "US-NY",
+              "US-CA",
+              "US-IL",
+              "US-TX"
+            ]
+          },
+          "reason": "Settable bounds are seller declarations. A buyer value needs a typed code mapping to targeting_overlay; out of v0.1."
+        },
+        {
+          "rule": "37",
+          "pointer": "/line_items/0/frequency_cap",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/frequency_cap",
+          "verdict": "lost",
+          "value": {
+            "max": {
+              "min": 1,
+              "max": 5
+            },
+            "period": "day",
+            "basis": "device"
+          },
+          "reason": "OP basis device/household/listener has no exact AdCP counter equivalent defined in v0.1."
+        },
+        {
+          "rule": "38.a",
+          "pointer": "/line_items/0/pricing",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing",
+          "verdict": "mapped",
+          "value": "1 row(s)",
+          "reason": "Exactly one row is executable. Whether multiple rows are alternatives or additive is undefined upstream, so more than one row blocks."
+        },
+        {
+          "rule": "39",
+          "pointer": "/line_items/0/pricing/0/cost_method",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "verdict": "mapped",
+          "value": "CPM",
+          "reason": "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."
+        },
+        {
+          "rule": "40",
+          "pointer": "/line_items/0/pricing/0/gross_rate",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+          "verdict": "lost",
+          "value": "24.00",
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+        },
+        {
+          "rule": "41",
+          "pointer": "/line_items/0/pricing/0/agreed_rate",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/fixed_price",
+          "verdict": "mapped",
+          "value": "24.00",
+          "reason": "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."
+        },
+        {
+          "rule": "42",
+          "pointer": "/line_items/0/pricing/0/seller_rate",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential seller net rate. Never emitted to an AdCP buyer, logged or put in public diagnostics."
+        },
+        {
+          "rule": "45",
+          "pointer": "/line_items/0/pricing/0/floor",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential counter threshold. AdCP floor_price is an auction floor (mutually exclusive with fixed_price): a different concept."
+        },
+        {
+          "rule": "43",
+          "pointer": "/line_items/0/pricing/0/price_valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-11-15T23:59:59Z",
+          "reason": "Draft expires_at = earliest of valid_until and price_valid_until. Enforced before dispatch as a separate clock."
+        },
+        {
+          "rule": "44",
+          "pointer": "/line_items/0/pricing/0/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "ISO-4217 alpha code; must equal commitment.currency and total_budget.currency. No FX."
+        },
+        {
+          "rule": "47.a",
+          "pointer": "/line_items/0/commitment_bounds/min_budget",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
+          "verdict": "mapped",
+          "value": "10000.00",
+          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+        },
+        {
+          "rule": "47.a",
+          "pointer": "/line_items/0/commitment_bounds/max_budget",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
+          "verdict": "mapped",
+          "value": "500000.00",
+          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+        },
+        {
+          "rule": "48.a",
+          "pointer": "/line_items/0/commitment/basis",
+          "classification": "derived_by_profile",
+          "adcp_target": null,
+          "verdict": "mapped",
+          "value": "spend",
+          "reason": "Only `spend` is executable; `units` blocks."
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/line_items/0/commitment/amount",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/total_budget/amount | refine:/refinements/0/constraints/total_budget",
+          "verdict": "mapped",
+          "value": "80000.00",
+          "reason": "Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend."
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/line_items/0/commitment/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/total_budget/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "Must equal pricing currency."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/line_items/0/commitment/flight_start",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/start_time, /commercial_terms/purchases/0/start_time",
+          "verdict": "mapped",
+          "value": "2026-10-06",
+          "reason": "Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing."
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/line_items/0/commitment/flight_end",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/end_time, /commercial_terms/purchases/0/end_time",
+          "verdict": "mapped",
+          "value": "2026-12-21",
+          "reason": "As flight_start; must be after flight_start."
+        },
+        {
+          "rule": "48.f",
+          "pointer": "/line_items/0/commitment/derived_units",
+          "classification": "forbidden",
+          "adcp_target": "/commercial_terms/purchases/0/impressions",
+          "verdict": "withheld",
+          "value": 3333333,
+          "reason": "Informative estimate; never written to impressions."
+        },
+        {
+          "rule": "48.g",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "classification": "derived_by_profile",
+          "adcp_target": "bridge command key",
+          "verdict": "mapped",
+          "value": "agency-a-camp1-business-daily-display-8f42c1a9",
+          "reason": "Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider."
+        },
+        {
+          "rule": "49.a",
+          "pointer": "/line_items/0/hold_status/hold_available",
+          "classification": "derived_by_profile",
+          "adcp_target": "capabilities",
+          "verdict": "mapped",
+          "value": true,
+          "reason": "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."
+        },
+        {
+          "rule": "49.b",
+          "pointer": "/line_items/0/hold_status/hold_duration",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": "P7D",
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+        },
+        {
+          "rule": "49.c",
+          "pointer": "/line_items/0/hold_status/hold_scope",
+          "classification": "derived_by_profile",
+          "adcp_target": null,
+          "verdict": "mapped",
+          "value": "line_item",
+          "reason": "`line_item` and `proposal` coincide in a single-line profile; any other case blocks."
+        },
+        {
+          "rule": "49.d",
+          "pointer": "/line_items/0/hold_status/state",
+          "classification": "derived_by_profile",
+          "adcp_target": "refine:/refinements/0/action = finalize",
+          "verdict": "mapped",
+          "value": "none",
+          "reason": "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."
+        },
+        {
+          "rule": "54",
+          "pointer": "/line_items/0/committed_metrics",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/performance_standards",
+          "verdict": "lost",
+          "value": [
+            {
+              "metric": "viewable_rate",
+              "value": "0.70",
+              "basis": "mrc"
+            }
+          ],
+          "reason": "AdCP performance standards need metric, threshold and resolvable vendor. Mapping OP metric/basis is undefined and cross-metric comparison is OQ-3."
+        },
+        {
+          "rule": "55",
+          "pointer": "/line_items/0/measurement_source",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/measurement_terms",
+          "verdict": "lost",
+          "value": {
+            "available": [
+              {
+                "vendor": "IAS",
+                "attribution_window": "30d"
+              },
+              {
+                "vendor": "DoubleVerify",
+                "attribution_window": "30d"
+              }
+            ],
+            "included": [
+              "IAS"
+            ]
+          },
+          "reason": "Vendor/window mapping not certified."
+        },
+        {
+          "rule": "56",
+          "pointer": "/line_items/0/shortfall_remedy",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/measurement_terms",
+          "verdict": "lost",
+          "value": {
+            "available": [
+              "makegood",
+              "credit"
+            ],
+            "included": [
+              "makegood"
+            ]
+          },
+          "reason": "Makegood/credit semantics not mapped; no financial-credit capability inferred."
+        },
+        {
+          "rule": "57",
+          "pointer": "/line_items/0/reporting",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/reporting_commitments",
+          "verdict": "lost",
+          "value": {
+            "available": [
+              {
+                "feed_type": "aggregate",
+                "cadence": "daily",
+                "delivery_mechanism": "api"
+              },
+              {
+                "feed_type": "log_level",
+                "cadence": "daily",
+                "delivery_mechanism": "s3"
+              }
+            ],
+            "included": [
+              "aggregate"
+            ],
+            "pricing": {
+              "log_level": {
+                "delta_flat": "2500.00"
+              }
+            }
+          },
+          "reason": "Feed/cadence/metric mapping not certified."
+        },
+        {
+          "rule": "58",
+          "pointer": "/line_items/0/visibility",
+          "classification": "derived_by_profile",
+          "adcp_target": "bridge access control",
+          "verdict": "mapped",
+          "value": "registry_gated",
+          "reason": "Enforced before any projection or discovery. registry_gated/named offers never appear in an unauthenticated response."
+        },
+        {
+          "rule": "59",
+          "pointer": "/line_items/0/required_credentials",
+          "classification": "opaque_preserved",
+          "adcp_target": "connector auth config",
+          "verdict": "preserved",
+          "value": [
+            {
+              "type": "dsp_seat",
+              "scheme": "jwt_keypair",
+              "issuer": "dsp-a",
+              "id_required": true
+            }
+          ],
+          "reason": "Describes authentication requirements, never credentials. Enforced by connector configuration."
+        },
+        {
+          "rule": "62",
+          "pointer": "/line_items/0/buying_route",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "PUBLISHER_AD_SERVER",
+          "reason": "No automatic counterparty change."
+        },
+        {
+          "rule": "63",
+          "pointer": "/line_items/0/transaction_mechanism",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: accept_proposal",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "PROGRAMMATIC_GUARANTEED",
+              "PREFERRED_DEAL"
+            ],
+            "included": [
+              "PROGRAMMATIC_GUARANTEED"
+            ]
+          },
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+        },
+        {
+          "rule": "64",
+          "pointer": "/line_items/0/serving_mode",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "client_side",
+          "reason": "No serving capability mapped."
+        },
+        {
+          "rule": "66.a",
+          "pointer": "/line_items/0/buyer_requirements/seat_required",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": true,
+          "reason": "DSP seat routing is out of v0.1; `true` blocks."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/line_items/0/buyer_requirements/dsp_allowed",
+          "classification": "unknown",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": [
+            "dsp-a",
+            "dsp-b"
+          ],
+          "reason": "Not in the field catalog; preserved opaquely (S5)."
+        },
+        {
+          "rule": "66.c",
+          "pointer": "/line_items/0/buyer_requirements/dsp_seat_id",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": "seat-99812",
+          "reason": "Buyer seat identity; needs a seat identity map."
+        },
+        {
+          "rule": "66.d",
+          "pointer": "/line_items/0/buyer_requirements/dsp_id",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": "dsp-a-prod",
+          "reason": "As dsp_seat_id."
+        },
+        {
+          "rule": "66.e",
+          "pointer": "/line_items/0/buyer_requirements/seat_owner_entity",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": "Agency A",
+          "reason": "Free-text legal entity; never an authority key."
+        },
+        {
+          "rule": "69",
+          "pointer": "/line_items/0/correlation_id",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "ep-q4-2026-commitment/business-daily-display",
+          "reason": "Never used as an idempotency key."
+        },
+        {
+          "rule": "D-17",
+          "pointer": "/line_items/0/pricing/0/seller_rate",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential; never emitted to an AdCP buyer."
+        },
+        {
+          "rule": "D-17",
+          "pointer": "/line_items/0/pricing/0/floor",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential; never emitted to an AdCP buyer."
+        }
+      ],
+      "projection": null
+    },
+    {
+      "name": "upstream example: proposal.yaml + line-item-ctv.yaml",
+      "direction": "op_to_adcp",
+      "evidence": "upstream_example",
+      "decision": "unsupported",
+      "dispatched": false,
+      "blocking_reasons": [
+        {
+          "rule": "5",
+          "pointer": "/proposal/type",
+          "reason": "Only `custom` (brief-driven) proposals map to request_proposals; `standard` is inspection-only (U-19)."
+        },
+        {
+          "rule": "3",
+          "pointer": "/proposal/seller_id",
+          "reason": "No configured seller identity mapping (D-06)."
+        },
+        {
+          "rule": "18",
+          "pointer": "/line_items/0/channel",
+          "reason": "Channel `ctv` is not executable in v0.1 (display only)."
+        },
+        {
+          "rule": "19",
+          "pointer": "/line_items/0/properties",
+          "reason": "Included properties do not map to a configured seller product_id."
+        },
+        {
+          "rule": "26",
+          "pointer": "/line_items/0/formats",
+          "reason": "Format `ctv/instream-15s` has no configured format option mapping (OQ-4)."
+        },
+        {
+          "rule": "41",
+          "pointer": "/line_items/0/pricing/0/agreed_rate",
+          "reason": "No seller-provenanced agreed_rate; the bridge never computes one."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/line_items/0/commitment/flight_start",
+          "reason": "`2026-10-06` is not an RFC 3339 instant with offset; no time zone is guessed (D-10)."
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/line_items/0/commitment/flight_end",
+          "reason": "`2026-12-21` is not an RFC 3339 instant with offset; no time zone is guessed (D-10)."
+        },
+        {
+          "rule": "49.d",
+          "pointer": "/line_items/0/hold_status/state",
+          "reason": "Source asserts `held`. A hold needs a backend receipt; the bridge never accepts a self-declared hold (D-08)."
+        },
+        {
+          "rule": "63",
+          "pointer": "/line_items/0/transaction_mechanism",
+          "reason": "Included mechanism ['PRIVATE_AUCTION'] is not executable; only DIRECT_IO (D-11)."
+        },
+        {
+          "rule": "37",
+          "pointer": "/line_items/0/frequency_cap",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        },
+        {
+          "rule": "54",
+          "pointer": "/line_items/0/committed_metrics",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        }
+      ],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal/proposal_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
+          "verdict": "mapped",
+          "value": "examplepub-us-q4-2026-omni",
+          "reason": "AdCP proposal_id is minted by the seller agent per immutable snapshot. Map through a namespaced id table; never reuse the OP id as the AdCP id."
+        },
+        {
+          "rule": "2",
+          "pointer": "/proposal/version",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
+          "verdict": "mapped",
+          "value": 1,
+          "reason": "Each OP version maps to a new immutable AdCP snapshot with parent_proposal_id; AdCP has no revision counter."
+        },
+        {
+          "rule": "3",
+          "pointer": "/proposal/seller_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "connector config: seller agent endpoint + account",
+          "verdict": "mapped",
+          "value": "reg:examplepub-digital",
+          "reason": "AdCP proposals carry no seller_id; seller identity is the authenticated agent endpoint. Requires an exact configured registry-to-endpoint mapping."
+        },
+        {
+          "rule": "4",
+          "pointer": "/proposal/seller_name",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Example Publisher US",
+          "reason": "No AdCP proposal field. Never an authority lookup key."
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal/type",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: request_proposals",
+          "verdict": "mapped",
+          "value": "standard",
+          "reason": "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal/status",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_status",
+          "verdict": "mapped",
+          "value": "published",
+          "reason": "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."
+        },
+        {
+          "rule": "8.a",
+          "pointer": "/proposal/valid_from",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+        },
+        {
+          "rule": "8.b",
+          "pointer": "/proposal/valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-12-31T23:59:59Z",
+          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+        },
+        {
+          "rule": "11",
+          "pointer": "/proposal/description",
+          "classification": "exact",
+          "adcp_target": "CanonicalProposal:/description",
+          "verdict": "mapped",
+          "value": "Cross-channel Example Publisher US package spanning display, in-stream video and CTV. Business and financial audience skew, weekday-heavy delivery.\n",
+          "reason": "Descriptive prose, non-binding. AdCP caps description at 2000 chars; longer text blocks projection rather than truncating."
+        },
+        {
+          "rule": "12",
+          "pointer": "/proposal/specifications",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Display and video across two business-news sites; CTV via weather and sports app inventory. First-party B2B and investor audiences available with clean-room activation.\n",
+          "reason": "No typed AdCP target."
+        },
+        {
+          "rule": "13",
+          "pointer": "/proposal/best_for",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": [
+            "B2B",
+            "financial services",
+            "high-income reach"
+          ],
+          "reason": "Advisory only; never a match condition."
+        },
+        {
+          "rule": "14",
+          "pointer": "/proposal/not_suitable_for",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": [
+            "youth",
+            "endemic gaming"
+          ],
+          "reason": "Advisory only; never converted to mandatory exclusions."
+        },
+        {
+          "rule": "15",
+          "pointer": "/proposal/seasonality_notes",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Earnings weeks carry materially higher engagement.",
+          "reason": "Descriptive; no schedule or price rule."
+        },
+        {
+          "rule": "16",
+          "pointer": "/line_items/0/line_item_id",
+          "classification": "extension",
+          "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
+          "verdict": "extension",
+          "value": "weather-app-ctv",
+          "reason": "A purchase has no id. Direction A (bridge is the seller agent) may carry it in purchase ext, inside the digest. Direction B keeps it only in the bridge id map; it never edits seller terms."
+        },
+        {
+          "rule": "17",
+          "pointer": "/line_items/0/status",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "published",
+          "reason": "No per-purchase status in AdCP. `sold_out` blocks execution before dispatch."
+        },
+        {
+          "rule": "18",
+          "pointer": "/line_items/0/channel",
+          "classification": "derived_by_profile",
+          "adcp_target": "product catalog: product.channels",
+          "verdict": "mapped",
+          "value": "ctv",
+          "reason": "v0.1 executes `display` only, validated against the configured product. Other channels block."
+        },
+        {
+          "rule": "19",
+          "pointer": "/line_items/0/properties",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/product_id",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              {
+                "id": "weather-app"
+              }
+            ],
+            "included": [
+              "weather-app"
+            ]
+          },
+          "reason": "The seller's included property set must correspond to exactly one configured product_id. Option space is preserved in the sidecar, not projected."
+        },
+        {
+          "rule": "21",
+          "pointer": "/line_items/0/environments",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "available": [
+              "ctv"
+            ],
+            "included": [
+              "ctv"
+            ]
+          },
+          "reason": "Enum is unvalidated (OQ-7). Checked only for equality with the included default."
+        },
+        {
+          "rule": "26",
+          "pointer": "/line_items/0/formats",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "ctv/instream-15s",
+              "ctv/instream-30s"
+            ],
+            "included": [
+              "ctv/instream-15s"
+            ],
+            "pricing": {
+              "ctv/instream-30s": {
+                "delta_cpm": "8.00"
+              }
+            }
+          },
+          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+        },
+        {
+          "rule": "29",
+          "pointer": "/line_items/0/creative_delivery",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "method": "seller_hosted",
+            "protocol": "vast_4_2",
+            "secure_required": true
+          },
+          "reason": "Creative delivery is out of v0.1."
+        },
+        {
+          "rule": "37",
+          "pointer": "/line_items/0/frequency_cap",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/frequency_cap",
+          "verdict": "lost",
+          "value": {
+            "max": {
+              "min": 1,
+              "max": 4
+            },
+            "period": "day",
+            "basis": "household"
+          },
+          "reason": "OP basis device/household/listener has no exact AdCP counter equivalent defined in v0.1."
+        },
+        {
+          "rule": "38.a",
+          "pointer": "/line_items/0/pricing",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing",
+          "verdict": "mapped",
+          "value": "1 row(s)",
+          "reason": "Exactly one row is executable. Whether multiple rows are alternatives or additive is undefined upstream, so more than one row blocks."
+        },
+        {
+          "rule": "39",
+          "pointer": "/line_items/0/pricing/0/cost_method",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "verdict": "mapped",
+          "value": "CPM",
+          "reason": "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."
+        },
+        {
+          "rule": "40",
+          "pointer": "/line_items/0/pricing/0/gross_rate",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+          "verdict": "lost",
+          "value": "45.00",
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+        },
+        {
+          "rule": "45",
+          "pointer": "/line_items/0/pricing/0/floor",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential counter threshold. AdCP floor_price is an auction floor (mutually exclusive with fixed_price): a different concept."
+        },
+        {
+          "rule": "43",
+          "pointer": "/line_items/0/pricing/0/price_valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-12-01T23:59:59Z",
+          "reason": "Draft expires_at = earliest of valid_until and price_valid_until. Enforced before dispatch as a separate clock."
+        },
+        {
+          "rule": "44",
+          "pointer": "/line_items/0/pricing/0/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "ISO-4217 alpha code; must equal commitment.currency and total_budget.currency. No FX."
+        },
+        {
+          "rule": "47.a",
+          "pointer": "/line_items/0/commitment_bounds/min_budget",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
+          "verdict": "mapped",
+          "value": "25000.00",
+          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+        },
+        {
+          "rule": "48.a",
+          "pointer": "/line_items/0/commitment/basis",
+          "classification": "derived_by_profile",
+          "adcp_target": null,
+          "verdict": "mapped",
+          "value": "spend",
+          "reason": "Only `spend` is executable; `units` blocks."
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/line_items/0/commitment/amount",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/total_budget/amount | refine:/refinements/0/constraints/total_budget",
+          "verdict": "mapped",
+          "value": "160000.00",
+          "reason": "Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend."
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/line_items/0/commitment/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/total_budget/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "Must equal pricing currency."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/line_items/0/commitment/flight_start",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/start_time, /commercial_terms/purchases/0/start_time",
+          "verdict": "mapped",
+          "value": "2026-10-06",
+          "reason": "Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing."
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/line_items/0/commitment/flight_end",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/end_time, /commercial_terms/purchases/0/end_time",
+          "verdict": "mapped",
+          "value": "2026-12-21",
+          "reason": "As flight_start; must be after flight_start."
+        },
+        {
+          "rule": "48.g",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "classification": "derived_by_profile",
+          "adcp_target": "bridge command key",
+          "verdict": "mapped",
+          "value": "agency-a-camp1-weather-app-ctv-3b7e0d52",
+          "reason": "Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider."
+        },
+        {
+          "rule": "49.a",
+          "pointer": "/line_items/0/hold_status/hold_available",
+          "classification": "derived_by_profile",
+          "adcp_target": "capabilities",
+          "verdict": "mapped",
+          "value": true,
+          "reason": "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."
+        },
+        {
+          "rule": "49.b",
+          "pointer": "/line_items/0/hold_status/hold_duration",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": "P14D",
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+        },
+        {
+          "rule": "49.c",
+          "pointer": "/line_items/0/hold_status/hold_scope",
+          "classification": "derived_by_profile",
+          "adcp_target": null,
+          "verdict": "mapped",
+          "value": "line_item",
+          "reason": "`line_item` and `proposal` coincide in a single-line profile; any other case blocks."
+        },
+        {
+          "rule": "49.d",
+          "pointer": "/line_items/0/hold_status/state",
+          "classification": "derived_by_profile",
+          "adcp_target": "refine:/refinements/0/action = finalize",
+          "verdict": "mapped",
+          "value": "held",
+          "reason": "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."
+        },
+        {
+          "rule": "49.e",
+          "pointer": "/line_items/0/hold_status/hold_expires_at",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": "Never authored by a buyer or the bridge."
+        },
+        {
+          "rule": "54",
+          "pointer": "/line_items/0/committed_metrics",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/performance_standards",
+          "verdict": "lost",
+          "value": [
+            {
+              "metric": "completion_rate",
+              "value": "0.95",
+              "basis": "seller_reported"
+            }
+          ],
+          "reason": "AdCP performance standards need metric, threshold and resolvable vendor. Mapping OP metric/basis is undefined and cross-metric comparison is OQ-3."
+        },
+        {
+          "rule": "62",
+          "pointer": "/line_items/0/buying_route",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "SSP_PLATFORM",
+          "reason": "No automatic counterparty change."
+        },
+        {
+          "rule": "63",
+          "pointer": "/line_items/0/transaction_mechanism",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: accept_proposal",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "PRIVATE_AUCTION"
+            ],
+            "included": [
+              "PRIVATE_AUCTION"
+            ]
+          },
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+        },
+        {
+          "rule": "64",
+          "pointer": "/line_items/0/serving_mode",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "ssai",
+          "reason": "No serving capability mapped."
+        },
+        {
+          "rule": "69",
+          "pointer": "/line_items/0/correlation_id",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "ep-q4-2026-commitment/weather-app-ctv",
+          "reason": "Never used as an idempotency key."
+        },
+        {
+          "rule": "D-17",
+          "pointer": "/line_items/0/pricing/0/floor",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential; never emitted to an AdCP buyer."
+        }
+      ],
+      "projection": null
+    },
+    {
+      "name": "upstream example: proposal.yaml + line-item-audio.yaml",
+      "direction": "op_to_adcp",
+      "evidence": "upstream_example",
+      "decision": "unsupported",
+      "dispatched": false,
+      "blocking_reasons": [
+        {
+          "rule": "5",
+          "pointer": "/proposal/type",
+          "reason": "Only `custom` (brief-driven) proposals map to request_proposals; `standard` is inspection-only (U-19)."
+        },
+        {
+          "rule": "3",
+          "pointer": "/proposal/seller_id",
+          "reason": "No configured seller identity mapping (D-06)."
+        },
+        {
+          "rule": "18",
+          "pointer": "/line_items/0/channel",
+          "reason": "Channel `audio` is not executable in v0.1 (display only)."
+        },
+        {
+          "rule": "19",
+          "pointer": "/line_items/0/properties",
+          "reason": "Included properties do not map to a configured seller product_id."
+        },
+        {
+          "rule": "26",
+          "pointer": "/line_items/0/formats",
+          "reason": "Format `audio/produced-30s` has no configured format option mapping (OQ-4)."
+        },
+        {
+          "rule": "41",
+          "pointer": "/line_items/0/pricing/0/agreed_rate",
+          "reason": "No seller-provenanced agreed_rate; the bridge never computes one."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/line_items/0/commitment/flight_start",
+          "reason": "`2026-10-06` is not an RFC 3339 instant with offset; no time zone is guessed (D-10)."
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/line_items/0/commitment/flight_end",
+          "reason": "`2026-12-21` is not an RFC 3339 instant with offset; no time zone is guessed (D-10)."
+        },
+        {
+          "rule": "63",
+          "pointer": "/line_items/0/transaction_mechanism",
+          "reason": "Included mechanism ['PREFERRED_DEAL'] is not executable; only DIRECT_IO (D-11)."
+        },
+        {
+          "rule": "37",
+          "pointer": "/line_items/0/frequency_cap",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        },
+        {
+          "rule": "54",
+          "pointer": "/line_items/0/committed_metrics",
+          "reason": "Binding term with no v0.1 mapping; blocks rather than being dropped."
+        }
+      ],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal/proposal_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
+          "verdict": "mapped",
+          "value": "examplepub-us-q4-2026-omni",
+          "reason": "AdCP proposal_id is minted by the seller agent per immutable snapshot. Map through a namespaced id table; never reuse the OP id as the AdCP id."
+        },
+        {
+          "rule": "2",
+          "pointer": "/proposal/version",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
+          "verdict": "mapped",
+          "value": 1,
+          "reason": "Each OP version maps to a new immutable AdCP snapshot with parent_proposal_id; AdCP has no revision counter."
+        },
+        {
+          "rule": "3",
+          "pointer": "/proposal/seller_id",
+          "classification": "derived_by_profile",
+          "adcp_target": "connector config: seller agent endpoint + account",
+          "verdict": "mapped",
+          "value": "reg:examplepub-digital",
+          "reason": "AdCP proposals carry no seller_id; seller identity is the authenticated agent endpoint. Requires an exact configured registry-to-endpoint mapping."
+        },
+        {
+          "rule": "4",
+          "pointer": "/proposal/seller_name",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Example Publisher US",
+          "reason": "No AdCP proposal field. Never an authority lookup key."
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal/type",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: request_proposals",
+          "verdict": "mapped",
+          "value": "standard",
+          "reason": "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal/status",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/proposal_status",
+          "verdict": "mapped",
+          "value": "published",
+          "reason": "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."
+        },
+        {
+          "rule": "8.a",
+          "pointer": "/proposal/valid_from",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": "No AdCP offer-start field. Enforced: now < valid_from blocks dispatch."
+        },
+        {
+          "rule": "8.b",
+          "pointer": "/proposal/valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-12-31T23:59:59Z",
+          "reason": "Contributes to draft expires_at (see row 43). Never campaign flight; never a hold deadline."
+        },
+        {
+          "rule": "11",
+          "pointer": "/proposal/description",
+          "classification": "exact",
+          "adcp_target": "CanonicalProposal:/description",
+          "verdict": "mapped",
+          "value": "Cross-channel Example Publisher US package spanning display, in-stream video and CTV. Business and financial audience skew, weekday-heavy delivery.\n",
+          "reason": "Descriptive prose, non-binding. AdCP caps description at 2000 chars; longer text blocks projection rather than truncating."
+        },
+        {
+          "rule": "12",
+          "pointer": "/proposal/specifications",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Display and video across two business-news sites; CTV via weather and sports app inventory. First-party B2B and investor audiences available with clean-room activation.\n",
+          "reason": "No typed AdCP target."
+        },
+        {
+          "rule": "13",
+          "pointer": "/proposal/best_for",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": [
+            "B2B",
+            "financial services",
+            "high-income reach"
+          ],
+          "reason": "Advisory only; never a match condition."
+        },
+        {
+          "rule": "14",
+          "pointer": "/proposal/not_suitable_for",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": [
+            "youth",
+            "endemic gaming"
+          ],
+          "reason": "Advisory only; never converted to mandatory exclusions."
+        },
+        {
+          "rule": "15",
+          "pointer": "/proposal/seasonality_notes",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "Earnings weeks carry materially higher engagement.",
+          "reason": "Descriptive; no schedule or price rule."
+        },
+        {
+          "rule": "16",
+          "pointer": "/line_items/0/line_item_id",
+          "classification": "extension",
+          "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
+          "verdict": "extension",
+          "value": "streaming-audio",
+          "reason": "A purchase has no id. Direction A (bridge is the seller agent) may carry it in purchase ext, inside the digest. Direction B keeps it only in the bridge id map; it never edits seller terms."
+        },
+        {
+          "rule": "17",
+          "pointer": "/line_items/0/status",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "published",
+          "reason": "No per-purchase status in AdCP. `sold_out` blocks execution before dispatch."
+        },
+        {
+          "rule": "18",
+          "pointer": "/line_items/0/channel",
+          "classification": "derived_by_profile",
+          "adcp_target": "product catalog: product.channels",
+          "verdict": "mapped",
+          "value": "audio",
+          "reason": "v0.1 executes `display` only, validated against the configured product. Other channels block."
+        },
+        {
+          "rule": "21",
+          "pointer": "/line_items/0/environments",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": {
+            "available": [
+              "audio_streaming"
+            ],
+            "included": [
+              "audio_streaming"
+            ]
+          },
+          "reason": "Enum is unvalidated (OQ-7). Checked only for equality with the included default."
+        },
+        {
+          "rule": "26",
+          "pointer": "/line_items/0/formats",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "audio/host-read-30s",
+              "audio/produced-30s"
+            ],
+            "included": [
+              "audio/produced-30s"
+            ],
+            "pricing": {
+              "audio/host-read-30s": {
+                "delta_cpm": "9.00"
+              }
+            }
+          },
+          "reason": "Included format ids map through a configured format registry table to canonical format option refs. Unmapped ids block (OQ-4)."
+        },
+        {
+          "rule": "33",
+          "pointer": "/line_items/0/production",
+          "classification": "unsupported",
+          "adcp_target": null,
+          "verdict": "lost",
+          "value": {
+            "available": [
+              {
+                "id": "seller_built",
+                "build_owner": "seller",
+                "lead_time": "10 business days"
+              },
+              {
+                "id": "buyer_supplied",
+                "build_owner": "buyer",
+                "lead_time": "0"
+              }
+            ],
+            "included": [
+              "buyer_supplied"
+            ],
+            "pricing": {
+              "seller_built": {
+                "delta_flat": "12000.00"
+              }
+            }
+          },
+          "reason": "Custom production options carry flat costs and lead times; out of v0.1."
+        },
+        {
+          "rule": "37",
+          "pointer": "/line_items/0/frequency_cap",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/frequency_cap",
+          "verdict": "lost",
+          "value": {
+            "max": {
+              "min": 1,
+              "max": 6
+            },
+            "period": "day",
+            "basis": "listener"
+          },
+          "reason": "OP basis device/household/listener has no exact AdCP counter equivalent defined in v0.1."
+        },
+        {
+          "rule": "38.a",
+          "pointer": "/line_items/0/pricing",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing",
+          "verdict": "mapped",
+          "value": "1 row(s)",
+          "reason": "Exactly one row is executable. Whether multiple rows are alternatives or additive is undefined upstream, so more than one row blocks."
+        },
+        {
+          "rule": "39",
+          "pointer": "/line_items/0/pricing/0/cost_method",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "verdict": "mapped",
+          "value": "CPM",
+          "reason": "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."
+        },
+        {
+          "rule": "40",
+          "pointer": "/line_items/0/pricing/0/gross_rate",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+          "verdict": "lost",
+          "value": "18.00",
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+        },
+        {
+          "rule": "45",
+          "pointer": "/line_items/0/pricing/0/floor",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential counter threshold. AdCP floor_price is an auction floor (mutually exclusive with fixed_price): a different concept."
+        },
+        {
+          "rule": "43",
+          "pointer": "/line_items/0/pricing/0/price_valid_until",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/expires_at (draft)",
+          "verdict": "mapped",
+          "value": "2026-12-15T23:59:59Z",
+          "reason": "Draft expires_at = earliest of valid_until and price_valid_until. Enforced before dispatch as a separate clock."
+        },
+        {
+          "rule": "44",
+          "pointer": "/line_items/0/pricing/0/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "ISO-4217 alpha code; must equal commitment.currency and total_budget.currency. No FX."
+        },
+        {
+          "rule": "47.a",
+          "pointer": "/line_items/0/commitment_bounds/min_budget",
+          "classification": "derived_by_profile",
+          "adcp_target": "CanonicalProposal:/total_budget_guidance/min,max",
+          "verdict": "mapped",
+          "value": "5000.00",
+          "reason": "Validated against commitment.amount before dispatch; projected as guidance only (not a guarantee of acceptance)."
+        },
+        {
+          "rule": "48.a",
+          "pointer": "/line_items/0/commitment/basis",
+          "classification": "derived_by_profile",
+          "adcp_target": null,
+          "verdict": "mapped",
+          "value": "spend",
+          "reason": "Only `spend` is executable; `units` blocks."
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/line_items/0/commitment/amount",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/total_budget/amount | refine:/refinements/0/constraints/total_budget",
+          "verdict": "mapped",
+          "value": "60000.00",
+          "reason": "Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend."
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/line_items/0/commitment/currency",
+          "classification": "exact",
+          "adcp_target": "/commercial_terms/total_budget/currency",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": "Must equal pricing currency."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/line_items/0/commitment/flight_start",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/start_time, /commercial_terms/purchases/0/start_time",
+          "verdict": "mapped",
+          "value": "2026-10-06",
+          "reason": "Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing."
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/line_items/0/commitment/flight_end",
+          "classification": "derived_by_profile",
+          "adcp_target": "/commercial_terms/end_time, /commercial_terms/purchases/0/end_time",
+          "verdict": "mapped",
+          "value": "2026-12-21",
+          "reason": "As flight_start; must be after flight_start."
+        },
+        {
+          "rule": "48.g",
+          "pointer": "/line_items/0/commitment/idempotency_key",
+          "classification": "derived_by_profile",
+          "adcp_target": "bridge command key",
+          "verdict": "mapped",
+          "value": "agency-a-camp1-streaming-audio-a7c33e10",
+          "reason": "Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider."
+        },
+        {
+          "rule": "54",
+          "pointer": "/line_items/0/committed_metrics",
+          "classification": "unsupported",
+          "adcp_target": "/commercial_terms/purchases/0/performance_standards",
+          "verdict": "lost",
+          "value": [
+            {
+              "metric": "completion_rate",
+              "value": "0.92",
+              "basis": "seller_reported"
+            }
+          ],
+          "reason": "AdCP performance standards need metric, threshold and resolvable vendor. Mapping OP metric/basis is undefined and cross-metric comparison is OQ-3."
+        },
+        {
+          "rule": "62",
+          "pointer": "/line_items/0/buying_route",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "SSP_PLATFORM",
+          "reason": "No automatic counterparty change."
+        },
+        {
+          "rule": "63",
+          "pointer": "/line_items/0/transaction_mechanism",
+          "classification": "derived_by_profile",
+          "adcp_target": "operation: accept_proposal",
+          "verdict": "mapped",
+          "value": {
+            "available": [
+              "PREFERRED_DEAL"
+            ],
+            "included": [
+              "PREFERRED_DEAL"
+            ]
+          },
+          "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. PG/PMP/auction need deal issuance and block (DECISIONS D-11)."
+        },
+        {
+          "rule": "64",
+          "pointer": "/line_items/0/serving_mode",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "dai",
+          "reason": "No serving capability mapped."
+        },
+        {
+          "rule": "69",
+          "pointer": "/line_items/0/correlation_id",
+          "classification": "opaque_preserved",
+          "adcp_target": null,
+          "verdict": "preserved",
+          "value": "ep-q4-2026-commitment/streaming-audio",
+          "reason": "Never used as an idempotency key."
+        },
+        {
+          "rule": "D-17",
+          "pointer": "/line_items/0/pricing/0/floor",
+          "classification": "forbidden",
+          "adcp_target": null,
+          "verdict": "withheld",
+          "value": "[redacted]",
+          "reason": "Confidential; never emitted to an AdCP buyer."
+        }
+      ],
+      "projection": null
+    }
+  ],
+  "adcp_to_op": [
+    {
+      "name": "AdCP 3.2.7 guide L161: proposal_streamhaus_002a (draft)",
+      "direction": "adcp_to_op",
+      "evidence": "upstream_example",
+      "decision": "inspection_only",
+      "dispatched": false,
+      "digest": {
+        "stated": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+        "recomputed": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+        "match": true
+      },
+      "blocking_reasons": [
+        {
+          "rule": "18",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+        }
+      ],
+      "warnings": [
+        "seller endpoint not in identity_map; seller_id omitted",
+        "description absent; OP view falls back to name"
+      ],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_002a",
+          "reason": null
+        },
+        {
+          "rule": "2",
+          "pointer": "/parent_proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_001",
+          "reason": null
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal_kind",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "new_media_buy",
+          "reason": null
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal_status",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "draft",
+          "reason": null
+        },
+        {
+          "rule": "11",
+          "pointer": "/name",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "Acme Outdoor — premium video",
+          "reason": null
+        },
+        {
+          "rule": "D-06",
+          "pointer": "/commercial_terms/brand/domain",
+          "classification": "unsupported",
+          "verdict": "lost",
+          "value": "acmeoutdoor.example",
+          "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+        },
+        {
+          "rule": "19",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "premium_video_q4",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "39",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "cpm",
+          "reason": null
+        },
+        {
+          "rule": "44",
+          "pointer": "/commercial_terms/purchases/0/pricing/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "41",
+          "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": 18,
+          "reason": null
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/purchases/0/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/purchases/0/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/commercial_terms/total_budget/amount",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": 50000,
+          "reason": null
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/commercial_terms/total_budget/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "N-01",
+          "pointer": "/terms_digest",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+          "reason": null
+        }
+      ],
+      "op_view": {
+        "proposal": {
+          "proposal_id": "bridge:adcp/proposal_streamhaus_002a",
+          "version": 2,
+          "type": "custom",
+          "status": "published",
+          "description": "Acme Outdoor — premium video"
+        },
+        "line_items": [
+          {
+            "line_item_id": "proposal_streamhaus_002a/purchase/0",
+            "status": "published",
+            "channel": null,
+            "pricing": [
+              {
+                "cost_method": "CPM",
+                "agreed_rate": 18,
+                "currency": "USD"
+              }
+            ],
+            "commitment": {
+              "basis": "spend",
+              "amount": 50000,
+              "currency": "USD",
+              "flight_start": "2026-10-01T00:00:00Z",
+              "flight_end": "2026-11-01T00:00:00Z"
+            },
+            "external_references": [
+              {
+                "system": "adcp",
+                "namespace": "seller-endpoint",
+                "id": "proposal_streamhaus_002a",
+                "role": "proposal"
+              }
+            ],
+            "transaction_mechanism": "DIRECT_IO",
+            "visibility": "named"
+          }
+        ],
+        "ext": {
+          "nfa_op_adcp": {
+            "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+            "source_protocol": "adcp/3.2",
+            "pricing_option_id": "cpm_guaranteed",
+            "product_id": "premium_video_q4",
+            "version_basis": "observed parent depth (minimum)"
+          }
+        }
+      },
+      "schema_errors": []
+    },
+    {
+      "name": "AdCP 3.2.7 guide L218: proposal_streamhaus_002a (draft)",
+      "direction": "adcp_to_op",
+      "evidence": "upstream_example",
+      "decision": "inspection_only",
+      "dispatched": false,
+      "digest": {
+        "stated": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+        "recomputed": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+        "match": true
+      },
+      "blocking_reasons": [
+        {
+          "rule": "18",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+        }
+      ],
+      "warnings": [
+        "seller endpoint not in identity_map; seller_id omitted",
+        "description absent; OP view falls back to name"
+      ],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_002a",
+          "reason": null
+        },
+        {
+          "rule": "2",
+          "pointer": "/parent_proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_001",
+          "reason": null
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal_kind",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "new_media_buy",
+          "reason": null
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal_status",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "draft",
+          "reason": null
+        },
+        {
+          "rule": "11",
+          "pointer": "/name",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "Acme Outdoor — premium video",
+          "reason": null
+        },
+        {
+          "rule": "D-06",
+          "pointer": "/commercial_terms/brand/domain",
+          "classification": "unsupported",
+          "verdict": "lost",
+          "value": "acmeoutdoor.example",
+          "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+        },
+        {
+          "rule": "19",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "premium_video_q4",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "39",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "cpm",
+          "reason": null
+        },
+        {
+          "rule": "44",
+          "pointer": "/commercial_terms/purchases/0/pricing/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "41",
+          "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": 18,
+          "reason": null
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/purchases/0/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/purchases/0/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/commercial_terms/total_budget/amount",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": 50000,
+          "reason": null
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/commercial_terms/total_budget/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "N-01",
+          "pointer": "/terms_digest",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+          "reason": null
+        }
+      ],
+      "op_view": {
+        "proposal": {
+          "proposal_id": "bridge:adcp/proposal_streamhaus_002a",
+          "version": 2,
+          "type": "custom",
+          "status": "published",
+          "description": "Acme Outdoor — premium video"
+        },
+        "line_items": [
+          {
+            "line_item_id": "proposal_streamhaus_002a/purchase/0",
+            "status": "published",
+            "channel": null,
+            "pricing": [
+              {
+                "cost_method": "CPM",
+                "agreed_rate": 18,
+                "currency": "USD"
+              }
+            ],
+            "commitment": {
+              "basis": "spend",
+              "amount": 50000,
+              "currency": "USD",
+              "flight_start": "2026-10-01T00:00:00Z",
+              "flight_end": "2026-11-01T00:00:00Z"
+            },
+            "external_references": [
+              {
+                "system": "adcp",
+                "namespace": "seller-endpoint",
+                "id": "proposal_streamhaus_002a",
+                "role": "proposal"
+              }
+            ],
+            "transaction_mechanism": "DIRECT_IO",
+            "visibility": "named"
+          }
+        ],
+        "ext": {
+          "nfa_op_adcp": {
+            "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+            "source_protocol": "adcp/3.2",
+            "pricing_option_id": "cpm_guaranteed",
+            "product_id": "premium_video_q4",
+            "version_basis": "observed parent depth (minimum)"
+          }
+        }
+      },
+      "schema_errors": []
+    },
+    {
+      "name": "AdCP 3.2.7 guide L218: proposal_streamhaus_002b (draft)",
+      "direction": "adcp_to_op",
+      "evidence": "upstream_example",
+      "decision": "inspection_only",
+      "dispatched": false,
+      "digest": {
+        "stated": "sha256:ed58dHH_xw98Gxkt8-dCQi9HZKdkIjuJ4NVLoP3txjs",
+        "recomputed": "sha256:ed58dHH_xw98Gxkt8-dCQi9HZKdkIjuJ4NVLoP3txjs",
+        "match": true
+      },
+      "blocking_reasons": [
+        {
+          "rule": "S4",
+          "pointer": "/commercial_terms/purchases",
+          "reason": "Exactly one purchase is executable; got 2."
+        },
+        {
+          "rule": "18",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+        }
+      ],
+      "warnings": [
+        "seller endpoint not in identity_map; seller_id omitted",
+        "description absent; OP view falls back to name"
+      ],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_002b",
+          "reason": null
+        },
+        {
+          "rule": "2",
+          "pointer": "/parent_proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_001",
+          "reason": null
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal_kind",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "new_media_buy",
+          "reason": null
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal_status",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "draft",
+          "reason": null
+        },
+        {
+          "rule": "11",
+          "pointer": "/name",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "Acme Outdoor — video and native",
+          "reason": null
+        },
+        {
+          "rule": "D-06",
+          "pointer": "/commercial_terms/brand/domain",
+          "classification": "unsupported",
+          "verdict": "lost",
+          "value": "acmeoutdoor.example",
+          "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+        },
+        {
+          "rule": "19",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "premium_video_q4",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "39",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "cpm",
+          "reason": null
+        },
+        {
+          "rule": "44",
+          "pointer": "/commercial_terms/purchases/0/pricing/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "41",
+          "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "17.5",
+          "reason": null
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/purchases/0/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/purchases/0/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/product_id",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": "native_feed_q4",
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/pricing_option_id",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": "cpm_native",
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/pricing/pricing_option_id",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": "cpm_native",
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/pricing/pricing_model",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": "cpm",
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/pricing/currency",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": "USD",
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/pricing/fixed_price",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": 16,
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/start_time",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "S5",
+          "pointer": "/commercial_terms/purchases/1/end_time",
+          "classification": "opaque_preserved",
+          "verdict": "preserved",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": "No OpenProposal target; kept in the source record."
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/commercial_terms/total_budget/amount",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": 50000,
+          "reason": null
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/commercial_terms/total_budget/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "N-01",
+          "pointer": "/terms_digest",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "sha256:ed58dHH_xw98Gxkt8-dCQi9HZKdkIjuJ4NVLoP3txjs",
+          "reason": null
+        }
+      ],
+      "op_view": {
+        "proposal": {
+          "proposal_id": "bridge:adcp/proposal_streamhaus_002b",
+          "version": 2,
+          "type": "custom",
+          "status": "published",
+          "description": "Acme Outdoor — video and native"
+        },
+        "line_items": [
+          {
+            "line_item_id": "proposal_streamhaus_002b/purchase/0",
+            "status": "published",
+            "channel": null,
+            "pricing": [
+              {
+                "cost_method": "CPM",
+                "agreed_rate": "17.5",
+                "currency": "USD"
+              }
+            ],
+            "commitment": {
+              "basis": "spend",
+              "amount": 50000,
+              "currency": "USD",
+              "flight_start": "2026-10-01T00:00:00Z",
+              "flight_end": "2026-11-01T00:00:00Z"
+            },
+            "external_references": [
+              {
+                "system": "adcp",
+                "namespace": "seller-endpoint",
+                "id": "proposal_streamhaus_002b",
+                "role": "proposal"
+              }
+            ],
+            "transaction_mechanism": "DIRECT_IO",
+            "visibility": "named"
+          }
+        ],
+        "ext": {
+          "nfa_op_adcp": {
+            "terms_digest": "sha256:ed58dHH_xw98Gxkt8-dCQi9HZKdkIjuJ4NVLoP3txjs",
+            "source_protocol": "adcp/3.2",
+            "pricing_option_id": "cpm_guaranteed",
+            "product_id": "premium_video_q4",
+            "version_basis": "observed parent depth (minimum)"
+          }
+        }
+      },
+      "schema_errors": []
+    },
+    {
+      "name": "AdCP 3.2.7 guide L364: proposal_streamhaus_committed_003 (committed)",
+      "direction": "adcp_to_op",
+      "evidence": "upstream_example",
+      "decision": "inspection_only",
+      "dispatched": false,
+      "digest": {
+        "stated": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+        "recomputed": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+        "match": true
+      },
+      "blocking_reasons": [
+        {
+          "rule": "18",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "reason": "No product catalog context for `premium_video_q4`, so the OP channel cannot be derived."
+        },
+        {
+          "rule": "D-07",
+          "pointer": "/expires_at",
+          "reason": "expires_at 2026-09-15T10:15:00Z is before the evaluation clock 2026-10-25T00:00:00Z."
+        }
+      ],
+      "warnings": [
+        "seller endpoint not in identity_map; seller_id omitted",
+        "description absent; OP view falls back to name"
+      ],
+      "fields": [
+        {
+          "rule": "1",
+          "pointer": "/proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_committed_003",
+          "reason": null
+        },
+        {
+          "rule": "2",
+          "pointer": "/parent_proposal_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "proposal_streamhaus_002a",
+          "reason": null
+        },
+        {
+          "rule": "5",
+          "pointer": "/proposal_kind",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "new_media_buy",
+          "reason": null
+        },
+        {
+          "rule": "6",
+          "pointer": "/proposal_status",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "committed",
+          "reason": null
+        },
+        {
+          "rule": "8.b / 43 / 49.e",
+          "pointer": "/expires_at",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "2026-09-15T10:15:00Z",
+          "reason": null
+        },
+        {
+          "rule": "11",
+          "pointer": "/name",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "Acme Outdoor — premium video",
+          "reason": null
+        },
+        {
+          "rule": "D-06",
+          "pointer": "/commercial_terms/brand/domain",
+          "classification": "unsupported",
+          "verdict": "lost",
+          "value": "acmeoutdoor.example",
+          "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+        },
+        {
+          "rule": "19",
+          "pointer": "/commercial_terms/purchases/0/product_id",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "premium_video_q4",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "38.b",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "cpm_guaranteed",
+          "reason": null
+        },
+        {
+          "rule": "39",
+          "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+          "classification": "derived_by_profile",
+          "verdict": "mapped",
+          "value": "cpm",
+          "reason": null
+        },
+        {
+          "rule": "44",
+          "pointer": "/commercial_terms/purchases/0/pricing/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "41",
+          "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": 18,
+          "reason": null
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/purchases/0/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/purchases/0/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.d",
+          "pointer": "/commercial_terms/start_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-10-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.e",
+          "pointer": "/commercial_terms/end_time",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "2026-11-01T00:00:00Z",
+          "reason": null
+        },
+        {
+          "rule": "48.b",
+          "pointer": "/commercial_terms/total_budget/amount",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": 50000,
+          "reason": null
+        },
+        {
+          "rule": "48.c",
+          "pointer": "/commercial_terms/total_budget/currency",
+          "classification": "exact",
+          "verdict": "mapped",
+          "value": "USD",
+          "reason": null
+        },
+        {
+          "rule": "N-01",
+          "pointer": "/terms_digest",
+          "classification": "extension",
+          "verdict": "extension",
+          "value": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+          "reason": null
+        }
+      ],
+      "op_view": {
+        "proposal": {
+          "proposal_id": "bridge:adcp/proposal_streamhaus_committed_003",
+          "version": 2,
+          "type": "custom",
+          "status": "expired",
+          "description": "Acme Outdoor — premium video"
+        },
+        "line_items": [
+          {
+            "line_item_id": "proposal_streamhaus_committed_003/purchase/0",
+            "status": "expired",
+            "channel": null,
+            "pricing": [
+              {
+                "cost_method": "CPM",
+                "agreed_rate": 18,
+                "currency": "USD",
+                "price_valid_until": "2026-09-15T10:15:00Z"
+              }
+            ],
+            "commitment": {
+              "basis": "spend",
+              "amount": 50000,
+              "currency": "USD",
+              "flight_start": "2026-10-01T00:00:00Z",
+              "flight_end": "2026-11-01T00:00:00Z"
+            },
+            "external_references": [
+              {
+                "system": "adcp",
+                "namespace": "seller-endpoint",
+                "id": "proposal_streamhaus_committed_003",
+                "role": "proposal"
+              }
+            ],
+            "transaction_mechanism": "DIRECT_IO",
+            "visibility": "named",
+            "hold_status": {
+              "hold_available": true,
+              "hold_scope": "proposal",
+              "state": "expired",
+              "hold_expires_at": "2026-09-15T10:15:00Z"
+            }
+          }
+        ],
+        "ext": {
+          "nfa_op_adcp": {
+            "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E",
+            "source_protocol": "adcp/3.2",
+            "pricing_option_id": "cpm_guaranteed",
+            "product_id": "premium_video_q4",
+            "version_basis": "observed parent depth (minimum)"
+          }
+        }
+      },
+      "schema_errors": []
+    }
+  ],
+  "round_trip": {
+    "name": "round trip: golden -> AdCP -> OP",
+    "digest": {
+      "stated": "sha256:T_B_S8Y5Y0O2FZnru387s-6FIeZs1EhYl_9JhnzXCwM",
+      "recomputed": "sha256:T_B_S8Y5Y0O2FZnru387s-6FIeZs1EhYl_9JhnzXCwM",
+      "match": true
+    },
+    "decision": "supported",
+    "blocking_reasons": [],
+    "fields": [
+      {
+        "pointer": "/line_items/0/line_item_id",
+        "source": "fixture-display-300x250",
+        "returned": "fixture-display-300x250",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/channel",
+        "source": "display",
+        "returned": "display",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/cost_method",
+        "source": "CPM",
+        "returned": "CPM",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/agreed_rate",
+        "source": "24.00",
+        "returned": 24,
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/gross_rate",
+        "source": "24.00",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 40: 3.2.7 price_breakdown needs at least one adjustment, so an unadjusted list price is not carried."
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/currency",
+        "source": "USD",
+        "returned": "USD",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/commitment/amount",
+        "source": "80000.00",
+        "returned": 80000,
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/commitment/currency",
+        "source": "USD",
+        "returned": "USD",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/commitment/flight_start",
+        "source": "2026-11-02T00:00:00-05:00",
+        "returned": "2026-11-02T00:00:00-05:00",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/commitment/flight_end",
+        "source": "2026-12-21T23:59:59-05:00",
+        "returned": "2026-12-21T23:59:59-05:00",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/min_spend",
+        "source": "10000.00",
+        "returned": 10000,
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/commitment_bounds",
+        "source": {
+          "min_budget": "10000.00",
+          "max_budget": "500000.00"
+        },
+        "returned": {
+          "min_budget": 10000,
+          "max_budget": 500000
+        },
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/transaction_mechanism",
+        "source": "DIRECT_IO",
+        "returned": "DIRECT_IO",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/proposal/description",
+        "source": "Synthetic business-news display line for bridge conformance fixtures.",
+        "returned": "Synthetic business-news display line for bridge conformance fixtures.",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/proposal/valid_until",
+        "source": "2026-11-30T23:59:59Z",
+        "returned": "2026-11-15T23:59:59Z",
+        "preserved": false,
+        "declared_loss": "Row 8.b/43: a 3.2 draft has one expires_at = earliest of valid_until and price_valid_until, so the offer window narrows to the price clock."
+      },
+      {
+        "pointer": "/line_items/0/pricing/0/price_valid_until",
+        "source": "2026-11-15T23:59:59Z",
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 43: a draft AdCP rate holds nothing, so price_valid_until is not projected back from a draft."
+      },
+      {
+        "pointer": "/proposal/seller_id",
+        "source": "reg:fixture-seller",
+        "returned": "reg:fixture-seller",
+        "preserved": true,
+        "declared_loss": null
+      },
+      {
+        "pointer": "/line_items/0/hold_status",
+        "source": {
+          "hold_available": true,
+          "hold_duration": "P7D",
+          "hold_scope": "line_item",
+          "state": "none"
+        },
+        "returned": null,
+        "preserved": false,
+        "declared_loss": "Row 49: a 3.2 draft has no hold; seller hold capability and duration are not on the AdCP proposal."
+      }
+    ],
+    "op_view": {
+      "proposal": {
+        "proposal_id": "bridge:adcp/bridge:fixture-seller/q4-2026-display@1",
+        "seller_id": "reg:fixture-seller",
+        "seller_name": "Fixture Seller (synthetic)",
+        "version": 1,
+        "type": "custom",
+        "status": "published",
+        "description": "Synthetic business-news display line for bridge conformance fixtures.",
+        "valid_until": "2026-11-15T23:59:59Z"
+      },
+      "line_items": [
+        {
+          "line_item_id": "fixture-display-300x250",
+          "status": "published",
+          "channel": "display",
+          "pricing": [
+            {
+              "cost_method": "CPM",
+              "agreed_rate": 24,
+              "currency": "USD"
+            }
+          ],
+          "commitment": {
+            "basis": "spend",
+            "amount": 80000,
+            "currency": "USD",
+            "flight_start": "2026-11-02T00:00:00-05:00",
+            "flight_end": "2026-12-21T23:59:59-05:00"
+          },
+          "external_references": [
+            {
+              "system": "adcp",
+              "namespace": "seller-endpoint",
+              "id": "bridge:fixture-seller/q4-2026-display@1",
+              "role": "proposal"
+            }
+          ],
+          "transaction_mechanism": "DIRECT_IO",
+          "visibility": "named",
+          "min_spend": 10000,
+          "commitment_bounds": {
+            "min_budget": 10000,
+            "max_budget": 500000
+          }
+        }
+      ],
+      "ext": {
+        "nfa_op_adcp": {
+          "terms_digest": "sha256:T_B_S8Y5Y0O2FZnru387s-6FIeZs1EhYl_9JhnzXCwM",
+          "source_protocol": "adcp/3.2",
+          "pricing_option_id": "fixture_cpm_usd",
+          "product_id": "fixture_news_display",
+          "version_basis": "observed parent depth (minimum)"
+        }
+      }
+    }
+  }
+}

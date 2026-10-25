@@ -15,10 +15,10 @@ Rows with leaves are counted once per leaf; other rows once.
 | Classification | OP → AdCP | AdCP → OP |
 |---|---|---|
 | `exact` | 3 | 7 |
-| `derived_by_profile` | 30 | 33 |
+| `derived_by_profile` | 29 | 33 |
 | `extension` | 1 | 1 |
 | `opaque_preserved` | 37 | 0 |
-| `unsupported` | 20 | 51 |
+| `unsupported` | 21 | 51 |
 | `forbidden` | 5 | 4 |
 
 ## Classifications and effects
@@ -418,7 +418,7 @@ OP pointer `/line_items/*/pricing/*/gross_rate`. Authority: seller. Effect: `val
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
-| OP → AdCP | `derived_by_profile` | /commercial_terms/purchases/0/pricing/price_breakdown/list_price | Emitted only when gross_rate equals agreed_rate (no adjustments). Any difference implies fees or discounts the bridge cannot infer, so it blocks. |
+| OP → AdCP | `unsupported` | /commercial_terms/purchases/0/pricing/price_breakdown/list_price | Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run). |
 | AdCP → OP | `derived_by_profile` | /commercial_terms/purchases/0/pricing/price_breakdown/list_price | From list_price when a price breakdown exists; otherwise omitted and reported. Never assumed equal to fixed_price. |
 
 ### 41. `pricing[].agreed_rate` (line_item, §5.6, derived)

@@ -1525,9 +1525,9 @@
       "op_pointer": "/line_items/*/pricing/*/gross_rate",
       "adcp_beta_note": null,
       "op_to_adcp": {
-        "classification": "derived_by_profile",
+        "classification": "unsupported",
         "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
-        "reason": "Emitted only when gross_rate equals agreed_rate (no adjustments). Any difference implies fees or discounts the bridge cannot infer, so it blocks."
+        "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
       },
       "adcp_to_op": {
         "classification": "derived_by_profile",

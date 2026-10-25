@@ -139,7 +139,7 @@ R: dict[int, dict] = {
     39: dict(o2a=("derived_by_profile", f"{PU}/pricing/pricing_model", "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."),
              a2o=("derived_by_profile", f"{PU}/pricing/pricing_model", "`cpm` -> `CPM`; other models block."),
              authority="seller", effect="required"),
-    40: dict(o2a=("derived_by_profile", f"{PU}/pricing/price_breakdown/list_price", "Emitted only when gross_rate equals agreed_rate (no adjustments). Any difference implies fees or discounts the bridge cannot infer, so it blocks."),
+    40: dict(o2a=("unsupported", f"{PU}/pricing/price_breakdown/list_price", "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."),
              a2o=("derived_by_profile", f"{PU}/pricing/price_breakdown/list_price", "From list_price when a price breakdown exists; otherwise omitted and reported. Never assumed equal to fixed_price."),
              authority="seller", effect="validate"),
     41: dict(o2a=("derived_by_profile", f"{PU}/pricing/fixed_price", "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."),
