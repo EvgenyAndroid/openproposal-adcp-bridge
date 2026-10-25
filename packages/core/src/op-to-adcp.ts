@@ -33,7 +33,8 @@ export class Policy {
     return this.byName.get(`${scope}:${name}`);
   }
   leaf(row: number, name: string): LeafRule | undefined {
-    return this.manifest.rows[row - 1]?.leaves.find((lf) => lf.name.split(",").map((s) => s.trim()).includes(name));
+    // Leaf names may carry the draft's array marker (`segments[]`); match on the bare key.
+    return this.manifest.rows[row - 1]?.leaves.find((lf) => lf.name.split(",").map((s) => s.trim().replace(/\[\]$/, "")).includes(name.replace(/\[\]$/, "")));
   }
 }
 

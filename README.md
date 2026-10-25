@@ -2,7 +2,7 @@
 
 A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0, public-comment draft) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations, with a published compatibility profile.
 
-**Status: private developer preview, Phase 1 in progress.** The pure TypeScript mapping core and its tests exist; there is no gateway, connector, store or live endpoint yet, and nothing transacts. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
+**Status: private developer preview, Phase 1 complete.** The pure TypeScript mapping core and its tests exist; there is no gateway, connector, store or live endpoint yet, and nothing transacts. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
 
 ## What it will do
 

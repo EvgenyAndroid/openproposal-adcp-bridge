@@ -5,8 +5,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 | Phase | Deliverable | Exit gate | State |
 |---|---|---|---|
 | 0. Source and decisions | Verified pins, source review, decisions, 71-row field policy, feedback draft | No unlabelled invented semantics | Done; owner review fixes applied |
-| 1. Pure profile and core | Private schema, both projections, provenance, exact money, loss reports | Both directions validated; unsupported inputs block | **In progress** |
-| 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | Not started |
+| 1. Pure profile and core | Private schema, both projections, provenance, exact money, loss reports | Both directions validated; unsupported inputs block | **Done** (gate met 25 October 2026) |
+| 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | Next |
 | 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | Not started |
 | 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | Not started |
 | 5. Partner qualification | One seller and one buyer implementation, bounded sandbox | Jointly reviewed transcripts | Not started |
@@ -17,8 +17,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 2. Exact decimals, RFC 8785 JCS, terms digest, instants, exact-number YAML. **Done.**
 3. Field-policy rules ported, with a coverage test tying every manifest rule to a check. **Done.**
 4. Both projections, round trip and all Phase 0 regression tests ported; Python harness retired after parity. **Done.**
-5. JSON Schema for the private wrapper (D-04) and wrapper validation before evaluation. Next.
-6. Source artifact ingestion: original bytes, content type, SHA-256, source commit and provenance kept apart from parsed values. Next.
-7. Full compatibility report: profile and mapping versions, guarantees preserved and missing, required authoritative calls, `bridge.*` diagnostic codes (D-16). Next.
-8. Direction B request building (`request_proposals`, one-refinement `refine_proposals` constraints) as pure functions validated against the 3.2.7 request schemas. Next.
-9. Exit review against the Phase 1 gate. Then Phase 2.
+5. JSON Schema for the private wrapper (D-04) and wrapper validation before evaluation. **Done.**
+6. Source artifact ingestion: original bytes, content type, SHA-256, source commit and provenance kept apart from parsed values. **Done.**
+7. Full compatibility report: profile and mapping versions, guarantees preserved and missing, required authoritative calls, `bridge.*` diagnostic codes (D-16). **Done.**
+8. Direction B request building (`request_proposals`, one-refinement `refine_proposals` constraints) as pure functions validated against the 3.2.7 request schemas. **Done.**
+9. Exit review against the Phase 1 gate. **Done**: gate met; open items moved to Phase 2 and 3 in STATUS.md.

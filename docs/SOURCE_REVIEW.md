@@ -133,6 +133,7 @@ The v3.2.7 hashes are also pinned in `sources.supplement.lock.json`. Every beta 
 12. **`error.mutation_outcome`** is `"x-added-in": "3.3.0"`. It is not part of the 3.2 error shape.
 13. **3.2 capabilities** carry `media_buy.proposal_refinement.supported_dimensions` (`total_budget, cpm, impressions, flight, product_changes, alternatives, criteria`) and `max_alternatives`; no `hold_semantics`.
 14. `CanonicalPricingOption.price_breakdown` defines `list_price` with adjustments applied sequentially to reach `fixed_price`, "rounded to currency precision at each step". `accept_proposal.io_acceptance` (`io_id, accepted_at, signatory`) exists in 3.2.7.
+15. **Refine constraints are bounds, and `action` is required.** In `media-buy/proposal-refinement.json` (3.2.7), `constraints.flight` accepts only `start_no_later_than` and `end_no_earlier_than`; `constraints.total_budget` (`proposal-budget-constraint.json`) takes inclusive `min`/`max` with a required `currency`. Both `oneOf` branches require `action` (`revise` or `finalize`), and a finalize entry may carry none of `constraints`, `ask`, `criteria`, `product_changes`, `alternatives`, `change_kind`. Found in Phase 1 when building Direction B requests; the built bodies validate against these schemas. Also found by schema validation in Phase 0: `price_breakdown.adjustments` requires at least one entry.
 
 ### AdCP 3.3.0-beta.0 additions (capability-gated)
 

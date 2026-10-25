@@ -7,7 +7,7 @@ export { validateWrapper } from "./wrapper.ts";
 export { MAX_ARTIFACT_BYTES, ingestArtifact, provenance, type ArtifactSource, type IngestInput, type IngestResult, type SourceArtifact } from "./artifact.ts";
 export { AMBIGUOUS, COMPOSITION, CONFIDENTIAL, OFFER_STATES, Policy, effective, evaluateOp, matchProduct, projectToAdcp } from "./op-to-adcp.ts";
 export { ADCP_BLOCKING, REQUIRED_OP, evaluateAdcp, getPointer, hasAcceptanceEvidence, leaves } from "./adcp-to-op.ts";
-export { EXPECTED_LOSS, roundTrip, type RoundTripResult } from "./round-trip.ts";
+export { EXPECTED_LOSS, manifestLoss, roundTrip, type RoundTripResult } from "./round-trip.ts";
 export { guideProposals } from "./guide.ts";
 export { ENFORCED, enforcementGaps } from "./rules.ts";
 export { buildRefineProposals, buildRequestProposals, checkSuccessor, downstreamKey, type BridgeCommand, type PostCondition, type RefineInput, type RequestBuild } from "./requests.ts";

@@ -1,7 +1,7 @@
 // Golden fixture -> AdCP draft -> OpenProposal view, compared leaf by leaf.
-import type { BridgeContext, Wrapper } from "@nfa-op-adcp/profile";
+import { manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { evaluateAdcp, leaves } from "./adcp-to-op.ts";
-import { AMBIGUOUS, effective } from "./op-to-adcp.ts";
+import { AMBIGUOUS, Policy, effective } from "./op-to-adcp.ts";
 import { isDec, plain } from "./primitives.ts";
 import { asRecord, type BlockingReason, type OpToAdcpReport } from "./report.ts";
 
@@ -20,6 +20,26 @@ export const EXPECTED_LOSS: Record<string, string> = {
   "/line_items/0/formats": "Row 26 / S1: as properties.",
   "/line_items/0/transaction_mechanism": "Row 63 / S1: as properties.",
 };
+/**
+ * A loss the field policy itself declares: the field's rule (or leaf rule) is not carried AdCP -> OP, or is
+ * preserved only opaquely OP -> AdCP. Returned with the manifest's reason; undefined if the policy claims it maps.
+ */
+export function manifestLoss(pointer: string): string | undefined {
+  const policy = new Policy(manifest);
+  const parts = pointer.split("/").filter(Boolean);
+  const scope = parts[0] === "proposal" ? "proposal" : parts[0] === "line_items" ? "line_item" : undefined;
+  if (!scope) return undefined;
+  const key = scope === "proposal" ? parts[1] : parts[2];
+  if (!key) return undefined;
+  const sub = scope === "line_item" ? parts[3] : parts[2];
+  const row = key === "pricing" && scope === "line_item" ? policy.row("line_item", `pricing.${parts[4] ?? ""}`) : policy.row(scope, key);
+  const unit = row?.leaves.length ? (sub ? policy.leaf(row.row, sub) : undefined) : row;
+  if (!unit?.op_to_adcp || !unit.adcp_to_op) return undefined;
+  const notCarried = ["unsupported", "forbidden"].includes(unit.adcp_to_op.classification) || ["opaque_preserved", "unsupported", "forbidden"].includes(unit.op_to_adcp.classification);
+  const id = "rule_id" in unit ? unit.rule_id : String(unit.row);
+  return notCarried ? `Row ${id} (field policy): ${unit.adcp_to_op.reason}` : undefined;
+}
+
 /** Fields the OP view adds that have no source counterpart (bridge-derived, labelled). */
 const BRIDGE_ADDED = ["/ext", "/line_items/0/external_references"];
 const COLLAPSED = ["properties", "formats", "transaction_mechanism"];
@@ -61,11 +81,13 @@ export function roundTrip(golden: Wrapper, goldenReport: OpToAdcpReport, ctx: Br
     if (BRIDGE_ADDED.some((b) => under(p, b)) && !s.has(p)) continue;
     const ok = s.has(p) && o.has(p) && same(s.get(p), o.get(p));
     const declared = Object.keys(EXPECTED_LOSS).find((k) => under(p, k));
+    const byPolicy = declared ? undefined : manifestLoss(p);
     if (!ok) {
       if (declared) used.add(declared);
-      else undeclared.push(p);
+      else if (!byPolicy) undeclared.push(p);
     }
-    results.push({ pointer: p, source: plain(s.get(p)) ?? null, returned: plain(o.get(p)) ?? null, preserved: ok, declared_loss: ok ? null : declared ? (EXPECTED_LOSS[declared] ?? null) : "UNDECLARED LOSS" });
+    const reason = declared ? (EXPECTED_LOSS[declared] ?? null) : (byPolicy ?? "UNDECLARED LOSS");
+    results.push({ pointer: p, source: plain(s.get(p)) ?? null, returned: plain(o.get(p)) ?? null, preserved: ok, declared_loss: ok ? null : reason });
   }
   const gli = asRecord(golden.line_items?.[0]) ?? {};
   const bli = asRecord((back.op_view.line_items as unknown[])[0]) ?? {};

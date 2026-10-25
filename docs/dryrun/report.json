@@ -1280,16 +1280,16 @@
           "reason": "DSP seat routing is out of v0.1; `true` blocks."
         },
         {
-          "rule": "S5",
+          "rule": "66.b",
           "pointer": "/line_items/0/buyer_requirements/dsp_allowed",
-          "classification": "unknown",
+          "classification": "opaque_preserved",
           "adcp_target": null,
           "verdict": "preserved",
           "value": [
             "dsp-a",
             "dsp-b"
           ],
-          "reason": "Not in the field catalog; preserved opaquely (S5)."
+          "reason": "Seller allowlist."
         },
         {
           "rule": "66.c",
@@ -5276,16 +5276,16 @@
           "reason": "DSP seat routing is out of v0.1; `true` blocks."
         },
         {
-          "rule": "S5",
+          "rule": "66.b",
           "pointer": "/line_items/0/buyer_requirements/dsp_allowed",
-          "classification": "unknown",
+          "classification": "opaque_preserved",
           "adcp_target": null,
           "verdict": "preserved",
           "value": [
             "dsp-a",
             "dsp-b"
           ],
-          "reason": "Not in the field catalog; preserved opaquely (S5)."
+          "reason": "Seller allowlist."
         },
         {
           "rule": "66.c",
