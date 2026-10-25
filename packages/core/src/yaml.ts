@@ -1,6 +1,6 @@
 // Parse an OpenProposal YAML artifact with exact numbers. YAML 1.2 core schema: dates stay strings,
 // so date-only values remain visible to the instant rule (D-10).
-import { isMap, isScalar, isSeq, parseDocument, type Node } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, parseDocument, type Node } from "yaml";
 import { parseDec } from "./primitives.ts";
 
 export function parseOpYaml(text: string): unknown {
@@ -11,6 +11,7 @@ export function parseOpYaml(text: string): unknown {
 
 function convert(node: Node | null | undefined | unknown): unknown {
   if (node == null) return null;
+  if (isAlias(node)) throw new SyntaxError("YAML anchors and aliases are not accepted by this profile (D-23); write each value where it is used.");
   if (isMap(node)) {
     const out: Record<string, unknown> = {};
     for (const pair of node.items) {
