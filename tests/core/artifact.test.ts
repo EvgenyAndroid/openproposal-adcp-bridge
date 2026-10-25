@@ -84,9 +84,7 @@ describe("source artifact ingestion", () => {
   });
 
   it("refuses YAML aliases with a named rule", () => {
-    const r = ingestArtifact(input("a: &a 1
-b: *a
-"));
+    const r = ingestArtifact(input("a: &a 1\nb: *a\n"));
     assert.equal(r.ok, false);
     assert.match(r.ok ? "" : r.reasons[0]?.reason ?? "", /aliases are not accepted/);
   });
