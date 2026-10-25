@@ -10,3 +10,4 @@ export { ADCP_BLOCKING, REQUIRED_OP, evaluateAdcp, getPointer, hasAcceptanceEvid
 export { EXPECTED_LOSS, roundTrip, type RoundTripResult } from "./round-trip.ts";
 export { guideProposals } from "./guide.ts";
 export { ENFORCED, enforcementGaps } from "./rules.ts";
+export { codeFor, compatibilityReport, type AuthoritativeCall, type CodedReason, type CompatibilityReport, type CompatOptions, type Decision, type Guarantee, type Operation } from "./compat.ts";

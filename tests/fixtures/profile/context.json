@@ -2,6 +2,7 @@
   "_note": "SYNTHETIC seller/identity configuration for fixtures (DECISIONS B-7). Not real catalog data.",
   "evaluated_at": "2026-10-25T00:00:00Z",
   "session": {"adcp_version": "3.2"},
+  "connector_revision": "fixture-seller@0.1.0 (synthetic)",
   "identity_map": {
     "reg:fixture-seller": {"adcp_endpoint": "fixture://seller/mcp", "seller_name": "Fixture Seller (synthetic)"}
   },

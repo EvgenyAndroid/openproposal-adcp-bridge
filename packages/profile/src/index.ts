@@ -86,6 +86,8 @@ export interface BridgeRecord {
 export interface BridgeContext {
   evaluated_at: string;
   session?: { adcp_version: string };
+  /** Revision of the connector configuration that produced this context (reported, never trusted from artifacts). */
+  connector_revision?: string;
   identity_map: Record<string, { adcp_endpoint: string; seller_name: string }>;
   buyer: { account?: unknown; brand?: unknown; authenticated?: boolean };
   product_catalog: Record<string, Product>;

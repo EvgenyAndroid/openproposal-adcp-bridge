@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROFILE_ID, manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
-import { Policy, evaluateAdcp, evaluateOp, guideProposals, parseOpYaml, roundTrip, type AdcpToOpReport, type OpToAdcpReport } from "@nfa-op-adcp/core";
+import { Policy, compatibilityReport, evaluateAdcp, evaluateOp, guideProposals, ingestArtifact, roundTrip, type AdcpToOpReport, type CompatibilityReport, type OpToAdcpReport, type SourceArtifact } from "@nfa-op-adcp/core";
 import { loadValidator, validationErrors } from "@nfa-op-adcp/core/adcp-schema";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -18,17 +18,33 @@ const OUT = join(ROOT, "docs", "dryrun", "report.json");
 const policy = new Policy(manifest);
 const ctx = JSON.parse(readFileSync(join(ROOT, "tests", "fixtures", "profile", "context.json"), "utf8")) as BridgeContext;
 const validate = existsSync(SCHEMAS) ? loadValidator(SCHEMAS) : undefined;
-const yamlAt = (p: string) => parseOpYaml(readFileSync(p, "utf8")) as Wrapper;
+const OP_COMMIT = "44dfaaf618736219426c311ec997b6d37e94b950";
+const ADCP_COMMIT = "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e";
+/** Ingest a local file as a source artifact: original bytes and provenance kept, values parsed exactly. */
+function ingestFile(path: string, protocol: "openproposal" | "adcp", commit: string, from: string): { artifact: SourceArtifact; parsed: any } {
+  const r = ingestArtifact({
+    bytes: readFileSync(path), content_type: path.endsWith(".json") ? "application/json" : "application/yaml",
+    source: { protocol, version: protocol === "adcp" ? "3.2" : "3.0-draft-1", commit }, retrieved_at: ctx.evaluated_at, retrieved_from: from,
+  });
+  if (!r.ok) throw new Error(`${path}: ${JSON.stringify(r.reasons)}`);
+  return r;
+}
+const compat: CompatibilityReport[] = [];
 
-const golden = yamlAt(join(ROOT, "tests", "fixtures", "profile", "golden-display-direct.yaml"));
+const goldenIn = ingestFile(join(ROOT, "tests", "fixtures", "profile", "golden-display-direct.yaml"), "openproposal", OP_COMMIT, "fixture:tests/fixtures/profile/golden-display-direct.yaml");
+const golden = goldenIn.parsed as Wrapper;
 const goldenReport = evaluateOp("golden fixture: display, DIRECT_IO, fixed CPM (synthetic)", golden, ctx, policy, "fixture");
 if (goldenReport.projection && validate) goldenReport.schema_errors = validationErrors(validate, goldenReport.projection);
 const opReports: OpToAdcpReport[] = [goldenReport];
+compat.push(compatibilityReport(goldenReport, { ctx, artifact: goldenIn.artifact, source: { proposal: golden.proposal ?? {}, line_item: golden.line_items?.[0] ?? {} } }));
 if (existsSync(OP_SRC)) {
-  const prop = parseOpYaml(readFileSync(join(OP_SRC, "examples", "proposal.yaml"), "utf8")) as Record<string, unknown>;
+  const prop = ingestFile(join(OP_SRC, "examples", "proposal.yaml"), "openproposal", OP_COMMIT, "IABTechLab/OpenProposal:examples/proposal.yaml").parsed as Record<string, unknown>;
   for (const ex of ["display", "ctv", "audio"]) {
-    const li = parseOpYaml(readFileSync(join(OP_SRC, "examples", `line-item-${ex}.yaml`), "utf8")) as Record<string, unknown>;
-    opReports.push(evaluateOp(`upstream example: proposal.yaml + line-item-${ex}.yaml`, { profile: PROFILE_ID, proposal: prop, line_items: [li] }, ctx, policy, "upstream_example"));
+    const liIn = ingestFile(join(OP_SRC, "examples", `line-item-${ex}.yaml`), "openproposal", OP_COMMIT, `IABTechLab/OpenProposal:examples/line-item-${ex}.yaml`);
+    const li = liIn.parsed as Record<string, unknown>;
+    const r = evaluateOp(`upstream example: proposal.yaml + line-item-${ex}.yaml`, { profile: PROFILE_ID, proposal: prop, line_items: [li] }, ctx, policy, "upstream_example");
+    opReports.push(r);
+    compat.push(compatibilityReport(r, { ctx, artifact: liIn.artifact, source: { proposal: prop, line_item: li } }));
   }
 }
 
@@ -38,6 +54,7 @@ if (existsSync(GUIDE)) {
     const r = evaluateAdcp(`AdCP 3.2.7 guide L${line}: ${String(proposal.proposal_id)} (${String(proposal.proposal_status)})`, proposal, ctx, "upstream_example");
     if (validate) r.schema_errors = validationErrors(validate, proposal);
     adcpReports.push(r);
+    compat.push(compatibilityReport(r, { ctx }));
   }
 }
 
@@ -51,6 +68,7 @@ const report = {
   op_to_adcp: opReports,
   adcp_to_op: adcpReports,
   round_trip: goldenReport.projection ? roundTrip(golden, goldenReport, ctx) : null,
+  compatibility_reports: compat,
 };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n", "utf8");
