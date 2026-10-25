@@ -6,7 +6,7 @@ import { termsDigest } from "./primitives.ts";
 import { asArray, asRecord, type AdcpToOpReport, type BlockingReason, type Evidence, type FieldRecord, type OpToAdcpReport } from "./report.ts";
 
 export type Decision = "supported" | "supported_with_declared_extension" | "unsupported";
-export type Operation = "inspect" | "project" | "request_proposals" | "refine_proposals";
+export type Operation = "inspect" | "project" | "request_proposals" | "refine_proposals" | "accept_proposal" | "decline_proposals";
 
 export interface Guarantee {
   id: string;
@@ -177,7 +177,7 @@ export function compatibilityReport(evaluation: OpToAdcpReport | AdcpToOpReport,
     blocking_reasons: blockers,
     required_authoritative_calls: calls,
     dispatched: false,
-    pre_dispatch_result: !executable && (operation === "request_proposals" || operation === "refine_proposals") ? "PRE_MUTATION_UNSUPPORTED" : null,
+    pre_dispatch_result: !executable && operation !== "inspect" && operation !== "project" ? "PRE_MUTATION_UNSUPPORTED" : null,
     projection: projection ?? null,
     projection_label: projection ? (executable ? "executable" : "inspection_only") : null,
   };

@@ -45,7 +45,7 @@ function sellerEndpoint(proposal: Record<string, unknown>, ctx: BridgeContext): 
   return ctx.identity_map?.[String(proposal.seller_id)]?.adcp_endpoint;
 }
 
-function report(operation: "request_proposals" | "refine_proposals", blockers: BlockingReason[], request: Record<string, unknown> | null,
+function report(operation: "request_proposals" | "refine_proposals" | "accept_proposal" | "decline_proposals", blockers: BlockingReason[], request: Record<string, unknown> | null,
   ctx: BridgeContext, calls: AuthoritativeCall[], preserved: Guarantee[], missing: Guarantee[]): CompatibilityReport {
   const coded: CodedReason[] = dedupe(blockers).map((b) => ({ ...b, ...codeFor(b.rule) }));
   const ok = coded.length === 0;
@@ -179,6 +179,46 @@ export function buildRefineProposals(wrapper: Wrapper, input: RefineInput, ctx: 
   return { request, post_conditions: ok ? post : [], report: report("refine_proposals", blockers, request, ctx, calls, preserved, missing) };
 }
 
+/**
+ * accept_proposal (N-08): the committed snapshot's id and its stored terms_digest, never a digest recomputed from a
+ * projection; the account comes from verified context. The bridge never follows this with create_media_buy (U-20).
+ */
+export function buildAcceptProposal(snapshot: Record<string, unknown>, ctx: BridgeContext, cmd: BridgeCommand, sellerId: string): RequestBuild {
+  const blockers: BlockingReason[] = [];
+  const block = (rule: string, pointer: string, reason: string) => blockers.push({ rule, pointer, reason });
+  const endpoint = ctx.identity_map?.[sellerId]?.adcp_endpoint;
+  if (!endpoint) block("3", "/proposal/seller_id", "No configured seller identity mapping (D-06).");
+  capabilityChecks("accept_proposal", ctx, block);
+  if (snapshot.proposal_status !== "committed") block("D-07", "/proposal_status", "Only a committed proposal can be accepted; finalize it first.");
+  if (isInstant(snapshot.expires_at) && ms(snapshot.expires_at) <= ms(ctx.evaluated_at)) block("D-07", "/expires_at", "The hold has lapsed; request and finalize a fresh proposal.");
+  if (typeof snapshot.terms_digest !== "string") block("N-01", "/terms_digest", "The stored snapshot has no terms_digest.");
+  if (!asRecord(ctx.buyer?.account)) block("D-06", "identity_context/account", "accept_proposal needs the verified account.");
+  const ok = dedupe(blockers).length === 0;
+  const request = ok ? { ...WIRE, idempotency_key: downstreamKey(cmd), account: ctx.buyer.account, proposal_id: snapshot.proposal_id, proposal_terms_digest: snapshot.terms_digest } : null;
+  const calls: AuthoritativeCall[] = [{ call: "accept_proposal", target: endpoint ?? "seller endpoint", why: "The seller executes the media buy; acceptance is reported only from its response." }];
+  const preserved: Guarantee[] = [{ id: "terms.digest", description: "The stored committed digest is sent unchanged.", pointers: ["/terms_digest"] }];
+  const post: PostCondition[] = [{ id: "accept.same_terms", pointer: "/accepted_proposal/terms_digest", expected: snapshot.terms_digest, why: "The accepted snapshot must carry the committed terms unchanged." }];
+  return { request, post_conditions: ok ? post : [], report: report("accept_proposal", blockers, request, ctx, calls, preserved, []) };
+}
+
+export const DECLINE_REASONS = ["price", "inventory_fit", "audience_fit", "creative_unsupported", "measurement_unsupported", "policy", "timing", "budget_changed", "selected_alternative", "other"] as const;
+
+/** decline_proposals (N-09): one proposal, a 3.2.7 decline reason, and `detail` when the reason is `other`. */
+export function buildDeclineProposals(proposalId: string, reason: string, detail: string | undefined, ctx: BridgeContext, cmd: BridgeCommand, sellerId: string): RequestBuild {
+  const blockers: BlockingReason[] = [];
+  const block = (rule: string, pointer: string, why: string) => blockers.push({ rule, pointer, reason: why });
+  const endpoint = ctx.identity_map?.[sellerId]?.adcp_endpoint;
+  if (!endpoint) block("3", "/proposal/seller_id", "No configured seller identity mapping (D-06).");
+  capabilityChecks("decline_proposals", ctx, block);
+  if (!(DECLINE_REASONS as readonly string[]).includes(reason)) block("D-04", "/reason", `reason must be one of ${DECLINE_REASONS.join(", ")}.`);
+  if (reason === "other" && !detail) block("D-04", "/detail", "detail is required when reason is other.");
+  const ok = dedupe(blockers).length === 0;
+  const decline: Record<string, unknown> = { proposal_id: proposalId, reason, ...(detail ? { detail } : {}) };
+  const request = ok ? { ...WIRE, idempotency_key: downstreamKey(cmd), declines: [decline] } : null;
+  const calls: AuthoritativeCall[] = [{ call: "decline_proposals", target: endpoint ?? "seller endpoint", why: "Terminal; the seller fences later refine and accept calls." }];
+  return { request, post_conditions: [], report: report("decline_proposals", blockers, request, ctx, calls, [], []) };
+}
+
 /** Check a seller's successor against the post-conditions from buildRefineProposals. Returns the failed condition ids. */
 export function checkSuccessor(successor: Record<string, unknown>, conditions: PostCondition[], sourceDigest?: string): string[] {
   const terms = asRecord(successor.commercial_terms) ?? {};
@@ -202,6 +242,9 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
       }
       case "finalize.terms_unchanged":
         if (!sourceDigest || successor.terms_digest !== sourceDigest) failed.push(c.id);
+        break;
+      case "accept.same_terms":
+        if (asRecord(successor.accepted_proposal)?.terms_digest !== c.expected) failed.push(c.id);
         break;
       case "finalize.inventory_hold":
         if (successor.proposal_status !== "committed" || "hold_policy" in successor) failed.push(c.id);
