@@ -1,0 +1,15 @@
+{
+  "name": "@nfa-op-adcp/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure mapping and policy core for the OpenProposal-AdCP bridge. Never fetches, dispatches or reads credentials.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./adcp-schema": "./src/adcp-schema.ts" },
+  "dependencies": {
+    "@nfa-op-adcp/profile": "0.1.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "yaml": "2.9.1"
+  }
+}

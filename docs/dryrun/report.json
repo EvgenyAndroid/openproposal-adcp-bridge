@@ -1,5 +1,5 @@
 {
-  "generated_by": "scripts/policy_dryrun.py",
+  "generated_by": "scripts/dryrun.ts (@nfa-op-adcp/core)",
   "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
   "manifest_version": "0.2.0-phase0",
   "sources": {
@@ -23,7 +23,7 @@
     "catalog": "handoff/openproposal-field-catalog.json"
   },
   "evaluated_at": "2026-10-25T00:00:00Z",
-  "note": "Phase 0 policy dry run. No network, no upstream code, nothing dispatched. Fixture results are simulated.",
+  "note": "Policy dry run. No network, no upstream code, nothing dispatched. Fixture results are simulated.",
   "op_to_adcp": [
     {
       "name": "golden fixture: display, DIRECT_IO, fixed CPM (synthetic)",
@@ -475,7 +475,7 @@
         {
           "rule": "19",
           "pointer": "/line_items/0/properties",
-          "reason": "No configured product enforces exactly {'properties': ['business-daily'], 'environments': ['web_desktop', 'web_mobile'], 'audiences': ['ep:smb-decision-makers'], 'activation_route': ['publisher_side'], 'formats': ['display/300x250']} on channel `display`; unenforced terms are not dropped (D-12)."
+          "reason": "No configured product enforces exactly {\"properties\":[\"business-daily\"],\"environments\":[\"web_desktop\",\"web_mobile\"],\"audiences\":[\"ep:smb-decision-makers\"],\"activation_route\":[\"publisher_side\"],\"formats\":[\"display/300x250\"]} on channel `display`; unenforced terms are not dropped (D-12)."
         },
         {
           "rule": "48.d",
@@ -490,7 +490,7 @@
         {
           "rule": "63",
           "pointer": "/line_items/0/transaction_mechanism",
-          "reason": "Included mechanism ['PROGRAMMATIC_GUARANTEED'] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
+          "reason": "Included mechanism [\"PROGRAMMATIC_GUARANTEED\"] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
         },
         {
           "rule": "66.a",
@@ -1374,7 +1374,7 @@
         {
           "rule": "19",
           "pointer": "/line_items/0/properties",
-          "reason": "No configured product enforces exactly {'properties': ['weather-app'], 'environments': ['ctv'], 'formats': ['ctv/instream-15s']} on channel `ctv`; unenforced terms are not dropped (D-12)."
+          "reason": "No configured product enforces exactly {\"properties\":[\"weather-app\"],\"environments\":[\"ctv\"],\"formats\":[\"ctv/instream-15s\"]} on channel `ctv`; unenforced terms are not dropped (D-12)."
         },
         {
           "rule": "26",
@@ -1404,7 +1404,7 @@
         {
           "rule": "63",
           "pointer": "/line_items/0/transaction_mechanism",
-          "reason": "Included mechanism ['PRIVATE_AUCTION'] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
+          "reason": "Included mechanism [\"PRIVATE_AUCTION\"] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
         },
         {
           "rule": "37",
@@ -1912,7 +1912,7 @@
         {
           "rule": "19",
           "pointer": "/line_items/0/properties",
-          "reason": "No configured product enforces exactly {'environments': ['audio_streaming'], 'formats': ['audio/produced-30s'], 'production': ['buyer_supplied']} on channel `audio`; unenforced terms are not dropped (D-12)."
+          "reason": "No configured product enforces exactly {\"environments\":[\"audio_streaming\"],\"formats\":[\"audio/produced-30s\"],\"production\":[\"buyer_supplied\"]} on channel `audio`; unenforced terms are not dropped (D-12)."
         },
         {
           "rule": "26",
@@ -1937,7 +1937,7 @@
         {
           "rule": "63",
           "pointer": "/line_items/0/transaction_mechanism",
-          "reason": "Included mechanism ['PREFERRED_DEAL'] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
+          "reason": "Included mechanism [\"PREFERRED_DEAL\"] is not executable. v0.1 executes only DIRECT_IO, a fixed-price direct order; PG and deals need deal-id issuance, and auctions are not fixed-price (D-11)."
         },
         {
           "rule": "37",
@@ -3089,7 +3089,7 @@
           "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
           "classification": "exact",
           "verdict": "mapped",
-          "value": "17.5",
+          "value": 17.5,
           "reason": null
         },
         {
@@ -3229,7 +3229,7 @@
             "pricing": [
               {
                 "cost_method": "CPM",
-                "agreed_rate": "17.5",
+                "agreed_rate": 17.5,
                 "currency": "USD"
               }
             ],

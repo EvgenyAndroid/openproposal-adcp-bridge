@@ -1,0 +1,3114 @@
+{
+  "manifest_version": "0.2.0-phase0",
+  "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+  "status": "Phase 0 draft. Bridge profile convention, not an IAB Tech Lab or AgenticAdvertising.org mapping.",
+  "generated_by": "scripts/field_policy.py",
+  "sources": {
+    "openproposal": {
+      "repository": "IABTechLab/OpenProposal",
+      "commit": "44dfaaf618736219426c311ec997b6d37e94b950",
+      "label": "v3.0 draft-1 (licensed main)"
+    },
+    "adcp_stable": {
+      "repository": "adcontextprotocol/adcp",
+      "label": "v3.2.7",
+      "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e",
+      "role": "baseline for every mapping"
+    },
+    "adcp_beta": {
+      "repository": "adcontextprotocol/adcp",
+      "label": "v3.3.0-beta.0",
+      "commit": "83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc",
+      "role": "optional capability-gated features only"
+    },
+    "catalog": "handoff/openproposal-field-catalog.json"
+  },
+  "pointer_conventions": {
+    "op": "RFC 6901 pointers into the bridge's private wrapper {proposal, line_items[]}; `*` is a template for any array index. The wrapper root is a profile convention: OpenProposal defines no combined root (issue #31).",
+    "adcp": "`CanonicalProposal:` prefix = pointer into a 3.2 CanonicalProposal; `operation:/...` = pointer into that task request; plain `/commercial_terms/...` = inside CanonicalProposal."
+  },
+  "directions": {
+    "op_to_adcp": "OpenProposal data (seller artifact in Direction A, Bridge Profile client envelope in Direction B) projected to an AdCP proposal or request.",
+    "adcp_to_op": "An AdCP proposal snapshot projected to an OpenProposal-shaped view."
+  },
+  "classifications": {
+    "exact": "Value carried unchanged; only syntax-level validation (e.g. ISO-4217 code format).",
+    "derived_by_profile": "Value computed, renamed or validated under a documented rule of this profile. Not an upstream mapping.",
+    "extension": "Carried in a bridge-namespaced field (private wrapper sidecar or `ext.nfa_op_adcp`). Never used to hide an unenforced obligation.",
+    "opaque_preserved": "Kept in the original source artifact bytes and parsed record; not projected. Inspection only.",
+    "unsupported": "Semantics exist but v0.1 cannot carry them. Omitted from the projection and named in the loss report.",
+    "forbidden": "The bridge must never produce, forward or accept this value in this direction."
+  },
+  "execution_effects": {
+    "required": "Executable conversion fails if absent or invalid.",
+    "preserve": "No effect on execution; preserved and reported.",
+    "block_if_present": "Execution is rejected before dispatch if the field is present with commercial or delivery effect (inspection still allowed).",
+    "block_if_non_default": "Execution allowed only when the effective value is the seller's explicit included/default value; any other selection blocks before dispatch.",
+    "validate": "Checked before dispatch (bounds, clocks, identity); a failing check blocks execution.",
+    "reject_input": "A request carrying this value from the wrong party is rejected."
+  },
+  "open_questions": {
+    "OQ-1": "Per-field mutability in 3.0 (#2)",
+    "OQ-2": "catalog_ref in 3.0 (#3)",
+    "OQ-3": "Cross-channel guarantee comparability (#4)",
+    "OQ-4": "Format registry coverage for audio/ctv/dooh (#5)",
+    "OQ-5": "min_line_items / bundle purchase (#6)",
+    "OQ-6": "payment_terms / invoicing_party as catalog refs (#7)",
+    "OQ-7": "environments enum validation (#8)"
+  },
+  "structural_rules": [
+    {
+      "id": "S1",
+      "applies_to": "all selectable rows",
+      "rule": "v0.1 executes only the seller's explicit included[] value. The buyer's choice is carried in the wrapper `selections` sidecar, never by rewriting the field; any non-default selection, or a selection key the profile does not execute, blocks before dispatch. Every present composition term must be enforced exactly by one configured product (D-12).",
+      "open_questions": [
+        "OQ-1"
+      ],
+      "issues": [
+        "#22"
+      ]
+    },
+    {
+      "id": "S2",
+      "applies_to": "all settable rows",
+      "rule": "A bare value is seller-set (OpenProposal §3.2) and must be enforced exactly by the configured product (D-12). allowed[]/min/max without a chosen value is ambiguous ('all allowed' or 'no constraint', A-6) and blocks execution; it is preserved for inspection.",
+      "open_questions": [
+        "OQ-1"
+      ]
+    },
+    {
+      "id": "S3",
+      "applies_to": "any field",
+      "rule": "A catalog_ref must be resolved, version-pinned and fetched under the allowlisted fetch policy before executable conversion. Unresolved -> block. A catalog version is not an AdCP definition pin.",
+      "open_questions": [
+        "OQ-2"
+      ]
+    },
+    {
+      "id": "S4",
+      "applies_to": "proposal + line items",
+      "rule": "Exactly one line item per wrapper for execution. Multi-line wrappers are inspection-only (OQ-5 linked-execution question).",
+      "open_questions": [
+        "OQ-5"
+      ],
+      "issues": [
+        "#31"
+      ]
+    },
+    {
+      "id": "S5",
+      "applies_to": "unknown fields",
+      "rule": "Unknown source fields are preserved opaquely; unknown fields with commercial effect block execution. Missing is never zero, false, unlimited or consent."
+    }
+  ],
+  "rows": [
+    {
+      "row": 1,
+      "field_text": "proposal_id",
+      "names": [
+        "proposal_id"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "immutable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/proposal_id",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
+        "reason": "AdCP proposal_id is minted by the seller agent per immutable snapshot. Map through a namespaced id table; never reuse the OP id as the AdCP id."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/proposal_id (lineage root)",
+        "reason": "OP proposal_id = bridge-namespaced id of the AdCP lineage root (tenant, seller endpoint, root proposal_id)."
+      },
+      "authority": "seller agent (mints ids)",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 2,
+      "field_text": "version",
+      "names": [
+        "version"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "Integer",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/version",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
+        "reason": "Each OP version maps to a new immutable AdCP snapshot with parent_proposal_id; AdCP has no revision counter."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/parent_proposal_id chain",
+        "reason": "version = depth in the observed parent chain + 1, computed by the bridge and labelled bridge-derived."
+      },
+      "authority": "bridge (observed lineage)",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 3,
+      "field_text": "seller_id",
+      "names": [
+        "seller_id"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "immutable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/seller_id",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "connector config: seller agent endpoint + account",
+        "reason": "AdCP proposals carry no seller_id; seller identity is the authenticated agent endpoint. Requires an exact configured registry-to-endpoint mapping."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "connector config",
+        "reason": "Emitted only from a configured endpoint-to-registry mapping; absent mapping blocks the projection's executable form."
+      },
+      "authority": "configured identity mapping + authenticated seller",
+      "execution_effect": "required",
+      "required_context": [
+        "identity_map"
+      ],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 4,
+      "field_text": "seller_name",
+      "names": [
+        "seller_name"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "immutable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/seller_name",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "No AdCP proposal field. Never an authority lookup key."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "connector config",
+        "reason": "From the configured registry record, never from free text in the AdCP response."
+      },
+      "authority": "registry record (configured)",
+      "execution_effect": "preserve",
+      "required_context": [
+        "identity_map"
+      ],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 5,
+      "field_text": "type",
+      "names": [
+        "type"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "Enum",
+      "marker": "immutable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/type",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "operation: request_proposals",
+        "reason": "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": null,
+        "reason": "Always `custom`: every 3.2 proposal answers a request_proposals brief. 3.3 beta adds experimental `proposal_initiator` (seller-initiated); not used in v0.1."
+      },
+      "authority": "profile rule",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [
+        "#113"
+      ],
+      "leaves": []
+    },
+    {
+      "row": 6,
+      "field_text": "status",
+      "names": [
+        "status"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "Enum",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/status",
+      "adcp_beta_note": "3.3.0-beta.0 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "CanonicalProposal:/proposal_status",
+        "reason": "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/proposal_status + decline/expiry records",
+        "reason": "State table D-07: draft->published, committed->published (+hold_status), accepted->agreed only with acceptance evidence (the same check gates hold `converted`; without it neither is projected and the view is inspection-only), declined->withdrawn (flagged ambiguity), past expires_at->expired. OP->AdCP eligibility: only published/under_review offers inside their validity window project."
+      },
+      "authority": "seller (state) + bridge (evidence)",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [
+        "#67"
+      ],
+      "leaves": []
+    },
+    {
+      "row": 7,
+      "field_text": "assent",
+      "names": [
+        "assent"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "Object",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/assent",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Source assent bytes kept as evidence. Never converted into accept_proposal input or io_acceptance."
+      },
+      "adcp_to_op": {
+        "classification": "forbidden",
+        "adcp_source": null,
+        "reason": "The bridge never synthesizes WS1 assent or signatures. AdCP acceptance is recorded as a bridge receipt under ext.nfa_op_adcp.acceptance_evidence instead."
+      },
+      "authority": "parties via WS1 (undefined)",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [
+        "#67"
+      ],
+      "leaves": []
+    },
+    {
+      "row": 8,
+      "field_text": "valid_from · valid_until",
+      "names": [
+        "valid_from",
+        "valid_until"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "Timestamp",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/valid_from",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "8.a",
+          "name": "valid_from",
+          "marker": "seller-set",
+          "op_pointer": "/proposal/valid_from",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "AdCP has no offer-start; omitted, not invented."
+          },
+          "authority": "seller",
+          "execution_effect": "validate"
+        },
+        {
+          "rule_id": "8.b",
+          "name": "valid_until",
+          "marker": "seller-set",
+          "op_pointer": "/proposal/valid_until",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/expires_at (draft)",
+            "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": "CanonicalProposal:/expires_at (draft)",
+            "reason": "Draft expires_at is a freshness deadline, projected as the offer window end and labelled so."
+          },
+          "authority": "seller",
+          "execution_effect": "validate"
+        }
+      ]
+    },
+    {
+      "row": 9,
+      "field_text": "brief_ref",
+      "names": [
+        "brief_ref"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "String",
+      "marker": "supplied",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/brief_ref",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "request_proposals:/brief",
+        "reason": "request_proposals requires brief text. brief_ref is a reference; the wrapper must carry the authorized brief text. The bridge never dereferences brief_ref on its own."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "bridge request record",
+        "reason": "brief_ref = bridge reference to the stored request_proposals call (`bridge:brief/<sha256>`)."
+      },
+      "authority": "buyer (caller)",
+      "execution_effect": "required",
+      "required_context": [
+        "brief_text"
+      ],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 10,
+      "field_text": "negotiation_history[]",
+      "names": [
+        "negotiation_history[]"
+      ],
+      "scope": "proposal",
+      "section": "4.1 Identity and lifecycle",
+      "type": "Array[Object]",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/negotiation_history",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "AdCP lineage is parent_proposal_id. The bridge cannot create seller-authored history events."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/parent_proposal_id + bridge command log",
+        "reason": "Entries built from observed AdCP calls only: seller successor = `proposed`/`countered` by seller; buyer refine = `countered` by buyer. `accepted` only with accept evidence. Each entry carries provenance in ext.nfa_op_adcp."
+      },
+      "authority": "bridge (observed)",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 11,
+      "field_text": "description",
+      "names": [
+        "description"
+      ],
+      "scope": "proposal",
+      "section": "4.2 Agent comprehension",
+      "type": "String",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/description",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "exact",
+        "adcp_target": "CanonicalProposal:/description",
+        "reason": "Descriptive prose, non-binding. AdCP caps description at 2000 chars; longer text blocks projection rather than truncating."
+      },
+      "adcp_to_op": {
+        "classification": "exact",
+        "adcp_source": "CanonicalProposal:/description",
+        "reason": "OP marks description REQUIRED. If AdCP description is absent, fall back to /name and flag it."
+      },
+      "authority": "seller",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 12,
+      "field_text": "specifications",
+      "names": [
+        "specifications"
+      ],
+      "scope": "proposal",
+      "section": "4.2 Agent comprehension",
+      "type": "String/Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/specifications",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "No typed AdCP target."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 13,
+      "field_text": "best_for[]",
+      "names": [
+        "best_for[]"
+      ],
+      "scope": "proposal",
+      "section": "4.2 Agent comprehension",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/best_for",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Advisory only; never a match condition."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 14,
+      "field_text": "not_suitable_for[]",
+      "names": [
+        "not_suitable_for[]"
+      ],
+      "scope": "proposal",
+      "section": "4.2 Agent comprehension",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/not_suitable_for",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Advisory only; never converted to mandatory exclusions."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 15,
+      "field_text": "seasonality_notes",
+      "names": [
+        "seasonality_notes"
+      ],
+      "scope": "proposal",
+      "section": "4.2 Agent comprehension",
+      "type": "String",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/proposal/seasonality_notes",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Descriptive; no schedule or price rule."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 16,
+      "field_text": "line_item_id",
+      "names": [
+        "line_item_id"
+      ],
+      "scope": "line_item",
+      "section": "5.1 Identity",
+      "type": "String",
+      "marker": "immutable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/line_item_id",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "extension",
+        "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
+        "reason": "A purchase has no id. Direction A (bridge is the seller agent) may carry it in purchase ext, inside the digest. Direction B keeps it only in the bridge id map; it never edits seller terms."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "/commercial_terms/purchases/0 (index)",
+        "reason": "line_item_id = `<proposal>/purchase/<index>` in the bridge namespace."
+      },
+      "authority": "seller",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 17,
+      "field_text": "status",
+      "names": [
+        "status"
+      ],
+      "scope": "line_item",
+      "section": "5.1 Identity",
+      "type": "Enum",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/status",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "No per-purchase status in AdCP. `sold_out` blocks execution before dispatch."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/proposal_status",
+        "reason": "Single-line profile: line status mirrors proposal status. `sold_out` is never emitted; AdCP reports unavailability as PRODUCT_UNAVAILABLE on accept."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 18,
+      "field_text": "channel",
+      "names": [
+        "channel"
+      ],
+      "scope": "line_item",
+      "section": "5.1 Identity",
+      "type": "Enum",
+      "marker": "immutable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/channel",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "product catalog: product.channels",
+        "reason": "v0.1 executes `display` only, validated against the configured product. Other channels block."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "get_products product metadata",
+        "reason": "From the configured product's channel; requires catalog context. Non-display blocks."
+      },
+      "authority": "seller catalog",
+      "execution_effect": "required",
+      "required_context": [
+        "product_catalog"
+      ],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 19,
+      "field_text": "properties",
+      "names": [
+        "properties"
+      ],
+      "scope": "line_item",
+      "section": "5.2 Inventory composition",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/properties",
+      "adcp_beta_note": "3.3.0-beta.0 commercial_terms.definition_pins are required (not optional) when a purchase carries a covered publisher-catalog reference on a 3.3 session; v0.1 negotiates 3.2 only until it can author and verify them.",
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "/commercial_terms/purchases/0/product_id",
+        "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "/commercial_terms/purchases/0/product_id",
+        "reason": "From the configured product's enforced terms, emitted as a bare value (OP seller-set collapse), never as an invented available[] option space."
+      },
+      "authority": "seller catalog",
+      "execution_effect": "block_if_non_default",
+      "required_context": [
+        "product_catalog"
+      ],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [
+        "#22",
+        "#2"
+      ],
+      "leaves": []
+    },
+    {
+      "row": 20,
+      "field_text": "content_detail",
+      "names": [
+        "content_detail"
+      ],
+      "scope": "line_item",
+      "section": "5.2 Inventory composition",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/content_detail",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "No certified taxonomy mapping."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 21,
+      "field_text": "environments",
+      "names": [
+        "environments"
+      ],
+      "scope": "line_item",
+      "section": "5.2 Inventory composition",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/environments",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Enum is unvalidated (OQ-7). If present, the configured product must enforce the included value exactly (D-12), else blocks."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No equivalent AdCP field; not inferred from product metadata."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1",
+        "OQ-7"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 22,
+      "field_text": "audiences",
+      "names": [
+        "audiences"
+      ],
+      "scope": "line_item",
+      "section": "5.3 Audience reach",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/audiences",
+      "adcp_beta_note": "3.3.0-beta.0 definition_pins are required for covered data-provider signals on a 3.3 session (see row 19).",
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Audience data, permissions and catalog_ref resolution are out of v0.1. If present, the configured product must enforce the included audience exactly (D-12), else blocks."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "AdCP signals/targeting are not mapped in v0.1."
+      },
+      "authority": "seller + data owner",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1",
+        "OQ-2"
+      ],
+      "upstream_issues": [
+        "#2"
+      ],
+      "leaves": []
+    },
+    {
+      "row": 23,
+      "field_text": "addressable_scale",
+      "names": [
+        "addressable_scale"
+      ],
+      "scope": "line_item",
+      "section": "5.3 Audience reach",
+      "type": "Integer",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/addressable_scale",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Reach estimate; never mapped to impressions or a guarantee."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "AdCP forecast metrics have a different basis; no conversion model."
+      },
+      "authority": "seller (recomputed)",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 24,
+      "field_text": "activation_route",
+      "names": [
+        "activation_route"
+      ],
+      "scope": "line_item",
+      "section": "5.3 Audience reach",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/activation_route",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "clean_room / id_partner are not connectors. If present, must be enforced by the configured product (D-12), else blocks."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [
+        "#2"
+      ],
+      "leaves": []
+    },
+    {
+      "row": 25,
+      "field_text": "buyer_supplied",
+      "names": [
+        "buyer_supplied"
+      ],
+      "scope": "line_item",
+      "section": "5.3 Audience reach",
+      "type": "Object",
+      "marker": "supplied",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/buyer_supplied",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "25.a",
+          "name": "segments_allowed",
+          "marker": "seller-set",
+          "op_pointer": "/line_items/*/buyer_supplied/segments_allowed",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "Seller permission."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "seller",
+          "execution_effect": "preserve"
+        },
+        {
+          "rule_id": "25.b",
+          "name": "suppression_allowed",
+          "marker": "seller-set",
+          "op_pointer": "/line_items/*/buyer_supplied/suppression_allowed",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "Seller permission."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "seller",
+          "execution_effect": "preserve"
+        },
+        {
+          "rule_id": "25.c",
+          "name": "match_rate_expected",
+          "marker": "seller-set",
+          "op_pointer": "/line_items/*/buyer_supplied/match_rate_expected",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "Seller expectation, not a guarantee."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "seller",
+          "execution_effect": "preserve"
+        },
+        {
+          "rule_id": "25.d",
+          "name": "segments[]",
+          "marker": "supplied",
+          "op_pointer": "/line_items/*/buyer_supplied/segments",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Buyer audience data egress is out of v0.1."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "buyer (data owner)",
+          "execution_effect": "block_if_present"
+        },
+        {
+          "rule_id": "25.e",
+          "name": "suppression_list",
+          "marker": "supplied",
+          "op_pointer": "/line_items/*/buyer_supplied/suppression_list",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Buyer data; out of v0.1 (the display example carries one)."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "buyer (data owner)",
+          "execution_effect": "block_if_present"
+        }
+      ]
+    },
+    {
+      "row": 26,
+      "field_text": "formats",
+      "names": [
+        "formats"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/formats",
+      "adcp_beta_note": "3.3.0-beta.0 definition_pins are required for covered publisher-catalog format options on a 3.3 session (see row 19).",
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
+        "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "/commercial_terms/purchases/0/format_option_refs",
+        "reason": "Reverse lookup through the same table; emitted as a bare value."
+      },
+      "authority": "seller catalog + format registry",
+      "execution_effect": "validate",
+      "required_context": [
+        "format_map",
+        "product_catalog"
+      ],
+      "open_questions": [
+        "OQ-1",
+        "OQ-4"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 27,
+      "field_text": "specs",
+      "names": [
+        "specs"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/specs",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Registry-defined; registry incomplete (OQ-4)."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "format registry",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [
+        "OQ-4"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 28,
+      "field_text": "third_party_tags",
+      "names": [
+        "third_party_tags"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/third_party_tags",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Seller policy; no semantic mapping."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 29,
+      "field_text": "creative_delivery",
+      "names": [
+        "creative_delivery"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/creative_delivery",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Creative delivery is out of v0.1."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 30,
+      "field_text": "assets[]",
+      "names": [
+        "assets[]"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Array[Object]",
+      "marker": "supplied",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/assets",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "30.a",
+          "name": "asset_id, format_ref, url_or_tag, submitted_at",
+          "marker": "supplied",
+          "op_pointer": "/line_items/*/assets/asset_id",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Creative upload is out of v0.1."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP proposal source."
+          },
+          "authority": "buyer",
+          "execution_effect": "block_if_present"
+        },
+        {
+          "rule_id": "30.b",
+          "name": "approval_status",
+          "marker": "seller-owned (nested in supplied)",
+          "op_pointer": "/line_items/*/assets/approval_status",
+          "op_to_adcp": {
+            "classification": "forbidden",
+            "adcp_target": null,
+            "reason": "A buyer cannot supply creative approval."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP proposal source."
+          },
+          "authority": "seller",
+          "execution_effect": "reject_input"
+        }
+      ]
+    },
+    {
+      "row": 31,
+      "field_text": "materials_due",
+      "names": [
+        "materials_due"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Timestamp/Offset",
+      "marker": "requestable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/materials_due",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "A requested later date needs seller assent; requestable changes are out of v0.1."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller assent",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 32,
+      "field_text": "approval",
+      "names": [
+        "approval"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/approval",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Seller policy."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 33,
+      "field_text": "production",
+      "names": [
+        "production"
+      ],
+      "scope": "line_item",
+      "section": "5.4 Creative requirements",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/production",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": null,
+        "reason": "Custom production options carry flat costs and lead times; out of v0.1. If present, must be enforced by the configured product (D-12), else blocks."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 34,
+      "field_text": "geo",
+      "names": [
+        "geo"
+      ],
+      "scope": "line_item",
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/geo",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "A bare value (seller-set) must be enforced exactly by the configured product (D-12), else blocks. Bounds without a chosen value are ambiguous (A-6) and block. A buyer value needs a typed targeting_overlay mapping; out of v0.1."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": "/commercial_terms/purchases/0/targeting_overlay",
+        "reason": "targeting_overlay present on a proposal blocks the executable projection in v0.1."
+      },
+      "authority": "buyer within seller bounds",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 35,
+      "field_text": "device",
+      "names": [
+        "device"
+      ],
+      "scope": "line_item",
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/device",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "As geo."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": "/commercial_terms/purchases/0/targeting_overlay",
+        "reason": "As geo."
+      },
+      "authority": "buyer within seller bounds",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 36,
+      "field_text": "daypart",
+      "names": [
+        "daypart"
+      ],
+      "scope": "line_item",
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/daypart",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "As geo; a buyer value also needs timezone and boundary rules."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": "/commercial_terms/purchases/0/targeting_overlay",
+        "reason": "As geo."
+      },
+      "authority": "buyer within seller bounds",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 37,
+      "field_text": "frequency_cap",
+      "names": [
+        "frequency_cap"
+      ],
+      "scope": "line_item",
+      "section": "5.5 Targeting envelope",
+      "type": "Object",
+      "marker": "settable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/frequency_cap",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": "/commercial_terms/frequency_cap",
+        "reason": "OP basis device/household/listener has no exact AdCP counter equivalent defined in v0.1."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": "/commercial_terms/frequency_cap",
+        "reason": "A present AdCP frequency cap blocks the executable projection."
+      },
+      "authority": "buyer within seller bounds",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 38,
+      "field_text": "pricing[]",
+      "names": [
+        "pricing[]"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Array[Object]",
+      "marker": "mixed",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "38.a",
+          "name": "pricing[] cardinality",
+          "marker": "mixed",
+          "op_pointer": "/line_items/*/pricing",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing",
+            "reason": "Exactly one row is executable. Whether multiple rows are alternatives or additive is undefined upstream, so more than one row blocks."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": "/commercial_terms/purchases/0/pricing",
+            "reason": "One canonical pricing option -> one row."
+          },
+          "authority": "seller",
+          "execution_effect": "required"
+        },
+        {
+          "rule_id": "38.b",
+          "name": "pricing row identity",
+          "marker": "mixed",
+          "op_pointer": "/line_items/*/pricing/*",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing_option_id",
+            "reason": "OP rows have no id. pricing_option_id must come from the configured seller catalog map, never generated."
+          },
+          "adcp_to_op": {
+            "classification": "extension",
+            "adcp_source": "/line_items/*/pricing/0 + ext.nfa_op_adcp.pricing_option_id",
+            "reason": "Kept in the bridge extension so the reverse direction can address it."
+          },
+          "authority": "seller catalog",
+          "execution_effect": "required"
+        },
+        {
+          "rule_id": "38.c",
+          "name": "leaf rows",
+          "marker": "mixed",
+          "op_pointer": "/line_items/*/pricing/*/(rows 39-45)",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": null,
+            "reason": "Leaf rules are rows 39-45; they keep their own row numbers and are not duplicated here."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": null,
+            "reason": "Rows 39-45."
+          },
+          "authority": "seller",
+          "execution_effect": "required"
+        }
+      ]
+    },
+    {
+      "row": 39,
+      "field_text": "pricing[].cost_method",
+      "names": [
+        "pricing[].cost_method"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Enum",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*/cost_method",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
+        "reason": "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "/commercial_terms/purchases/0/pricing/pricing_model",
+        "reason": "`cpm` -> `CPM`; other models block."
+      },
+      "authority": "seller",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 40,
+      "field_text": "pricing[].gross_rate",
+      "names": [
+        "pricing[].gross_rate"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*/gross_rate",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+        "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+        "reason": "From list_price when a price breakdown exists; otherwise omitted and reported. Never assumed equal to fixed_price."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 41,
+      "field_text": "pricing[].agreed_rate",
+      "names": [
+        "pricing[].agreed_rate"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*/agreed_rate",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "/commercial_terms/purchases/0/pricing/fixed_price",
+        "reason": "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."
+      },
+      "adcp_to_op": {
+        "classification": "exact",
+        "adcp_source": "/commercial_terms/purchases/0/pricing/fixed_price",
+        "reason": "Same meaning: the fixed rate the buyer pays. Decimal string preserved; no float arithmetic."
+      },
+      "authority": "seller",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 42,
+      "field_text": "pricing[].seller_rate",
+      "names": [
+        "pricing[].seller_rate"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*/seller_rate",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "forbidden",
+        "adcp_target": null,
+        "reason": "Confidential seller net rate. Never emitted to an AdCP buyer, logged or put in public diagnostics."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "AdCP does not expose seller net."
+      },
+      "authority": "seller (confidential)",
+      "execution_effect": "reject_input",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 43,
+      "field_text": "pricing[].price_valid_until",
+      "names": [
+        "pricing[].price_valid_until"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Timestamp",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*/price_valid_until",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "CanonicalProposal:/expires_at (draft)",
+        "reason": "Draft expires_at = earliest of valid_until and price_valid_until. Enforced before dispatch as a separate clock."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/expires_at (committed only)",
+        "reason": "Committed: price_valid_until = expires_at. Draft: omitted, because draft AdCP pricing is indicative and holds no rate."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 44,
+      "field_text": "pricing[].currency",
+      "names": [
+        "pricing[].currency"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "String",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*/currency",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "exact",
+        "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
+        "reason": "ISO-4217 alpha code; must equal commitment.currency and total_budget.currency. No FX."
+      },
+      "adcp_to_op": {
+        "classification": "exact",
+        "adcp_source": "/commercial_terms/purchases/0/pricing/currency",
+        "reason": "Same."
+      },
+      "authority": "seller",
+      "execution_effect": "required",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 45,
+      "field_text": "pricing[].floor",
+      "names": [
+        "pricing[].floor"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/pricing/*/floor",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "forbidden",
+        "adcp_target": null,
+        "reason": "Confidential counter threshold. AdCP floor_price is an auction floor (mutually exclusive with fixed_price): a different concept."
+      },
+      "adcp_to_op": {
+        "classification": "forbidden",
+        "adcp_source": null,
+        "reason": "Never map AdCP floor_price to OP floor."
+      },
+      "authority": "seller (confidential)",
+      "execution_effect": "reject_input",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 46,
+      "field_text": "availability",
+      "names": [
+        "availability"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/availability",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "46.a",
+          "name": "unit, basis, granularity, quantity",
+          "marker": "derived",
+          "op_pointer": "/line_items/*/availability/unit",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "Never mapped to purchases[].impressions."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": "CanonicalProposal:/forecast",
+            "reason": "AdCP forecast is not projected in v0.1."
+          },
+          "authority": "seller (recomputed)",
+          "execution_effect": "preserve"
+        },
+        {
+          "rule_id": "46.b",
+          "name": "as_of",
+          "marker": "derived",
+          "op_pointer": "/line_items/*/availability/as_of",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "Freshness evidence."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "As above."
+          },
+          "authority": "seller",
+          "execution_effect": "preserve"
+        },
+        {
+          "rule_id": "46.c",
+          "name": "type",
+          "marker": "derived",
+          "op_pointer": "/line_items/*/availability/type",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "`reservable` is never a hold; `forecast` is never a guarantee."
+          },
+          "adcp_to_op": {
+            "classification": "forbidden",
+            "adcp_source": null,
+            "reason": "Forecast data must not be emitted as `reservable`."
+          },
+          "authority": "seller",
+          "execution_effect": "preserve"
+        }
+      ]
+    },
+    {
+      "row": 47,
+      "field_text": "commitment_bounds",
+      "names": [
+        "commitment_bounds"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/commitment_bounds",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "47.a",
+          "name": "min_budget, max_budget",
+          "marker": "seller-set",
+          "op_pointer": "/line_items/*/commitment_bounds/min_budget",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "AdCP 3.2 has no commitment envelope. total_budget_guidance goes to ext.nfa_op_adcp.total_budget_guidance, never to commitment_bounds; bounds need explicit seller authority."
+          },
+          "authority": "seller",
+          "execution_effect": "validate"
+        },
+        {
+          "rule_id": "47.b",
+          "name": "min_impressions, max_impressions",
+          "marker": "seller-set",
+          "op_pointer": "/line_items/*/commitment_bounds/min_impressions",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Units commitments are out of v0.1 (spend basis only)."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "seller",
+          "execution_effect": "block_if_present"
+        }
+      ]
+    },
+    {
+      "row": 48,
+      "field_text": "commitment",
+      "names": [
+        "commitment"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "settable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/commitment",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "48.a",
+          "name": "basis",
+          "marker": "settable (REQUIRED)",
+          "op_pointer": "/line_items/*/commitment/basis",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": null,
+            "reason": "Only `spend` is executable; `units` blocks."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": null,
+            "reason": "Always `spend`."
+          },
+          "authority": "buyer",
+          "execution_effect": "required"
+        },
+        {
+          "rule_id": "48.b",
+          "name": "amount",
+          "marker": "settable (REQUIRED)",
+          "op_pointer": "/line_items/*/commitment/amount",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/total_budget/amount | refine:/refinements/0/constraints/total_budget",
+            "reason": "Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend."
+          },
+          "adcp_to_op": {
+            "classification": "exact",
+            "adcp_source": "/commercial_terms/total_budget/amount",
+            "reason": "Same value."
+          },
+          "authority": "buyer (intent) / seller (terms)",
+          "execution_effect": "required"
+        },
+        {
+          "rule_id": "48.c",
+          "name": "currency",
+          "marker": "settable (REQUIRED when spend)",
+          "op_pointer": "/line_items/*/commitment/currency",
+          "op_to_adcp": {
+            "classification": "exact",
+            "adcp_target": "/commercial_terms/total_budget/currency",
+            "reason": "Must equal pricing currency."
+          },
+          "adcp_to_op": {
+            "classification": "exact",
+            "adcp_source": "/commercial_terms/total_budget/currency",
+            "reason": "Same."
+          },
+          "authority": "buyer",
+          "execution_effect": "required"
+        },
+        {
+          "rule_id": "48.d",
+          "name": "flight_start",
+          "marker": "settable (REQUIRED)",
+          "op_pointer": "/line_items/*/commitment/flight_start",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/start_time, /commercial_terms/purchases/0/start_time",
+            "reason": "Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing."
+          },
+          "adcp_to_op": {
+            "classification": "exact",
+            "adcp_source": "/commercial_terms/purchases/0/start_time",
+            "reason": "From the purchase's resolved start (single purchase); the MediaBuy window goes to ext.nfa_op_adcp.media_buy_window; a purchase outside it blocks. `asap` cannot be projected; it blocks."
+          },
+          "authority": "buyer",
+          "execution_effect": "required"
+        },
+        {
+          "rule_id": "48.e",
+          "name": "flight_end",
+          "marker": "settable (REQUIRED)",
+          "op_pointer": "/line_items/*/commitment/flight_end",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/end_time, /commercial_terms/purchases/0/end_time",
+            "reason": "As flight_start; must be after flight_start."
+          },
+          "adcp_to_op": {
+            "classification": "exact",
+            "adcp_source": "/commercial_terms/purchases/0/end_time",
+            "reason": "From the purchase's resolved end, as flight_start."
+          },
+          "authority": "buyer",
+          "execution_effect": "required"
+        },
+        {
+          "rule_id": "48.f",
+          "name": "derived_units",
+          "marker": "derived",
+          "op_pointer": "/line_items/*/commitment/derived_units",
+          "op_to_adcp": {
+            "classification": "forbidden",
+            "adcp_target": "/commercial_terms/purchases/0/impressions",
+            "reason": "Informative estimate; never written to impressions."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "Omitted in v0.1 to avoid an unratified rounding rule."
+          },
+          "authority": "bridge estimate",
+          "execution_effect": "preserve"
+        },
+        {
+          "rule_id": "48.g",
+          "name": "idempotency_key",
+          "marker": "settable (REQUIRED)",
+          "op_pointer": "/line_items/*/commitment/idempotency_key",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "bridge command key",
+            "reason": "Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": "bridge command key",
+            "reason": "The key of the bridge command that produced the commitment."
+          },
+          "authority": "buyer",
+          "execution_effect": "required"
+        }
+      ]
+    },
+    {
+      "row": 49,
+      "field_text": "hold_status",
+      "names": [
+        "hold_status"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "requestable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/hold_status",
+      "adcp_beta_note": "3.3 terms-only finalize (hold_semantics terms_only + delegated_composition, or hold_policy.available false) and extend_hold; experimental, flag-gated.",
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "49.a",
+          "name": "hold_available",
+          "marker": "requestable",
+          "op_pointer": "/line_items/*/hold_status/hold_available",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "capabilities",
+            "reason": "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": null,
+            "reason": "True only when the connector advertises finalize with inventory-hold semantics."
+          },
+          "authority": "seller backend",
+          "execution_effect": "validate"
+        },
+        {
+          "rule_id": "49.b",
+          "name": "hold_duration",
+          "marker": "requestable",
+          "op_pointer": "/line_items/*/hold_status/hold_duration",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "Not derivable from expires_at alone."
+          },
+          "authority": "seller",
+          "execution_effect": "validate"
+        },
+        {
+          "rule_id": "49.c",
+          "name": "hold_scope",
+          "marker": "requestable",
+          "op_pointer": "/line_items/*/hold_status/hold_scope",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": null,
+            "reason": "`line_item` and `proposal` coincide in a single-line profile; any other case blocks."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": null,
+            "reason": "`proposal`."
+          },
+          "authority": "seller",
+          "execution_effect": "validate"
+        },
+        {
+          "rule_id": "49.d",
+          "name": "state",
+          "marker": "requestable",
+          "op_pointer": "/line_items/*/hold_status/state",
+          "op_to_adcp": {
+            "classification": "derived_by_profile",
+            "adcp_target": "refine:/refinements/0/action = finalize",
+            "reason": "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": "CanonicalProposal:/proposal_status",
+            "reason": "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. accepted -> `converted` only with the acceptance-evidence check that also gates `agreed`. A terms-only commitment (3.3 beta) MUST NOT become `held`. A decline keeps the last observed state (D-08)."
+          },
+          "authority": "seller backend",
+          "execution_effect": "validate"
+        },
+        {
+          "rule_id": "49.e",
+          "name": "hold_expires_at",
+          "marker": "requestable",
+          "op_pointer": "/line_items/*/hold_status/hold_expires_at",
+          "op_to_adcp": {
+            "classification": "forbidden",
+            "adcp_target": null,
+            "reason": "Never authored by a buyer or the bridge."
+          },
+          "adcp_to_op": {
+            "classification": "derived_by_profile",
+            "adcp_source": "CanonicalProposal:/expires_at (committed)",
+            "reason": "Committed expires_at is the hold deadline in 3.2."
+          },
+          "authority": "seller backend",
+          "execution_effect": "validate"
+        }
+      ]
+    },
+    {
+      "row": 50,
+      "field_text": "min_spend",
+      "names": [
+        "min_spend"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Number",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/min_spend",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+        "reason": "Same currency as pricing; also validated against commitment.amount before dispatch."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
+        "reason": "Single purchase = single line item."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 51,
+      "field_text": "cancellation_policy",
+      "names": [
+        "cancellation_policy"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/cancellation_policy",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": null,
+        "reason": "Binding cancellation rights. AdCP commercial_terms.cancellation_terms describes a cancellation proposal, not a right."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No equivalent offer-time right in 3.2 proposals."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 52,
+      "field_text": "exclusivity",
+      "names": [
+        "exclusivity"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/exclusivity",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": null,
+        "reason": "Exclusivity is a binding term with no AdCP field."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 53,
+      "field_text": "creative_policy",
+      "names": [
+        "creative_policy"
+      ],
+      "scope": "line_item",
+      "section": "5.6 Commercial terms",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/creative_policy",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": null,
+        "reason": "Creative content restrictions bind the buyer; no AdCP proposal field in v0.1."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 54,
+      "field_text": "committed_metrics[]",
+      "names": [
+        "committed_metrics[]"
+      ],
+      "scope": "line_item",
+      "section": "5.7 Guarantees",
+      "type": "Array[Object]",
+      "marker": "requestable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/committed_metrics",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": "/commercial_terms/purchases/0/performance_standards",
+        "reason": "AdCP performance standards need metric, threshold and resolvable vendor. Mapping OP metric/basis is undefined and cross-metric comparison is OQ-3."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": "/commercial_terms/purchases/0/performance_standards",
+        "reason": "Present standards block the executable projection."
+      },
+      "authority": "seller assent",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-3"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 55,
+      "field_text": "measurement_source",
+      "names": [
+        "measurement_source"
+      ],
+      "scope": "line_item",
+      "section": "5.7 Guarantees",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/measurement_source",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": "/commercial_terms/purchases/0/measurement_terms",
+        "reason": "Vendor/window mapping not certified."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": "/commercial_terms/purchases/0/measurement_terms",
+        "reason": "Blocks if present."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1",
+        "OQ-3"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 56,
+      "field_text": "shortfall_remedy",
+      "names": [
+        "shortfall_remedy"
+      ],
+      "scope": "line_item",
+      "section": "5.7 Guarantees",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/shortfall_remedy",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": "/commercial_terms/purchases/0/measurement_terms",
+        "reason": "Makegood/credit semantics not mapped; no financial-credit capability inferred."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "Blocks if present."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 57,
+      "field_text": "reporting",
+      "names": [
+        "reporting"
+      ],
+      "scope": "line_item",
+      "section": "5.7 Guarantees",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/reporting",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": "/commercial_terms/reporting_commitments",
+        "reason": "Feed/cadence/metric mapping not certified."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": "/commercial_terms/reporting_commitments",
+        "reason": "Blocks if present."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 58,
+      "field_text": "visibility",
+      "names": [
+        "visibility"
+      ],
+      "scope": "line_item",
+      "section": "5.8 Transaction eligibility",
+      "type": "Enum",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/visibility",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "bridge access control",
+        "reason": "Enforced before any projection or discovery. registry_gated/named offers never appear in an unauthenticated response."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": null,
+        "reason": "AdCP proposals are account-scoped, so they project as `named`."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 59,
+      "field_text": "required_credentials[]",
+      "names": [
+        "required_credentials[]"
+      ],
+      "scope": "line_item",
+      "section": "5.8 Transaction eligibility",
+      "type": "Array[Object]",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/required_credentials",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": "connector auth config",
+        "reason": "Describes authentication requirements, never credentials. Enforced by connector configuration."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP proposal source."
+      },
+      "authority": "seller",
+      "execution_effect": "validate",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 60,
+      "field_text": "eligible_bidders[]",
+      "names": [
+        "eligible_bidders[]"
+      ],
+      "scope": "line_item",
+      "section": "5.8 Transaction eligibility",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/eligible_bidders",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "bridge identity map",
+        "reason": "The authenticated buyer/account must map exactly to a listed seat or buyer id, namespace included."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "accept/refine:/account",
+        "reason": "The single bound AdCP account, through the identity map."
+      },
+      "authority": "seller + identity map",
+      "execution_effect": "validate",
+      "required_context": [
+        "identity_map"
+      ],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 61,
+      "field_text": "terms_acceptance_required",
+      "names": [
+        "terms_acceptance_required"
+      ],
+      "scope": "line_item",
+      "section": "5.8 Transaction eligibility",
+      "type": "Boolean",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/terms_acceptance_required",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": "accept_proposal:/io_acceptance",
+        "reason": "`true` needs real legal-terms acceptance by an authorized principal (AdCP 3.2 io_acceptance carries a signatory). Not supported in v0.1, so `true` blocks."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/insertion_order",
+        "reason": "insertion_order present -> `true`; such proposals are not executable in v0.1."
+      },
+      "authority": "buyer legal signatory",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 62,
+      "field_text": "buying_route",
+      "names": [
+        "buying_route"
+      ],
+      "scope": "line_item",
+      "section": "5.9 Execution",
+      "type": "Enum",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/buying_route",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "No automatic counterparty change."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 63,
+      "field_text": "transaction_mechanism",
+      "names": [
+        "transaction_mechanism"
+      ],
+      "scope": "line_item",
+      "section": "5.9 Execution",
+      "type": "Object",
+      "marker": "selectable",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/transaction_mechanism",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "derived_by_profile",
+        "adcp_target": "operation: accept_proposal",
+        "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": null,
+        "reason": "Bare value `DIRECT_IO`."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_non_default",
+      "required_context": [],
+      "open_questions": [
+        "OQ-1"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 64,
+      "field_text": "serving_mode",
+      "names": [
+        "serving_mode"
+      ],
+      "scope": "line_item",
+      "section": "5.9 Execution",
+      "type": "Enum",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/serving_mode",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "No serving capability mapped."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 65,
+      "field_text": "deal_id_issuance",
+      "names": [
+        "deal_id_issuance"
+      ],
+      "scope": "line_item",
+      "section": "5.9 Execution",
+      "type": "String",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/deal_id_issuance",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Backend evidence only; the bridge never mints deal ids."
+      },
+      "adcp_to_op": {
+        "classification": "forbidden",
+        "adcp_source": null,
+        "reason": "No deal id is minted or implied."
+      },
+      "authority": "seller backend",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 66,
+      "field_text": "buyer_requirements",
+      "names": [
+        "buyer_requirements"
+      ],
+      "scope": "line_item",
+      "section": "5.9 Execution",
+      "type": "Object",
+      "marker": "mixed",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/buyer_requirements",
+      "adcp_beta_note": null,
+      "op_to_adcp": null,
+      "adcp_to_op": null,
+      "authority": "see leaves",
+      "execution_effect": "see leaves",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": [
+        {
+          "rule_id": "66.a",
+          "name": "seat_required",
+          "marker": "seller-set",
+          "op_pointer": "/line_items/*/buyer_requirements/seat_required",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "DSP seat routing is out of v0.1; `true` blocks."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "seller",
+          "execution_effect": "block_if_present"
+        },
+        {
+          "rule_id": "66.b",
+          "name": "dsp_allowed[]",
+          "marker": "seller-set",
+          "op_pointer": "/line_items/*/buyer_requirements/dsp_allowed",
+          "op_to_adcp": {
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "reason": "Seller allowlist."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "seller",
+          "execution_effect": "preserve"
+        },
+        {
+          "rule_id": "66.c",
+          "name": "dsp_seat_id",
+          "marker": "supplied",
+          "op_pointer": "/line_items/*/buyer_requirements/dsp_seat_id",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Buyer seat identity; needs a seat identity map."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "buyer",
+          "execution_effect": "block_if_present"
+        },
+        {
+          "rule_id": "66.d",
+          "name": "dsp_id",
+          "marker": "supplied",
+          "op_pointer": "/line_items/*/buyer_requirements/dsp_id",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "As dsp_seat_id."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "buyer",
+          "execution_effect": "block_if_present"
+        },
+        {
+          "rule_id": "66.e",
+          "name": "seat_owner_entity",
+          "marker": "supplied",
+          "op_pointer": "/line_items/*/buyer_requirements/seat_owner_entity",
+          "op_to_adcp": {
+            "classification": "unsupported",
+            "adcp_target": null,
+            "reason": "Free-text legal entity; never an authority key."
+          },
+          "adcp_to_op": {
+            "classification": "unsupported",
+            "adcp_source": null,
+            "reason": "No AdCP source."
+          },
+          "authority": "buyer",
+          "execution_effect": "block_if_present"
+        }
+      ]
+    },
+    {
+      "row": 67,
+      "field_text": "serving_platform",
+      "names": [
+        "serving_platform"
+      ],
+      "scope": "line_item",
+      "section": "5.9 Execution",
+      "type": "String",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/serving_platform",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Connector configuration, not a mapping."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No AdCP source."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 68,
+      "field_text": "external_references[]",
+      "names": [
+        "external_references[]"
+      ],
+      "scope": "line_item",
+      "section": "5.10 External references and settlement",
+      "type": "Array[Object]",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/external_references",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Source references stay with source ownership."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "CanonicalProposal:/proposal_id, /media_buy_id",
+        "reason": "`{system: adcp, namespace: <seller endpoint>, id, role: proposal|media_buy}` for observed AdCP identities."
+      },
+      "authority": "owning system",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 69,
+      "field_text": "correlation_id",
+      "names": [
+        "correlation_id"
+      ],
+      "scope": "line_item",
+      "section": "5.10 External references and settlement",
+      "type": "String",
+      "marker": "derived",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/correlation_id",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Never used as an idempotency key."
+      },
+      "adcp_to_op": {
+        "classification": "derived_by_profile",
+        "adcp_source": "bridge correlation id",
+        "reason": "Bridge-owned correlation id, labelled as such."
+      },
+      "authority": "bridge",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 70,
+      "field_text": "billing",
+      "names": [
+        "billing"
+      ],
+      "scope": "line_item",
+      "section": "5.10 External references and settlement",
+      "type": "Object",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/billing",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "unsupported",
+        "adcp_target": null,
+        "reason": "Payment terms and invoicing party bind settlement. AdCP invoice_recipient is the buyer-side recipient: a different concept."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "No equivalent seller billing identity on a 3.2 proposal."
+      },
+      "authority": "seller",
+      "execution_effect": "block_if_present",
+      "required_context": [],
+      "open_questions": [
+        "OQ-6"
+      ],
+      "upstream_issues": [],
+      "leaves": []
+    },
+    {
+      "row": 71,
+      "field_text": "supported_order_systems[]",
+      "names": [
+        "supported_order_systems[]"
+      ],
+      "scope": "line_item",
+      "section": "5.10 External references and settlement",
+      "type": "Array[String]",
+      "marker": "seller-set",
+      "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
+      "op_pointer": "/line_items/*/supported_order_systems",
+      "adcp_beta_note": null,
+      "op_to_adcp": {
+        "classification": "opaque_preserved",
+        "adcp_target": null,
+        "reason": "Declaration, not a live connector."
+      },
+      "adcp_to_op": {
+        "classification": "unsupported",
+        "adcp_source": null,
+        "reason": "The bridge does not declare order systems for a native seller."
+      },
+      "authority": "seller",
+      "execution_effect": "preserve",
+      "required_context": [],
+      "open_questions": [],
+      "upstream_issues": [],
+      "leaves": []
+    }
+  ],
+  "target_completeness_adcp_3_2": [
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/proposal_id",
+      "source": "row 1",
+      "authority": "seller agent",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/proposal_kind",
+      "source": "profile constant `new_media_buy`",
+      "authority": "profile",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/proposal_status",
+      "source": "row 6, row 49.d",
+      "authority": "seller",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/name",
+      "source": "seller-configured display name; OP has no name field",
+      "authority": "seller config",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/terms_digest",
+      "source": "computed: sha256 + base64url over RFC 8785 JCS of commercial_terms",
+      "authority": "seller agent",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/brand",
+      "source": "NO OP SOURCE: identity_context BrandKey from the authenticated account",
+      "authority": "buyer account binding",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/start_time",
+      "source": "row 48.d",
+      "authority": "buyer",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/end_time",
+      "source": "row 48.e",
+      "authority": "buyer",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases",
+      "source": "one line item (row 16)",
+      "authority": "seller",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases/0/product_id",
+      "source": "row 19 via catalog map",
+      "authority": "seller catalog",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+      "source": "row 38.b via catalog map",
+      "authority": "seller catalog",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases/0/pricing",
+      "source": "rows 38-45 (required inside accepted terms)",
+      "authority": "seller",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+      "source": "row 39",
+      "authority": "seller",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases/0/pricing/currency",
+      "source": "row 44",
+      "authority": "seller",
+      "classification": "exact"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases/0/start_time",
+      "source": "row 48.d",
+      "authority": "buyer",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "CanonicalProposal",
+      "pointer": "/commercial_terms/purchases/0/end_time",
+      "source": "row 48.e",
+      "authority": "buyer",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "request_proposals",
+      "pointer": "/idempotency_key",
+      "source": "derived per provider from the bridge command key",
+      "authority": "bridge",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "request_proposals",
+      "pointer": "/brief",
+      "source": "row 9 (brief text in wrapper)",
+      "authority": "buyer",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "request_proposals",
+      "pointer": "/brand or /account{brand,operator}",
+      "source": "NO OP SOURCE: identity_context",
+      "authority": "buyer account binding",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "refine_proposals",
+      "pointer": "/idempotency_key",
+      "source": "derived per provider",
+      "authority": "bridge",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "refine_proposals",
+      "pointer": "/refinements/0/proposal_id",
+      "source": "bridge id map (row 1/2)",
+      "authority": "seller",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "accept_proposal",
+      "pointer": "/idempotency_key",
+      "source": "derived per provider",
+      "authority": "bridge",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "accept_proposal",
+      "pointer": "/account",
+      "source": "NO OP SOURCE: identity_context",
+      "authority": "buyer account binding",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "accept_proposal",
+      "pointer": "/proposal_id",
+      "source": "bridge id map: the committed snapshot",
+      "authority": "seller",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "accept_proposal",
+      "pointer": "/proposal_terms_digest",
+      "source": "stored terms_digest of that snapshot, never recomputed from a projection",
+      "authority": "seller",
+      "classification": "exact"
+    },
+    {
+      "schema": "decline_proposals",
+      "pointer": "/idempotency_key",
+      "source": "derived per provider",
+      "authority": "bridge",
+      "classification": "derived_by_profile"
+    },
+    {
+      "schema": "decline_proposals",
+      "pointer": "/declines/0/proposal_id",
+      "source": "bridge id map",
+      "authority": "seller",
+      "classification": "derived_by_profile"
+    }
+  ],
+  "adcp_fields_without_op_row": [
+    {
+      "pointer": "/forecast",
+      "classification": "unsupported",
+      "reason": "Not projected; never turned into availability.reservable or guarantees."
+    },
+    {
+      "pointer": "/brief_alignment",
+      "classification": "opaque_preserved",
+      "reason": "Seller prose; kept in source record."
+    },
+    {
+      "pointer": "/insertion_order",
+      "classification": "derived_by_profile",
+      "reason": "Sets terms_acceptance_required = true (row 61); blocks execution in v0.1."
+    },
+    {
+      "pointer": "/opportunity_id",
+      "classification": "extension",
+      "reason": "ext.nfa_op_adcp.opportunity_id."
+    },
+    {
+      "pointer": "/media_buy_id, /accepted_at",
+      "classification": "extension",
+      "reason": "Acceptance evidence in ext.nfa_op_adcp.acceptance_evidence; never as OP assent."
+    },
+    {
+      "pointer": "/commercial_terms/bidding, /pacing, /budget_allocation, /daily_budget_cap, /budget_cap_timezone",
+      "classification": "unsupported",
+      "reason": "Present with effect -> executable projection blocked."
+    },
+    {
+      "pointer": "/commercial_terms/cancellation_terms, /change_terms",
+      "classification": "unsupported",
+      "reason": "Blocks if present."
+    },
+    {
+      "pointer": "/commercial_terms/invoice_recipient, /purchase_order_ref, /agency_estimate_number, /advertiser_industry",
+      "classification": "opaque_preserved",
+      "reason": "Buyer-side administrative data; kept in source record."
+    },
+    {
+      "pointer": "/commercial_terms/source_feed_version, /source_pricing_version",
+      "classification": "extension",
+      "reason": "Provenance in ext.nfa_op_adcp."
+    },
+    {
+      "pointer": "/commercial_terms/purchases/0/budget, /min_spend_target, /optimization_goals, /catalog_ids, /audience_evidence_*",
+      "classification": "unsupported",
+      "reason": "Blocks if present."
+    },
+    {
+      "pointer": "/commercial_terms/definition_pins (3.3.0-beta.0)",
+      "classification": "unsupported",
+      "reason": "Required on 3.3 sessions for covered references, so not a flag. v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only."
+    },
+    {
+      "pointer": "/total_budget_guidance",
+      "classification": "extension",
+      "reason": "Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds."
+    },
+    {
+      "pointer": "/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3 beta)",
+      "classification": "unsupported",
+      "reason": "Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists."
+    }
+  ]
+}

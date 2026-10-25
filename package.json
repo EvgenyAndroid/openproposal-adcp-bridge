@@ -1,0 +1,21 @@
+{
+  "name": "openproposal-adcp-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bounded OpenProposal-AdCP bridge, profile nfa-op-adcp/fixed-cpm-v0.1 (developer preview).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "dryrun": "node scripts/dryrun.ts",
+    "policy:check": "python -I scripts/field_policy.py --check",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "6.0.3"
+  }
+}

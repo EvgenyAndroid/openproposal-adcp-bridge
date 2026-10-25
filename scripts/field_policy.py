@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "handoff" / "openproposal-field-catalog.json"
 OUT_JSON = ROOT / "docs" / "field-policy.json"
 OUT_MD = ROOT / "docs" / "FIELD_POLICY.md"
+OUT_PKG = ROOT / "packages" / "profile" / "src" / "field-policy.json"  # same bytes; imported by the TypeScript core
 
 OP_COMMIT = "44dfaaf618736219426c311ec997b6d37e94b950"
 ADCP_STABLE = {"label": "v3.2.7", "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e"}
@@ -520,7 +521,7 @@ def main() -> int:
     js = json.dumps(m, indent=2, ensure_ascii=False) + "\n"
     md = render_md(m)
     if args.check:
-        stale = [p.name for p, t in ((OUT_JSON, js), (OUT_MD, md)) if not p.exists() or p.read_text(encoding="utf-8") != t]
+        stale = [p.name for p, t in ((OUT_JSON, js), (OUT_MD, md), (OUT_PKG, js)) if not p.exists() or p.read_text(encoding="utf-8") != t]
         if stale:
             print("stale: " + ", ".join(stale), file=sys.stderr)
             return 1
@@ -529,6 +530,7 @@ def main() -> int:
     OUT_JSON.parent.mkdir(exist_ok=True)
     OUT_JSON.write_text(js, encoding="utf-8", newline="\n")
     OUT_MD.write_text(md, encoding="utf-8", newline="\n")
+    OUT_PKG.write_text(js, encoding="utf-8", newline="\n")
     print(f"wrote {OUT_JSON.relative_to(ROOT)} and {OUT_MD.relative_to(ROOT)}; counts {counts(m)}")
     return 0
 
