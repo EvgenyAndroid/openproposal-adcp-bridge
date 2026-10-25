@@ -2,6 +2,7 @@
 import type { BridgeContext, BridgeRecord, DirectionRule, LeafRule, Manifest, Product, RowRule, Wrapper } from "@nfa-op-adcp/profile";
 import { cmp, isInstant, isPositive, money, ms, plain, termsDigest, wireNumber, type Dec, decEq } from "./primitives.ts";
 import { asArray, asRecord, dedupe, type BlockingReason, type Evidence, type FieldRecord, type OpToAdcpReport, type Verdict } from "./report.ts";
+import { validateWrapper } from "./wrapper.ts";
 
 export const CONFIDENTIAL = new Set(["seller_rate", "floor"]);
 /** Selectable/settable composition and targeting terms; each present term must be enforced exactly by one product (D-12). */
@@ -76,6 +77,7 @@ export function evaluateOp(name: string, wrapper: Wrapper, ctx: BridgeContext, p
   const selections = asRecord(wrapper.selections) ?? {};
   const now = ms(ctx.evaluated_at);
   const block = (rule: string, pointer: string, reason: string) => blockers.push({ rule, pointer, reason });
+  blockers.push(...validateWrapper(wrapper));
   const record = (rule: string, pointer: string, unit: { op_to_adcp: DirectionRule | null } | undefined, value: unknown) => {
     const o2a = unit?.op_to_adcp ?? null;
     const cls = o2a?.classification ?? "unknown";

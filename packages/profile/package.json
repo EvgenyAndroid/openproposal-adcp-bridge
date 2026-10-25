@@ -5,5 +5,5 @@
   "description": "Bridge profile nfa-op-adcp/fixed-cpm-v0.1: generated field policy and private wrapper types. A project convention, not an IAB Tech Lab or AgenticAdvertising.org artifact.",
   "license": "Apache-2.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts" }
+  "exports": { ".": "./src/index.ts", "./wrapper.schema.json": "./src/wrapper.schema.json" }
 }

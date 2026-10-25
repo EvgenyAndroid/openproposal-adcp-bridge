@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { dec, termsDigest } from "@nfa-op-adcp/core";
+import { PROFILE_ID } from "@nfa-op-adcp/profile";
 import { loadValidator, validationErrors } from "@nfa-op-adcp/core/adcp-schema";
 import { NO_ADCP, NO_OP, SCHEMAS, golden, op, rules, upstreamYaml } from "./helpers.ts";
 
@@ -62,7 +63,8 @@ describe("OpenProposal -> AdCP", () => {
       audio: ["18", "41", "63"],
     };
     for (const [ex, must] of Object.entries(expect)) {
-      const r = op({ proposal: prop, line_items: [upstreamYaml(`line-item-${ex}.yaml`)] });
+      const r = op({ profile: PROFILE_ID, proposal: prop, line_items: [upstreamYaml(`line-item-${ex}.yaml`)] });
+      assert.ok(!rules(r).has("D-04"), `${ex}: the bridge-joined example is a structurally valid wrapper`);
       assert.equal(r.decision, "unsupported");
       assert.equal(r.projection, null);
       const have = rules(r);

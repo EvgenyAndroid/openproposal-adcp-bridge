@@ -1,0 +1,115 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nfa-op-adcp.invalid/profiles/fixed-cpm-v0.1/wrapper.schema.json",
+  "title": "nfa-op-adcp/fixed-cpm-v0.1 private wrapper",
+  "description": "Bridge profile convention (DECISIONS D-04), not an IAB Tech Lab schema. OpenProposal 3.0 draft-1 publishes no schema; the types and enums below follow the draft's field tables (spec 44dfaaf6, sections 4-5) where it states them. Structural validation only: commercial rules (bounds, clocks, authority, composition) are enforced by the core's field policy. Unknown fields inside proposal and line items are allowed and preserved (S5); unknown wrapper keys are not. Decimals are validated as numbers here; exactness is the core's job (D-05).",
+  "type": "object",
+  "required": ["profile", "proposal", "line_items"],
+  "additionalProperties": false,
+  "properties": {
+    "profile": { "const": "nfa-op-adcp/fixed-cpm-v0.1" },
+    "proposal": { "$ref": "#/definitions/proposal" },
+    "line_items": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/line_item" } },
+    "selections": {
+      "type": "object",
+      "description": "Buyer choices by field name (D-12). Never written into the proposal or line item.",
+      "additionalProperties": { "type": ["string", "array", "number", "boolean", "object"] }
+    },
+    "source_artifacts": {
+      "type": "array",
+      "description": "References to ingested original artifacts (provenance is held by the core, not trusted from here).",
+      "items": {
+        "type": "object",
+        "required": ["artifact_id"],
+        "properties": { "artifact_id": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" } },
+        "additionalProperties": false
+      }
+    }
+  },
+  "definitions": {
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "timestampText": { "type": "string", "minLength": 1, "description": "Instant rules (D-10) are checked by the core, so date-only text is reported there with its rule, not here." },
+    "proposal": {
+      "type": "object",
+      "required": ["proposal_id", "description"],
+      "properties": {
+        "proposal_id": { "$ref": "#/definitions/nonEmptyString" },
+        "version": { "type": "integer", "minimum": 1 },
+        "seller_id": { "$ref": "#/definitions/nonEmptyString" },
+        "seller_name": { "$ref": "#/definitions/nonEmptyString" },
+        "type": { "enum": ["standard", "custom"] },
+        "status": { "enum": ["draft", "published", "under_review", "agreed", "withdrawn", "expired"] },
+        "assent": { "type": "object" },
+        "valid_from": { "$ref": "#/definitions/timestampText" },
+        "valid_until": { "$ref": "#/definitions/timestampText" },
+        "brief_ref": { "$ref": "#/definitions/nonEmptyString" },
+        "negotiation_history": { "type": "array", "items": { "type": "object" } },
+        "description": { "$ref": "#/definitions/nonEmptyString" },
+        "specifications": { "type": ["string", "object"] },
+        "best_for": { "type": "array", "items": { "type": "string" } },
+        "not_suitable_for": { "type": "array", "items": { "type": "string" } },
+        "seasonality_notes": { "type": "string" }
+      }
+    },
+    "line_item": {
+      "type": "object",
+      "required": ["line_item_id", "channel"],
+      "properties": {
+        "line_item_id": { "$ref": "#/definitions/nonEmptyString" },
+        "status": { "enum": ["draft", "published", "under_review", "agreed", "withdrawn", "sold_out", "expired"] },
+        "channel": { "enum": ["display", "video", "audio", "ctv", "dooh", "native"] },
+        "pricing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cost_method": { "$ref": "#/definitions/nonEmptyString" },
+              "gross_rate": { "type": "number" },
+              "agreed_rate": { "type": "number" },
+              "seller_rate": { "type": "number" },
+              "price_valid_until": { "$ref": "#/definitions/timestampText" },
+              "currency": { "type": "string" },
+              "floor": { "type": "number" }
+            }
+          }
+        },
+        "commitment_bounds": {
+          "type": "object",
+          "properties": {
+            "min_impressions": { "type": "number" }, "max_impressions": { "type": "number" },
+            "min_budget": { "type": "number" }, "max_budget": { "type": "number" }
+          }
+        },
+        "commitment": {
+          "type": "object",
+          "properties": {
+            "basis": { "enum": ["spend", "units"] },
+            "amount": { "type": "number" },
+            "currency": { "type": "string" },
+            "flight_start": { "$ref": "#/definitions/timestampText" },
+            "flight_end": { "$ref": "#/definitions/timestampText" },
+            "derived_units": { "type": "number" },
+            "idempotency_key": { "$ref": "#/definitions/nonEmptyString" }
+          }
+        },
+        "hold_status": {
+          "type": "object",
+          "properties": {
+            "hold_available": { "type": "boolean" },
+            "hold_duration": { "type": "string" },
+            "hold_scope": { "enum": ["line_item", "proposal"] },
+            "state": { "enum": ["none", "requested", "held", "expired", "released", "converted"] },
+            "hold_expires_at": { "$ref": "#/definitions/timestampText" }
+          }
+        },
+        "min_spend": { "type": "number" },
+        "visibility": { "enum": ["public", "registry_gated", "named"] },
+        "eligible_bidders": { "type": "array", "items": { "type": "string" } },
+        "terms_acceptance_required": { "type": "boolean" },
+        "buying_route": { "enum": ["DIRECT_PUBLISHER", "PUBLISHER_AD_SERVER", "SSP_PLATFORM", "DSP", "SEARCH_SOCIAL"] },
+        "serving_mode": { "enum": ["client_side", "ssai", "dai"] },
+        "correlation_id": { "$ref": "#/definitions/nonEmptyString" }
+      }
+    }
+  }
+}

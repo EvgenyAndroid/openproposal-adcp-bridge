@@ -3,6 +3,7 @@
 export * from "./primitives.ts";
 export * from "./report.ts";
 export { parseOpYaml } from "./yaml.ts";
+export { validateWrapper } from "./wrapper.ts";
 export { AMBIGUOUS, COMPOSITION, CONFIDENTIAL, OFFER_STATES, Policy, effective, evaluateOp, matchProduct, projectToAdcp } from "./op-to-adcp.ts";
 export { ADCP_BLOCKING, REQUIRED_OP, evaluateAdcp, getPointer, hasAcceptanceEvidence, leaves } from "./adcp-to-op.ts";
 export { EXPECTED_LOSS, roundTrip, type RoundTripResult } from "./round-trip.ts";

@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
+import { PROFILE_ID, manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { Policy, evaluateAdcp, evaluateOp, guideProposals, parseOpYaml, roundTrip, type AdcpToOpReport, type OpToAdcpReport } from "@nfa-op-adcp/core";
 import { loadValidator, validationErrors } from "@nfa-op-adcp/core/adcp-schema";
 
@@ -28,7 +28,7 @@ if (existsSync(OP_SRC)) {
   const prop = parseOpYaml(readFileSync(join(OP_SRC, "examples", "proposal.yaml"), "utf8")) as Record<string, unknown>;
   for (const ex of ["display", "ctv", "audio"]) {
     const li = parseOpYaml(readFileSync(join(OP_SRC, "examples", `line-item-${ex}.yaml`), "utf8")) as Record<string, unknown>;
-    opReports.push(evaluateOp(`upstream example: proposal.yaml + line-item-${ex}.yaml`, { proposal: prop, line_items: [li] }, ctx, policy, "upstream_example"));
+    opReports.push(evaluateOp(`upstream example: proposal.yaml + line-item-${ex}.yaml`, { profile: PROFILE_ID, proposal: prop, line_items: [li] }, ctx, policy, "upstream_example"));
   }
 }
 
