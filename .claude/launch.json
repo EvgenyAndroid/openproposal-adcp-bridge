@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "inspector", "runtimeExecutable": "npm", "runtimeArgs": ["run", "inspector"], "port": 4317 }
+  ]
+}

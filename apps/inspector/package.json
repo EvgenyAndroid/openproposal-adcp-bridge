@@ -1,0 +1,18 @@
+{
+  "name": "@nfa-op-adcp/inspector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local inspector: live guided scenarios over real local wires, with source and target panels, field mappings, transcripts and unknown outcomes. Fixture evidence only.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@nfa-op-adcp/adcp-binding": "0.1.0",
+    "@nfa-op-adcp/core": "0.1.0",
+    "@nfa-op-adcp/fixture-seller": "0.1.0",
+    "@nfa-op-adcp/gateway": "0.1.0",
+    "@nfa-op-adcp/profile": "0.1.0"
+  }
+}

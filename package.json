@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "engines": {
     "node": ">=22.18"
@@ -17,7 +18,8 @@
     "dryrun": "node scripts/dryrun.ts",
     "policy:check": "python -I scripts/field_policy.py --check",
     "check": "npm run typecheck && npm test",
-    "demo": "node scripts/demo.ts"
+    "demo": "node scripts/demo.ts",
+    "inspector": "node apps/inspector/src/main.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

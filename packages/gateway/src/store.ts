@@ -5,18 +5,29 @@ import type { Wrapper } from "@nfa-op-adcp/profile";
 
 export type OperationStatus = "CONFIRMED" | "REJECTED_PRE_DISPATCH" | "REJECTED_BY_UPSTREAM" | "SUCCESSOR_REJECTED" | "OUTCOME_UNKNOWN";
 
+/** What a dispatched command must satisfy, kept so a reconciliation applies the same checks. */
+export interface PostConditionRecord { id: string; pointer: string; expected: unknown; why: string }
+
 export interface OperationRecord {
   operation_id: string;
   bridge_proposal_id: string | null;
   principal: string;
   command: string;
+  /** The AdCP tool dispatched, if any. */
+  tool: string | null;
   status: OperationStatus;
   dispatched: boolean;
   evidence: "fixture";
   request: Record<string, unknown> | null;
   response: Record<string, unknown> | null;
   report: CompatibilityReport | null;
+  post_conditions: PostConditionRecord[];
+  /** terms_digest of the snapshot the command acted on (finalize must keep it). */
+  source_digest: string | null;
   post_condition_failures: string[];
+  /** Set on an OUTCOME_UNKNOWN operation once reconciled, and on the reconciling operation. */
+  reconciled_by?: string;
+  reconciles?: string;
   at: string;
 }
 
@@ -33,6 +44,8 @@ export interface BridgeProposalRecord {
   current_proposal_id: string;
   state: "draft" | "committed" | "accepted" | "declined";
   operations: string[];
+  /** An operation whose outcome is unknown; further commands are blocked until it is reconciled (D-15). */
+  pending_unknown?: string;
 }
 
 export interface IdempotencyEntry {
