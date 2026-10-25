@@ -1,0 +1,122 @@
+# Decisions (Phase 0)
+
+This log separates three things that must never blur:
+
+1. **Normative upstream requirements (N-…)**: what OpenProposal or AdCP says MUST happen, at the pinned commits. The bridge obeys these; it does not get to choose.
+2. **Profile conventions (D-…)**: choices this project makes to fill upstream gaps for profile `nfa-op-adcp/fixed-cpm-v0.1`. They are ours, versioned with the profile, and must be labelled as ours wherever they surface.
+3. **Unsupported features (U-…)**: semantics v0.1 refuses. "Unsupported" means reject before dispatch when the feature carries commercial or delivery effect, never "silently drop".
+
+Sources: OpenProposal `44dfaaf6`, AdCP v3.2.7 `8d1d3244` (baseline), AdCP v3.3.0-beta.0 `83ce75e5` (gated features only). See [SOURCE_REVIEW.md](SOURCE_REVIEW.md) for paths and hashes, and [FIELD_POLICY.md](FIELD_POLICY.md) for the per-field rules.
+
+Status of every D-entry: **proposed, pending owner review**, unless marked otherwise.
+
+## 1. Normative upstream requirements
+
+### AdCP 3.2 (baseline; stable)
+
+| ID | Requirement | Source (v3.2.7 unless noted) |
+|---|---|---|
+| N-01 | `terms_digest` = `sha256:` + base64url SHA-256 of the RFC 8785 JCS serialization of `commercial_terms`. It is not an envelope hash or a signature. | `core/canonical-proposal.json` `terms_digest` |
+| N-02 | Compact `finalize` copies the draft's complete `commercial_terms` unchanged. An adapter that cannot guarantee that MUST reject before dispatch, not compare or repair after mutation. | `proposal-negotiation.mdx` L136 |
+| N-03 | Every transition mints a new `proposal_id`; the source snapshot is unchanged; every refine successor carries `parent_proposal_id`. | `proposal-negotiation.mdx` L24 |
+| N-04 | Finalize targets a draft and returns a committed snapshot backed by an inventory hold until `expires_at`. A batch containing finalize contains only finalize entries and is atomic. | `proposal-refinement.json` `action`; `refine_proposals.mdx` L11, L158–178 |
+| N-05 | `expires_at` is the freshness deadline on a draft and the hold deadline on a committed proposal. | `canonical-proposal.json` `expires_at` |
+| N-06 | `request_proposals` requires `idempotency_key` and `brief`, and exactly one brand source (`brand` or natural-key `account{brand, operator}`). It has no `ask` or `constraints`. | `request-proposals-request.json` |
+| N-07 | `refine_proposals` takes 1–25 refinements with unique `proposal_id`s; results preserve request order. | `refine-proposals-request.json` |
+| N-08 | `accept_proposal` requires `idempotency_key`, `account`, `proposal_id`, `proposal_terms_digest`. | `accept-proposal-request.json` |
+| N-09 | `decline_proposals` is a terminal fence: later refine/accept/new legacy create → `INVALID_STATE`; already executed → `unable`; new-key repeat decline → `declined` with the first reason kept; exact retry replays. | `decline_proposals.mdx` |
+| N-10 | Idempotency scope is `(authenticated_agent, account, idempotency_key)`; a changed canonical payload is `IDEMPOTENCY_CONFLICT`; reusing a key on another tool is a different payload; replay returns the stored response with `replayed: true`; `replay_ttl_seconds` is declared and durable; unresolved claims never expire into fresh execution. | `security.mdx` L398–485 (beta numbering per audit; 3.2.7 L404 for tool reuse) |
+| N-11 | `adcp_version` on the wire is release precision; full semver from bundle metadata MUST be normalized. | `core/version-envelope.json` |
+| N-12 | `refine.constraints.total_budget` MUST NOT be projected onto legacy `get_products` budget filters. | `proposal-negotiation.mdx` "Legacy budget compatibility (normative)" |
+| N-13 | `fixed_price` and `floor_price` are mutually exclusive on a pricing option. | `core/canonical-pricing-option.json` |
+
+### AdCP 3.3 beta (apply only when the matching gated feature is on)
+
+| ID | Requirement | Source (v3.3.0-beta.0) |
+|---|---|---|
+| N-B1 | `definition_pins` are seller-authored. Requests carrying them are rejected with `INVALID_REQUEST`. Finalize and accept re-verify them. | `commercial-terms.json` `definition_pins` |
+| N-B2 | Terms-only commitment needs a native declaration: `hold_semantics: terms_only` (+ `media_buy.delegated_composition`) or `hold_policy.available: false` under `media_buy.hold_policy`. Neither declaration means inventory-hold semantics. | `get-adcp-capabilities-response.json`; `refine_proposals.mdx` L183–261 |
+| N-B3 | A terms-only committed proposal must not be emitted to a caller below 3.3 (`UNSUPPORTED_FEATURE`). | handoff `adcp-audit.md` §10, citing `refine_proposals.mdx`; re-read in Phase 1 |
+| N-B4 | `list_proposals` is experimental, feature id `media_buy.open_opportunities`. | `list_proposals.mdx` L9 |
+| N-B5 | `error.mutation_outcome: not_applied` needs pre-commit evidence; a timeout or in-flight write is never `not_applied`. | `core/error.json` `mutation_outcome` |
+
+### OpenProposal draft-1 (not ratified; normative within the draft)
+
+| ID | Requirement | Section |
+|---|---|---|
+| N-OP1 | No inheritance: each line item is self-contained. | §2 |
+| N-OP2 | A field carries an inline value or a `catalog_ref`, never both; refs are version-pinned, must resolve during discovery, and are replaced by resolved values when `agreed`. | §2.2 |
+| N-OP3 | A `selectable`/`settable` field with a bare value and no declaration/bounds is `seller-set`. An unset field takes its declared default, which MUST be explicit. | §3, §3.1, §3.2 |
+| N-OP4 | `negotiation_history[]` is ordered and append-only; entries MUST NOT be edited or removed. | §4.1 |
+| N-OP5 | `valid_from`/`valid_until` is the offer window, not the flight; `price_valid_until` is distinct from `valid_until`. | §4.1, §5.6 |
+| N-OP6 | `description` is REQUIRED; `brief_ref` is REQUIRED when `type` is `custom`. | §4.1, §4.2 |
+| N-OP7 | `commitment` requires `basis`, `amount`, `flight_start`, `flight_end`, `idempotency_key`, and `currency` when basis is spend. A seen key MUST return the original result and MUST NOT create a second commitment. | §5.6.1 |
+| N-OP8 | Hold transitions are `none → requested → held → expired | released | converted`; `converted` is terminal at `agreed`. | §5.6.2 |
+| N-OP9 | Where the body and Appendix A disagree, the body is normative. | Appendix A |
+
+## 2. Profile conventions
+
+| ID | Decision | Why |
+|---|---|---|
+| D-01 | **AdCP baseline is 3.2.7.** The 3.2 stable core is `request_proposals`, `refine_proposals` (revise and inventory-hold finalize), `accept_proposal`, `decline_proposals`, plus `get_adcp_capabilities`. 3.3 beta features are off by default, each behind its own flag: `beta.definition_pins`, `beta.hold_policy`, `beta.terms_only_finalize`, `beta.list_proposals`, `beta.extend_hold` (unsupported in v0.1). A flag turns on only when the counterpart declares the feature and the session negotiated `3.3-beta.0`. | `STABILITY.md` rule 1; SOURCE_REVIEW §4. |
+| D-02 | Wire `adcp_version` is `"3.2"` (plus `adcp_major_version: 3`) by default; `"3.3-beta.0"` only on a gated session. Responses are validated against the version the seller served. | N-11. |
+| D-03 | **Finalize never reprices.** The bridge exposes finalize only through a connector that proves, before dispatch, that it copies `commercial_terms` unchanged. After the call the bridge recomputes the digest; a mismatch is a connector fault (`OUTCOME_UNKNOWN` → manual review), never an accepted reprice. The "firm pricing" prose in `refinement.mdx` L236 and `proposal-status.json` is read as describing the draft → committed change in reservation status, not a price change. | N-02 governs; ambiguity A-3. |
+| D-04 | **Private wrapper**: `{profile, proposal, line_items[], selections, identity_context, source_artifacts}`. `line_items` is our join (issue #31 is unadopted). Original bytes, content type, SHA-256 and source commit live in `source_artifacts`, separate from parsed values. | OP has no root (A-4). |
+| D-05 | **Money**: exact decimal strings internally; no binary floats in calculations. On the AdCP wire, money is a JSON number. A value is accepted only if its canonical decimal string equals the ECMAScript shortest round-trip rendering of the same number (the form JCS emits); otherwise the operation blocks. Rounding is never applied silently. | A-9: a JSON-number digest cannot carry arbitrary decimals. |
+| D-06 | **Identity**: every id is namespaced by tenant, protocol, endpoint, seller and revision. `product_id` and `pricing_option_id` come only from seller catalog configuration. Brand and account come from the authenticated `identity_context`, because OpenProposal has no brand or advertiser field. | Target completeness report; SOURCE_REVIEW OP fact 4. |
+| D-07 | **State table** (single-line profile). AdCP → OP: `draft` → `published`; `committed` → `published` with `hold_status.state: held` (3.2); `accepted` → `agreed` only with an accept_proposal success on record; declined → `withdrawn` (flagged: OP `withdrawn` reads as a seller action); past `expires_at` → `expired`. OP → AdCP: no status is ever written to AdCP; status changes come only from AdCP operations. OP `agreed` without acceptance evidence is not trusted. Line status mirrors proposal status; `sold_out` blocks. | A-5. |
+| D-08 | **Holds**: in 3.2, a committed proposal is an inventory hold; the bridge reports OP `held` only with a backend hold receipt (owner, scope, expiry, acknowledgement). Terms-only is a 3.3-gated mode and is never `held`. `hold_duration` cannot be requested in 3.2. **Open:** whether a declined committed proposal projects as `released`; until the owner decides, keep the last observed hold state and record the decline in `ext.nfa_op_adcp`. | N-04, N-B2, A-7. |
+| D-09 | **Four clocks** stay separate. Draft `expires_at` = earliest of `valid_until` and `price_valid_until`. Committed `expires_at` comes only from the seller. Flight comes only from `commitment`. Each expiry has its own error type. | N-05, N-OP5. |
+| D-10 | **Instants**: flight and validity values must be RFC 3339 date-times with an explicit offset. Date-only values (as in all upstream examples) are rejected for execution; no timezone is guessed. `asap` start cannot be projected to OP. | A-8. |
+| D-11 | **Execution route**: only an included `transaction_mechanism: DIRECT_IO` is executable. An AdCP accept creates a MediaBuy directly with the seller agent, which is closest to an OpenDirect order. PG, preferred deal, private and open auction need deal-id issuance and block. Consequence: the upstream display example (`PROGRAMMATIC_GUARANTEED`) is not an executable fixture; Phase 1 needs its own golden fixtures. | OP §1.1 downstream table. |
+| D-12 | **Selections**: buyer choices go in the wrapper `selections` sidecar, never by rewriting a field or adding `selected`. v0.1 executes the seller's explicit `included[]`/default only; anything else blocks. | N-OP3; issue #22 unadopted; OQ-1. |
+| D-13 | **Executable subset**: one seller, one account, one line item, one pricing row, `CPM`, one currency, `spend` basis, `display`, positive `agreed_rate` equal to `gross_rate`, one refinement per `refine_proposals` call (declared preview limit, not full conformance). | Handoff scope; N-07 disclosure. |
+| D-14 | **Idempotency**: AdCP ingress follows N-10 exactly. Downstream keys are derived per provider/trust principal from the bridge command id and stay fixed across retries; a raw buyer key never crosses a trust boundary. OP `commitment.idempotency_key` binds to a bridge command; same key with a different canonical payload is a conflict. | N-10, N-OP7. |
+| D-15 | **Reads and reconciliation without `list_proposals`**: on 3.2, reconciliation uses an exact replay of the original call (same key, same payload), which must return the stored response. If the seller cannot replay, the command goes to `MANUAL_REVIEW_REQUIRED`. The bridge serves its own stored snapshots for its private list/read API. The AdCP gateway exposes `list_proposals` only under `beta.list_proposals`. | A-2; N-10. |
+| D-16 | **Errors**: bridge diagnostics use a separate `bridge.*` namespace; `PRE_MUTATION_UNSUPPORTED` stays a local report value. AdCP wire errors use the served version's `error.json` and always carry `recovery`; `mutation_outcome` is emitted only on 3.3 sessions. | N-B5; handoff audit §10. |
+| D-17 | **Confidential fields**: `seller_rate` and `floor` never appear in a buyer-facing projection, log or diagnostic. OP `floor` is never mapped to AdCP `floor_price` (different concept). | N-13; SOURCE_REVIEW OP fact 8. |
+| D-18 | **Evidence labels** on every result: `fixture`, `upstream_local`, `partner_sandbox`, `production`. Beta-backed results say so. | `STABILITY.md` rule 5. |
+| D-19 | **Supplement lock**: the 3.2.7 pin lives in repo-root `sources.supplement.lock.json`; `handoff/` stays as delivered. | `STABILITY.md` rule 2. |
+
+## 3. Unsupported in v0.1
+
+Each item blocks before dispatch when present with effect; it may still be preserved and inspected.
+
+| ID | Feature | Rows / surface |
+|---|---|---|
+| U-01 | Multiple line items, linked or bundled execution | S4; OQ-5 |
+| U-02 | Multiple pricing rows; non-CPM cost methods; flat, CPC, auction | 38–39 |
+| U-03 | Non-default selections and all price deltas (`delta_cpm`, `delta_flat`, `delta_pct`) | all selectable/settable; OQ-1 |
+| U-04 | Units commitments and guaranteed impressions | 47.b, 48.a |
+| U-05 | Fees, discounts, commissions; `gross_rate ≠ agreed_rate` | 40 |
+| U-06 | FX or mixed currencies | 44 |
+| U-07 | Guarantees, measurement, shortfall remedies, reporting commitments | 54–57; OQ-3 |
+| U-08 | Cancellation rights, exclusivity, creative policy, billing terms | 51–53, 70; OQ-6 |
+| U-09 | Audience data, buyer segments, suppression lists, activation routes | 22, 24, 25 |
+| U-10 | Creative assets, approvals, production, third-party tags | 26–33 (formats only by configured map) |
+| U-11 | Targeting overlays and frequency caps | 34–37 |
+| U-12 | Legal terms acceptance / IO signature | 61 |
+| U-13 | DSP seat routing, deal ids, PG/PMP/auction mechanisms | 63, 65, 66 |
+| U-14 | Non-display channels | 18; OQ-4 |
+| U-15 | Unresolved `catalog_ref` | S3; OQ-2 |
+| U-16 | Amendments, cancellations (`media_buy_update`, `media_buy_cancellation`) | AdCP `proposal_kind` |
+| U-17 | AdCP 3.3 `extend_hold`, ranked holds, `hold_duration` requests | 49.b |
+| U-18 | AdCP `bidding`, `pacing`, `budget_allocation`, `daily_budget_cap`, scalable `total_budget` at accept | AdCP-only fields |
+| U-19 | OP `standard` (unsolicited) proposals as executable offers | 5 |
+| U-20 | Legacy `get_products`/`create_media_buy` fallback; never `create_media_buy` after accept | `x-legacy-fallback` |
+| U-21 | A2A transport | — |
+
+## 4. Decisions that block Phase 1
+
+| ID | Owner decision needed | Blocks |
+|---|---|---|
+| B-1 | **Amend `STABILITY.md`**: `list_proposals` is not in AdCP 3.2 (added 3.3.0, experimental). Accept D-01/D-15 (3.2 core without a read tool; `list_proposals` gated). | Gateway tool set, reconciliation design |
+| B-2 | **Approve the 3.2.7 supplement pin** (D-19), and say whether to widen its sparse paths to `server/` so the 3.2.7 training agent can serve as a stable-version test oracle. | Conformance plan |
+| B-3 | **Money rule D-05** (exact-round-trip JSON numbers only). | Core money types, digest tests |
+| B-4 | **State table D-07**, including declined → `withdrawn` and the open decline → `released` question (D-08). | Projection both directions |
+| B-5 | **DIRECT_IO-only route (D-11)** and the consequence that no upstream example is executable. | Golden fixtures |
+| B-6 | **Instant rule D-10** (reject date-only flights). | Parser, fixtures |
+| B-7 | **Identity source** for brand/account in Direction B and the authorized seller in Direction A (a synthetic fixture seller is enough for Phase 1). | `identity_context` schema |
+| B-8 | **Comment-period date** (SOURCE_REVIEW A-1): the pinned repo says 22 October 2026, not 10 November. Not a code blocker, but it decides whether the feedback draft can enter the formal record at all. | Feedback timing |
+
+Non-owner work to do first in Phase 1: re-read the 3.2.7 idempotency fingerprint rules and error-handling producer rules line by line (SOURCE_REVIEW G-1), and resolve transitive `$ref`s for the 3.2.7 schemas offline (G-5).
