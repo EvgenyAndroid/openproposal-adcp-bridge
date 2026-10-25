@@ -43,7 +43,7 @@ Every result is fixture evidence. The sellers are synthetic, nothing left 127.0.
 - State is in memory and not durable (D-26). A restart loses proposals, operations and idempotency records.
 - The Direction A seller uses the fixture conventions in D-27. Sellers, catalogs, identities and capabilities are synthetic (B-7).
 - AdCP 3.2 only; no 3.3.0-beta.0 feature is used. MCP only; A2A is out of scope (U-21).
-- Node 22.21; Node 24 is not yet tested. The MCP SDK brings 80 transitive packages, all pinned in `package-lock.json`.
+- Node 22.21; Node 24 is not yet tested. The lockfile pins 104 third-party packages; 92 of them arrived with the MCP SDK and its HTTP stacks (Phase 1 had 12).
 
 ## Open
 
