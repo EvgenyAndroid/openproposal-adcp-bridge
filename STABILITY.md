@@ -6,7 +6,7 @@ Both upstreams are moving. As of 25 October 2026:
 |---|---|---|
 | AdCP 3.2 | Generally available (stable) | Only through 3.x compatibility rules |
 | AdCP 3.3.0-beta.0 | Beta, "development and staging, not production" | Anything; most new proposal surfaces are experimental |
-| OpenProposal 3.0 draft-1 | Public comment until 10 November 2026; no schema, no defined operations | Anything, including whether per-field mutability survives |
+| OpenProposal 3.0 draft-1 | Public comment closed 22 October 2026 per the pinned repo ([SOURCE_REVIEW](docs/SOURCE_REVIEW.md) A-1); adjudication dates TBD; no schema, no defined operations | Anything, including whether per-field mutability survives |
 
 ## Rules
 
@@ -15,5 +15,5 @@ Both upstreams are moving. As of 25 October 2026:
 3. **Version four things independently:** the source spec commit, the transport/SDK, the bridge profile, and the implementation release. A change in any one reruns the relevant suite.
 4. **Don't over-invest in contested draft fields.** OpenProposal's open questions (per-field mutability, `catalog_ref`, the `environments` enum, the format registry) may change. Map them behind the profile layer so a draft-2 change touches one module.
 5. **Every claim carries its evidence level:** fixture, upstream-local test, partner sandbox, or live. A beta-backed result is labelled as one.
-6. **Plan for a rebaseline after 10 November.** Expect OpenProposal dispositions or a draft-2, and possibly AdCP 3.3 changes. Re-check before any public release.
+6. **Plan for a rebaseline after the 22 October 2026 comment close** ([SOURCE_REVIEW](docs/SOURCE_REVIEW.md) A-1). Expect OpenProposal dispositions or a draft-2, and possibly AdCP 3.3 changes. Re-check before any public release.
 7. **Never reinterpret an accepted offer under a newer mapping.** Keep old profiles supported until a documented deprecation.
