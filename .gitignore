@@ -8,3 +8,5 @@ handoff/SOURCE_VERIFICATION.json
 dist/
 coverage/
 *.log
+__pycache__/
+*.pyc
