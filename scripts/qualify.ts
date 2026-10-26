@@ -26,7 +26,9 @@ const sandbox = values.sandbox !== undefined;
 if (sandbox && values.sandbox !== "I-HAVE-PARTNER-AGREEMENT") fail("Sandbox mode changes state on the partner's side; pass --sandbox I-HAVE-PARTNER-AGREEMENT only with their written agreement.");
 if (values.accept && !sandbox) fail("--accept needs sandbox mode.");
 
-const evidence = policy.ok ? policy.evidence : "fixture";
+// A remote endpoint is a partner sandbox only by agreement (sandbox mode); read-only discovery of a remote agent is
+// evidence about a live endpoint, nothing more.
+const evidence = !policy.ok || policy.evidence === "fixture" ? "fixture" : sandbox ? "partner_sandbox" : "production (read-only discovery)";
 const client = await new AdcpClient(values.endpoint!, token, SCHEMAS).connect();
 try {
   const report = await qualifySeller(client, {

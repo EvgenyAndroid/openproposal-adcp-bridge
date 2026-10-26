@@ -13,6 +13,7 @@ Nothing used Docker, a live endpoint or real spend. See [PLAN.md](PLAN.md).
 The gate is one partner seller and one partner buyer in a bounded sandbox, with jointly reviewed transcripts. This build does no outreach, so the gate cannot be met here. Ready for that conversation:
 - `scripts/qualify.ts`: read-only by default. Sandbox mode needs an explicit agreement flag, and accept needs its own flag. The token comes from the environment only, and transcripts carry no headers.
 - [docs/PARTNER_QUALIFICATION.md](docs/PARTNER_QUALIFICATION.md): what we ask a partner for, the checks with the rules behind them, and the outputs.
+- **First live run (read-only, owner-approved):** the owner's own sales agent at `sell.nofluffadvisory.com`. It passes discovery, version and replay-window checks. It fails the lifecycle checks because it serves AdCP 3.1 media-buy tools and no 3.2 proposal tools (3.2 is behind its `SERVE_ADCP_3_2` flag). It is not a Direction B counterparty yet. Evidence: production, read-only discovery.
 
 ## Phase 4 exit review (optional Direction C)
 

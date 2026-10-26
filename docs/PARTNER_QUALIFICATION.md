@@ -15,7 +15,7 @@ NFA_QUALIFY_TOKEN=... node scripts/qualify.ts --endpoint https://sandbox.partner
 NFA_QUALIFY_TOKEN=... node scripts/qualify.ts --endpoint https://sandbox.partner.example/mcp --sandbox I-HAVE-PARTNER-AGREEMENT
 ```
 
-The default mode is **read-only**: `tools/list` and `get_adcp_capabilities` only. Sandbox mode runs the lifecycle and declines at the end, so the hold is released and nothing is booked. `--accept` accepts instead. The runner refuses non-HTTPS remote endpoints and credentials or query strings in the URL. A loopback endpoint is labelled `fixture` evidence; a remote one is labelled `partner_sandbox`.
+The default mode is **read-only**: `tools/list` and `get_adcp_capabilities` only. Sandbox mode runs the lifecycle and declines at the end, so the hold is released and nothing is booked. `--accept` accepts instead. The runner refuses non-HTTPS remote endpoints and credentials or query strings in the URL. A loopback endpoint is labelled `fixture` evidence. A remote endpoint is labelled `partner_sandbox` only in sandbox mode (by agreement); a read-only run against it is `production (read-only discovery)`.
 
 | Check | Mode | Rule |
 |---|---|---|
@@ -37,9 +37,23 @@ A seller can fail a check and still be usable for less. For example, a seller th
 
 Each run writes a JSON transcript to `.qualify/` (gitignored): the evidence label, the endpoint host, every check and every MCP request and response. No headers or tokens are recorded. Transcripts are reviewed with the partner before anything is shared or committed (the "jointly reviewed transcripts" gate).
 
+## First live run (25 October 2026)
+
+Read-only, against the owner's own AdCP sales agent at `https://sell.nofluffadvisory.com/mcp` (production, public discovery only, `demo-*` bearer). No state-changing call was made.
+
+| Check | Result |
+|---|---|
+| `get_adcp_capabilities` served; response valid against 3.2.7 | pass |
+| Major version 3 | pass |
+| `replay_ttl_seconds` declared | pass (604800) |
+| Proposal lifecycle tools | **fail**: none of `request_proposals`, `refine_proposals`, `accept_proposal`, `decline_proposals` |
+| `total_budget` and `flight` refinement dimensions | **fail**: none declared |
+
+The agent serves AdCP 3.1 media-buy tools (`get_products`, `create_media_buy` and others); 3.2 sits behind its `SERVE_ADCP_3_2` flag, which is off in production. The bridge's Direction B transacts only through the 3.2 proposal lifecycle, so this agent cannot be a Direction B counterparty until it serves those tools. It is also a live site with real inventory, so sandbox mode is not run against it. The owner's signals agent (`adcp.signal-stack.io`) speaks the AdCP signals protocol, which the bridge does not use. It is not a counterparty for any bridge direction.
+
 ## Buyer side
 
-A buyer partner uses the private Bridge API (`/bridge/v1/*`, D-28) against a bridge instance we run. The Bridge API is a project interface, not an IAB or AdCP endpoint. Their qualification is the Direction B flow in `tests/wire/direction-b.test.ts` and `tests/wire/durability.test.ts`, run with their client. The Phase 4 IAB REST facade, if built, would let an unchanged IAB buyer SDK take part instead (see STATUS.md).
+A buyer partner uses the private Bridge API (`/bridge/v1/*`, D-28) against a bridge instance we run. The Bridge API is a project interface, not an IAB or AdCP endpoint. Their qualification is the Direction B flow in `tests/wire/direction-b.test.ts` and `tests/wire/durability.test.ts`, run with their client. A buyer on the IAB buyer-agent SDK can take part unchanged through the Phase 4 IAB REST facade, PG deals only (D-37).
 
 ## Not claimed
 
