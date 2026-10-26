@@ -303,7 +303,7 @@ export class BridgeApi {
    * The durable dispatch path: intent, outbox row and the proposal's pending marker in one transaction (CAS on the
    * revision); the row marked sent; the seller called; the outcome settled in one transaction.
    */
-  private async dispatchDurably(rec: BridgeProposalRecord, command: string, tool: string, build: RequestBuild, sourceDigest: string | null, scope: string): Promise<OperationRecord> {
+  private async dispatchDurably(rec: BridgeProposalRecord, command: string, tool: string, build: RequestBuild, sourceDigest: string | null, scope: string | null): Promise<OperationRecord> {
     const op = this.newOp({
       bridge_proposal_id: rec.bridge_proposal_id, principal: rec.principal, command, tool, status: "DISPATCH_PENDING",
       request: build.request, report: build.report, post_conditions: build.post_conditions, source_digest: sourceDigest,
@@ -311,7 +311,7 @@ export class BridgeApi {
     const row: OutboxRow = { outbox_id: newId("ob"), operation_id: op.operation_id, tool, request: build.request!, state: "pending", attempts: 0 };
     const claimed: BridgeProposalRecord = { ...rec, pending_operation: op.operation_id, operations: [...rec.operations, op.operation_id] };
     if (!(await this.cfg.store.recordIntent(op, row, claimed, rec.revision))) throw new Error("The proposal changed concurrently.");
-    await this.cfg.store.linkIdempotency(scope, op.operation_id);
+    if (scope) await this.cfg.store.linkIdempotency(scope, op.operation_id);
     this.maybeCrash("before_dispatch");
     return this.sendRow(op, row);
   }
@@ -459,6 +459,24 @@ export class BridgeApi {
     const row = (await this.cfg.store.openOutbox()).find((r) => r.operation_id === op.operation_id);
     if (row?.state === "pending") return this.sendRow(op, row, { strategy: "outbox_send", result: "intent recorded before a crash; sent now for the first time" });
     return this.reconcileOperation(op.operation_id);
+  }
+
+  /**
+   * For another ingress (the IAB facade, Direction C): run one command on a proposal record through the same durable
+   * path, post-conditions and reconciliation as the Bridge API. The caller owns its own idempotency.
+   */
+  async dispatchOn(recId: string, command: string, tool: string, build: RequestBuild, sourceDigest: string | null): Promise<OperationRecord> {
+    const rec = await this.cfg.store.getProposal(recId);
+    if (!rec) throw new Error(`no proposal ${recId}`);
+    if (rec.pending_operation) throw new Error(`operation ${rec.pending_operation} has not settled`);
+    return this.dispatchDurably(rec, command, tool, build, sourceDigest, null);
+  }
+
+  /** Try to settle one unsettled operation now (send if never sent, otherwise reconcile). */
+  async settleOperation(opId: string): Promise<OperationRecord> {
+    const op = await this.cfg.store.getOperation(opId);
+    if (!op) throw new Error(`no operation ${opId}`);
+    return UNSETTLED.includes(op.status) ? this.settleOpen(op) : op;
   }
 
   /** Finish every open outbox row (on startup after a crash, or on operator request). */

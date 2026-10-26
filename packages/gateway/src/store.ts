@@ -52,6 +52,8 @@ export interface BridgeProposalRecord {
   operations: string[];
   /** An operation in flight or with an unknown outcome; other commands are blocked until it settles (D-15). */
   pending_operation?: string;
+  /** Ingress-specific state (the IAB facade keeps its quote and deal here). */
+  ext?: Record<string, unknown>;
 }
 
 export interface OutboxRow {

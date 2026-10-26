@@ -8,8 +8,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 | 1. Pure profile and core | Private schema, both projections, provenance, exact money, loss reports | Both directions validated; unsupported inputs block | **Done** (gate met 25 October 2026) |
 | 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | **Done** (gate met 25 October 2026; see STATUS.md) |
 | 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | **Done** (gate met 25 October 2026; see STATUS.md) |
-| 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | Next (optional) |
-| 5. Partner qualification | One seller and one buyer implementation, bounded sandbox | Jointly reviewed transcripts | Not started |
+| 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | **Done** (gate met 25 October 2026; see STATUS.md) |
+| 5. Partner qualification | One seller and one buyer implementation, bounded sandbox | Jointly reviewed transcripts | **Blocked on the owner** (partner outreach); kit ready in docs/PARTNER_QUALIFICATION.md |
 
 ## Phase 1 breakdown
 
@@ -42,3 +42,15 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 5. Re-read of the 3.2.7 idempotency rules (G-1); fail-closed capability check. **Done** (D-34).
 6. Upstream training-agent policy and SDK as an `upstream_local` oracle. **Done** (D-36).
 7. Phase 3 exit review. **Done**: see STATUS.md.
+
+## Phase 4 breakdown (optional)
+
+1. Read the buyer client's actual wire behaviour, the seller-agent routers and the primitives schemas. **Done** (G-3).
+2. IAB REST facade over the same durable core: PG quotes and bookings, schema-validated, gaps refused (D-37, D-38). **Done.**
+3. Independent contract test with the unchanged buyer-agent `DealsClient` (D-39). **Done.**
+
+## Phase 5 preparation
+
+1. Seller qualification runner and CLI, local fixtures only. **Done** (`scripts/qualify.ts`).
+2. Partner kit: what to ask for, the checks, the outputs. **Done** (`docs/PARTNER_QUALIFICATION.md`).
+3. Partner outreach and a sandbox run. **Blocked on the owner.**

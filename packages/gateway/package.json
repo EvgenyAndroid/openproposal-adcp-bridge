@@ -2,7 +2,7 @@
   "name": "@nfa-op-adcp/gateway",
   "version": "0.1.0",
   "private": true,
-  "description": "Bridge gateway: AdCP MCP server over an OpenProposal-backed fixture seller (Direction A) and the private Bridge API to native AdCP sellers (Direction B).",
+  "description": "Bridge gateway: AdCP MCP server over an OpenProposal-backed fixture seller (Direction A) and the private Bridge API to native AdCP sellers (Direction B), and the optional IAB REST facade (Direction C).",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -12,6 +12,8 @@
     "@nfa-op-adcp/adcp-binding": "0.1.0",
     "@nfa-op-adcp/core": "0.1.0",
     "@nfa-op-adcp/profile": "0.1.0",
-    "@electric-sql/pglite": "0.5.8"
+    "@electric-sql/pglite": "0.5.8",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
   }
 }

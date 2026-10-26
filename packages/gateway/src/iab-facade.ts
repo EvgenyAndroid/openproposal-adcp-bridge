@@ -1,0 +1,317 @@
+// Direction C (optional, Phase 4): an IAB REST facade so an unchanged IAB buyer-agent client (iab-agentic-primitives
+// v0.5.1 wire contract) can buy from a native AdCP 3.2 seller through the bridge. Scope is deliberately narrow and every
+// gap is refused, not papered over (D-37):
+//   GET /products                 the connector's verified product catalog (no prices: AdCP prices come per proposal)
+//   POST /api/v1/quotes           PG only: request_proposals, then refine to the exact impressions x CPM budget and flight
+//   POST /api/v1/deals            finalize (inventory hold) then accept_proposal with the quoted terms_digest
+//   GET /api/v1/deals/{id}        the stored deal
+// Negotiation, makegoods, cancels and change requests answer 501. Requests and responses are validated against the
+// primitives' JSON Schemas. Every AdCP call goes through BridgeApi's durable outbox, post-conditions and reconciliation.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
+import addFormatsModule from "ajv-formats";
+import { capabilityChecks, downstreamKey, jcs, type PostCondition, type RequestBuild } from "@nfa-op-adcp/core";
+import type { BridgeContext } from "@nfa-op-adcp/profile";
+import { SimulatedCrash, type BridgeApi } from "./bridge-api.ts";
+import type { BridgeProposalRecord, OperationRecord, Store } from "./store.ts";
+
+export interface IabFacadeConfig {
+  now: () => string;
+  store: Store;
+  api: BridgeApi;
+  /** iab-agentic-primitives spec/jsonschema directory (pinned v0.5.1 checkout). */
+  primitives_schema_dir: string;
+  /** Facade API key -> AdCP principal. Keys are generated at startup; never stored in the repository. */
+  keys: Map<string, { principal: string; account: { account_id: string }; brand: { domain: string } }>;
+  seller: { seller_id: string; endpoint: string; organization_id: string };
+  /** The connector's verified catalog: IAB product id = AdCP product id. */
+  products: { product_id: string; name: string; description?: string }[];
+  /** Connector configuration: the UTC offset IAB date-only flights are read in (D-10 forbids guessing). */
+  flight_utc_offset: string;
+  context: Pick<BridgeContext, "seller_capabilities">;
+}
+
+type Reply = { status: number; body: unknown };
+const err = (status: number, error: string, message: string, unsupported: { capability: string; path: string; reason: string }[] = []): Reply =>
+  ({ status, body: { detail: { error, message, unsupported } } });
+const unsupported = (capability: string, path: string, reason: string) => err(400, "unsupported_capability", reason, [{ capability, path, reason }]);
+const WIRE = { adcp_version: "3.2", adcp_major_version: 3 };
+const UNSETTLED = ["DISPATCH_PENDING", "DISPATCHED", "OUTCOME_UNKNOWN", "RECONCILING", "MANUAL_REVIEW_REQUIRED"];
+
+function readJson(req: IncomingMessage, limit = 256 * 1024): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => { size += c.length; if (size > limit) { reject(new Error("too large")); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}); } catch (e) { reject(e); } });
+    req.on("error", reject);
+  });
+}
+
+/** A CPM number as integer micros, or undefined when it is not exactly representable (never rounded). */
+export function toMicros(n: unknown): bigint | undefined {
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0) return undefined;
+  const s = String(n);
+  if (/e/i.test(s)) return undefined;
+  const [int, frac = ""] = s.split(".");
+  return frac.length > 6 ? undefined : BigInt(int!) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
+}
+
+/** impressions x CPM / 1000 as a wire number, if exact and representable as a JSON number (D-05). */
+export function budgetFor(impressions: number, cpmMicros: bigint): number | undefined {
+  const micros = BigInt(impressions) * cpmMicros; // budget in micros x 1000
+  if (micros % 1000n !== 0n) return undefined;
+  const m = micros / 1000n;
+  const text = `${m / 1_000_000n}.${String(m % 1_000_000n).padStart(6, "0")}`.replace(/\.?0+$/, "");
+  const n = Number(text);
+  return String(n) === text && Number.isSafeInteger(Number(m)) ? n : undefined;
+}
+
+export class IabFacade {
+  private readonly cfg: IabFacadeConfig;
+  private readonly validators = new Map<string, ValidateFunction>();
+
+  constructor(cfg: IabFacadeConfig) {
+    this.cfg = cfg;
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => Ajv2020)(ajv);
+    for (const name of ["QuoteRequest", "QuoteResponse", "DealBookingRequest", "DealBookingResponse", "ErrorEnvelope", "ProductListResponse"]) {
+      this.validators.set(name, ajv.compile(JSON.parse(readFileSync(join(cfg.primitives_schema_dir, "protocol", `${name}.json`), "utf8"))));
+    }
+  }
+
+  /** Validate against the primitives schema. The schema accepts 1.0 as an integer; the Python model does not, so money is checked again. */
+  valid(name: string, value: unknown): boolean {
+    return this.validators.get(name)!(value) === true;
+  }
+
+  async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const send = (r: Reply): void => { res.writeHead(r.status, { "content-type": "application/json" }).end(JSON.stringify(r.body)); };
+    const path = (req.url ?? "").split("?")[0] ?? "";
+    try {
+      if (req.method === "GET" && path === "/products") return send(this.productList(req.url ?? ""));
+      const key = req.headers["x-api-key"] ?? /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+      const who = typeof key === "string" ? this.cfg.keys.get(key) : undefined;
+      if (!who) return send(err(401, "unauthorized", "Send a facade API key in X-Api-Key or Authorization: Bearer."));
+      let m: RegExpExecArray | null;
+      if (req.method === "GET" && (m = /^\/api\/v1\/deals\/([^/]+)$/.exec(path))) return send(await this.readDeal(who.principal, m[1]!));
+      if (req.method !== "POST") return send(err(404, "not_found", "No such route."));
+      let body: Record<string, any>;
+      try { body = (await readJson(req)) as Record<string, any>; } catch { return send(err(400, "validation", "The body is not valid JSON.")); }
+      if (path === "/api/v1/quotes") return send(await this.quote(who, body));
+      if (path === "/api/v1/deals") return send(await this.book(who, body));
+      if (path === "/proposals" || path.startsWith("/api/v1/negotiations") || path.startsWith("/api/v1/change-requests") || /^\/api\/v1\/deals\/[^/]+\/(makegoods|cancel)$/.test(path)) {
+        return send(err(501, "unsupported_capability", "Negotiation, makegoods, cancellation and change requests are not offered: AdCP 3.2 fixed-price proposals have no counterpart the facade can enforce.", [{ capability: path, path: "$", reason: "not implemented by this facade (D-37)" }]));
+      }
+      return send(err(404, "not_found", "No such route."));
+    } catch (e) {
+      if (e instanceof SimulatedCrash) { res.destroy(); return; } // fault injection: the process "died", no reply
+      return send(err(500, "internal", (e as Error).message));
+    }
+  }
+
+  private productList(url: string): Reply {
+    const q = new URL(url, "http://local").searchParams;
+    const limit = Math.min(500, Math.max(1, Number(q.get("limit") ?? 100) || 100)), offset = Math.max(0, Number(q.get("offset") ?? 0) || 0);
+    const all = this.cfg.products.map((p) => ({
+      product_id: p.product_id, seller_organization_id: this.cfg.seller.organization_id, name: p.name, ...(p.description ? { description: p.description } : {}),
+      delivery_type: "Guaranteed", pricing_model: "cpm", pricing_type: "fixed",
+    }));
+    return { status: 200, body: { products: all.slice(offset, offset + limit), total_count: all.length, limit, offset } };
+  }
+
+  /** Idempotency in the body (the IAB contract): scope is (principal, key); the fingerprint is the body without the key. */
+  private async claim(kind: string, principal: string, body: Record<string, any>) {
+    const scope = JSON.stringify([`iab-${kind}`, principal, String(body.idempotency_key)]);
+    const { idempotency_key: _k, ...rest } = body;
+    const fingerprint = createHash("sha256").update(jcs(rest)).digest("hex");
+    return { scope, claim: await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now()) };
+  }
+
+  private key(principal: string, scope: string, step: string): string {
+    return downstreamKey({ command_id: createHash("sha256").update(`${scope}\u0000${step}`).digest("hex"), principal, provider: this.cfg.seller.endpoint });
+  }
+
+  private capability(tools: string[]): Reply | undefined {
+    const reasons: string[] = [];
+    for (const t of tools) capabilityChecks(t, { seller_capabilities: this.cfg.context.seller_capabilities } as BridgeContext, (_r, _p, reason) => reasons.push(reason));
+    const dims = this.cfg.context.seller_capabilities?.supported_dimensions ?? [];
+    if (!dims.includes("total_budget") || !dims.includes("flight")) reasons.push("The seller does not declare the total_budget and flight refinement dimensions.");
+    return reasons.length ? err(400, "unsupported_capability", [...new Set(reasons)].join(" "), [{ capability: "adcp_seller", path: "$", reason: "seller capability" }]) : undefined;
+  }
+
+  private pending(op: OperationRecord): Reply {
+    return err(503, "contention", `The seller's answer to ${op.command} is not settled yet (${op.status}); retry with the same idempotency_key.`);
+  }
+
+  private async quote(who: { principal: string; account: { account_id: string }; brand: { domain: string } }, body: Record<string, any>): Promise<Reply> {
+    if (!this.valid("QuoteRequest", body)) return err(400, "validation", "The body does not match the iab-agentic-primitives v0.5.1 QuoteRequest schema.");
+    const { scope, claim } = await this.claim("quote", who.principal, body);
+    if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
+    if (claim.kind === "replay") return { status: claim.status, body: claim.body };
+    if (claim.kind === "in_flight") return err(503, "contention", "The first request with this idempotency_key has not finished; retry later.");
+    const reply = await this.quoteNew(who, body, scope);
+    if (reply.status !== 503) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
+    return reply;
+  }
+
+  private async quoteNew(who: { principal: string; account: { account_id: string }; brand: { domain: string } }, body: Record<string, any>, scope: string): Promise<Reply> {
+    // Refuse what cannot be carried, field by field; nothing is silently dropped (D-37).
+    if (body.deal_type !== "PG") return unsupported("deal_type", "$.deal_type", `deal_type ${String(body.deal_type)} is not offered: an AdCP 3.2 accepted proposal is a guaranteed media buy, so only PG maps.`);
+    if ((body.media_type ?? "digital") !== "digital") return unsupported("media_type", "$.media_type", `${String(body.media_type)} is not a supported media_type`);
+    for (const f of ["linear_tv", "audience_plan", "rate_card_id", "consent_context"]) {
+      if (body[f] !== undefined && body[f] !== null) return unsupported(f, `$.${f}`, `${f} has no AdCP 3.2 counterpart the facade can enforce`);
+    }
+    if (body.target_cpm && body.target_cpm.currency !== undefined && body.target_cpm.currency !== "USD") return unsupported("currency", "$.target_cpm.currency", "Only USD is offered.");
+    if (!Number.isSafeInteger(body.impressions) || body.impressions <= 0) return err(400, "validation", "impressions is required for PG deals");
+    const dates = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dates.test(String(body.flight_start)) || !dates.test(String(body.flight_end)) || body.flight_start > body.flight_end) {
+      return err(400, "validation", "flight_start and flight_end (YYYY-MM-DD, ordered) are required; the facade never defaults a flight");
+    }
+    const product = this.cfg.products.find((p) => p.product_id === body.product_id);
+    if (!product) return err(404, "not_found", "Unknown product_id.");
+    const cap = this.capability(["request_proposals", "refine_proposals", "accept_proposal"]);
+    if (cap) return cap;
+    const start = `${body.flight_start}T00:00:00${this.cfg.flight_utc_offset}`, end = `${body.flight_end}T23:59:59${this.cfg.flight_utc_offset}`;
+
+    const rec: BridgeProposalRecord = {
+      bridge_proposal_id: `qt_${createHash("sha256").update(scope).digest("hex").slice(0, 20)}`, principal: who.principal, artifact_id: "iab-quote-request",
+      seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ext: { iab: { request: body } },
+    };
+    await this.cfg.store.insertProposal(rec);
+    const brief = `IAB PG quote request: product ${product.product_id} (${product.name}); ${body.impressions} guaranteed impressions; flight ${start} to ${end}; fixed CPM.`;
+    const reqBuild: RequestBuild = { request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "request"), brief, brand: who.brand }, post_conditions: [], report: null as never };
+    const r1 = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "request", "request_proposals", reqBuild, null);
+    if (UNSETTLED.includes(r1.status)) return this.pending(r1);
+    if (r1.status !== "CONFIRMED") return err(422, "validation", `The seller refused the request (${r1.status}).`);
+    const draft = ((await this.cfg.store.getProposal(rec.bridge_proposal_id))!.snapshots.at(-1) ?? {}) as Record<string, any>;
+    const purchases = (draft.commercial_terms?.purchases ?? []) as Record<string, any>[];
+    const pricing = purchases[0]?.pricing ?? {};
+    if (purchases.length !== 1 || purchases[0]!.product_id !== product.product_id || pricing.pricing_model !== "cpm" || typeof pricing.fixed_price !== "number") {
+      return unsupported("product_id", "$.product_id", "The seller's draft is not a single fixed-price CPM purchase of this product.");
+    }
+    if (pricing.currency !== "USD") return unsupported("currency", "$.target_cpm.currency", `The seller prices in ${String(pricing.currency)}; the unchanged IAB buyer can only buy in USD.`);
+    const cpm = toMicros(pricing.fixed_price);
+    if (cpm === undefined) return unsupported("pricing", "$.pricing.final_cpm", "The seller's CPM is finer than one micro and cannot be quoted without rounding.");
+    const amount = budgetFor(body.impressions, cpm);
+    if (amount === undefined) return unsupported("impressions", "$.impressions", "impressions x CPM / 1000 is not an exact amount; choose a multiple that is.");
+
+    const post: PostCondition[] = [
+      { id: "revise.total_budget", pointer: "/commercial_terms/total_budget", expected: { amount, currency: "USD" }, why: "impressions x CPM / 1000" },
+      { id: "revise.flight_exact", pointer: "/commercial_terms/purchases/0", expected: { start_time: start, end_time: end }, why: "the quoted flight" },
+      { id: "revise.single_fixed_cpm", pointer: "/commercial_terms/purchases", expected: "one fixed CPM purchase", why: "v0.1 subset" },
+      { id: "iab.same_product", pointer: "/commercial_terms/purchases/0/product_id", expected: product.product_id, why: "the quoted product" },
+      { id: "iab.cpm_unchanged", pointer: "/commercial_terms/purchases/0/pricing/fixed_price", expected: pricing.fixed_price, why: "impressions are only guaranteed at the drafted CPM" },
+    ];
+    const revBuild: RequestBuild = {
+      request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "revise"), refinements: [{ proposal_id: draft.proposal_id, action: "revise", constraints: { total_budget: { min: amount, max: amount, currency: "USD" }, flight: { start_no_later_than: start, end_no_earlier_than: end } } }] },
+      post_conditions: post, report: null as never,
+    };
+    const r2 = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "revise", "refine_proposals", revBuild, String(draft.terms_digest));
+    if (UNSETTLED.includes(r2.status)) return this.pending(r2);
+    if (r2.status !== "CONFIRMED") return err(422, "validation", `The seller could not meet the quote terms (${r2.status}${r2.post_condition_failures.length ? `: ${r2.post_condition_failures.join(", ")}` : ""}).`);
+    const after = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
+    const revised = after.snapshots.at(-1) as Record<string, any>;
+    const money = { amount_micros: Number(cpm), currency: "USD" };
+    const quote = {
+      quote_id: rec.bridge_proposal_id, status: "available", deal_type: "PG", media_type: "digital",
+      product: { product_id: product.product_id, name: product.name },
+      pricing: { base_cpm: money, final_cpm: money, pricing_model: "cpm", pricing_type: "fixed", rationale: "Fixed CPM from the AdCP seller's proposal. target_cpm is advisory and was not sent." },
+      terms: { impressions: body.impressions, flight_start: body.flight_start, flight_end: body.flight_end, guaranteed: true },
+      seller_id: this.cfg.seller.seller_id, created_at: this.cfg.now(), expires_at: revised.expires_at,
+    };
+    const reply = { quote, x_nfa_op_adcp: { adcp_proposal_id: revised.proposal_id, terms_digest: revised.terms_digest, total_budget: amount, flight: { start, end }, evidence: "fixture" } };
+    await this.cfg.store.replaceProposal({ ...after, ext: { iab: { request: body, quote: reply } } }, after.revision);
+    return { status: 200, body: reply };
+  }
+
+  private async book(who: { principal: string; account: { account_id: string }; brand: { domain: string } }, body: Record<string, any>): Promise<Reply> {
+    if (!this.valid("DealBookingRequest", body)) return err(400, "validation", "The body does not match the iab-agentic-primitives v0.5.1 DealBookingRequest schema.");
+    for (const f of ["audience_plan", "consent_context"]) {
+      if (body[f] !== undefined && body[f] !== null) return unsupported(f, `$.${f}`, `${f} has no AdCP 3.2 counterpart the facade can enforce`);
+    }
+    const { scope, claim } = await this.claim("deal", who.principal, body);
+    if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
+    if (claim.kind === "replay") return { status: claim.status, body: claim.body };
+    // A claim still in flight is resumed: every step is keyed per (scope, step) and the record says how far it got.
+    const reply = await this.bookResume(who, body, scope);
+    if (reply.status !== 503) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
+    return reply;
+  }
+
+  private async bookResume(who: { principal: string; account: { account_id: string } }, body: Record<string, any>, scope: string): Promise<Reply> {
+    let rec = await this.cfg.store.getProposal(String(body.quote_id));
+    const iab = rec?.ext?.iab as Record<string, any> | undefined;
+    if (!rec || rec.principal !== who.principal || !iab?.quote) return err(404, "not_found", "Unknown quote_id.");
+    if (iab.deal) return iab.booking_scope === scope ? { status: 200, body: iab.deal } : err(409, "contention", `The quote is already booked as ${String(iab.deal.deal.deal_id)}.`);
+    if (iab.booking_scope && iab.booking_scope !== scope) return err(409, "contention", "Another booking of this quote is in progress.");
+    if (!iab.booking_scope) {
+      if (rec.state === "draft" && Date.parse(this.cfg.now()) >= Date.parse(String(iab.quote.quote.expires_at))) return err(410, "quote_expired", "The quote has expired; request a new quote.");
+      if (!(await this.cfg.store.replaceProposal({ ...rec, ext: { iab: { ...iab, booking_scope: scope, notes: body.notes ?? null } } }, rec.revision))) return err(503, "contention", "The quote changed concurrently; retry.");
+      rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
+    }
+    if (rec.pending_operation) {
+      const op = await this.cfg.api.settleOperation(rec.pending_operation);
+      if (UNSETTLED.includes(op.status)) return this.pending(op);
+      rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
+    }
+    const q = iab.quote.x_nfa_op_adcp;
+    if (rec.state === "draft") {
+      const current = rec.snapshots.at(-1) as Record<string, any>;
+      if (current.terms_digest !== q.terms_digest) return err(409, "contention", "The proposal no longer matches the quote.");
+      const fin: RequestBuild = {
+        request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "finalize"), refinements: [{ proposal_id: current.proposal_id, action: "finalize" }] },
+        post_conditions: [
+          { id: "finalize.terms_unchanged", pointer: "/terms_digest", expected: q.terms_digest, why: "the quoted terms" },
+          { id: "finalize.inventory_hold", pointer: "/proposal_status", expected: "committed", why: "3.2 finalize is an inventory hold" },
+        ], report: null as never,
+      };
+      const op = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "finalize", "refine_proposals", fin, String(current.terms_digest));
+      if (UNSETTLED.includes(op.status)) return this.pending(op);
+      if (op.status !== "CONFIRMED") return err(409, "contention", `The seller could not hold the quoted terms (${op.status}${op.post_condition_failures.length ? `: ${op.post_condition_failures.join(", ")}` : ""}); request a new quote.`);
+      rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
+    }
+    if (rec.state === "committed") {
+      const committed = rec.snapshots.at(-1) as Record<string, any>;
+      const acc: RequestBuild = {
+        request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "accept"), account: who.account, proposal_id: committed.proposal_id, proposal_terms_digest: committed.terms_digest },
+        post_conditions: [{ id: "accept.same_terms", pointer: "/accepted_proposal/terms_digest", expected: q.terms_digest, why: "the buyer booked the quoted terms" }], report: null as never,
+      };
+      const op = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "accept", "accept_proposal", acc, String(committed.terms_digest));
+      if (UNSETTLED.includes(op.status)) return this.pending(op);
+      if (op.status !== "CONFIRMED") return err(409, "contention", `The seller did not accept (${op.status}).`);
+      rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
+    }
+    if (rec.state !== "accepted") return err(409, "contention", `The quote is ${rec.state}.`);
+    const accepted = await this.cfg.store.getOperation(rec.operations.at(-1)!);
+    const mediaBuy = String((accepted?.response as Record<string, any> | null)?.media_buy_id ?? "");
+    const quote = iab.quote.quote;
+    const deal = {
+      deal: {
+        deal_id: `dl_${rec.bridge_proposal_id.slice(3)}`, deal_type: "PG", status: "booked", quote_id: quote.quote_id, media_type: "digital",
+        product: quote.product, pricing: quote.pricing, terms: quote.terms, seller_id: quote.seller_id, created_at: this.cfg.now(),
+        activation_instructions: { adcp: `Seller-delivered AdCP media buy ${mediaBuy}. No OpenRTB deal id was issued; there is nothing to activate in a DSP.` },
+      },
+      x_nfa_op_adcp: { media_buy_id: mediaBuy, terms_digest: q.terms_digest, adcp_proposal_id: (rec.snapshots.at(-1) as Record<string, any>).proposal_id, evidence: "fixture" },
+    };
+    await this.cfg.store.replaceProposal({ ...rec, ext: { iab: { ...(rec.ext?.iab as object), deal } } }, rec.revision);
+    return { status: 200, body: deal };
+  }
+
+  private async readDeal(principal: string, dealId: string): Promise<Reply> {
+    const rec = dealId.startsWith("dl_") ? await this.cfg.store.getProposal(`qt_${dealId.slice(3)}`) : undefined;
+    const deal = (rec?.ext?.iab as Record<string, any> | undefined)?.deal;
+    return rec && rec.principal === principal && deal ? { status: 200, body: deal } : err(404, "not_found", "Unknown deal_id.");
+  }
+}
+
+export async function startIabFacade(cfg: IabFacadeConfig, port = 0): Promise<{ url: string; http: HttpServer; facade: IabFacade; close: () => Promise<void> }> {
+  const facade = new IabFacade(cfg);
+  const http = createServer((req, res) => { void facade.handle(req, res); });
+  await new Promise<void>((r) => http.listen(port, "127.0.0.1", r));
+  const addr = http.address();
+  return { url: `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : port}`, http, facade, close: () => new Promise((r) => http.close(() => r())) };
+}

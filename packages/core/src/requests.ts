@@ -59,7 +59,8 @@ function report(operation: "request_proposals" | "refine_proposals" | "accept_pr
   };
 }
 
-function capabilityChecks(tool: string, ctx: BridgeContext, block: (rule: string, pointer: string, reason: string) => void) {
+/** Seller capability checks shared by every dispatching builder (and the IAB facade). */
+export function capabilityChecks(tool: string, ctx: BridgeContext, block: (rule: string, pointer: string, reason: string) => void) {
   const caps = ctx.seller_capabilities;
   if (!caps) return block("capability.declared", "seller_capabilities", "The seller's get_adcp_capabilities result is not in the verified context.");
   if (caps.adcp_version !== "3.2") block("capability.version", "seller_capabilities/adcp_version", `v0.1 negotiates AdCP 3.2 only; the seller serves ${caps.adcp_version} (D-01, D-02).`);
@@ -249,6 +250,12 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
         break;
       case "accept.same_terms":
         if (asRecord(successor.accepted_proposal)?.terms_digest !== c.expected) failed.push(c.id);
+        break;
+      case "iab.same_product":
+        if (purchases.length !== 1 || purchases[0]?.product_id !== c.expected) failed.push(c.id);
+        break;
+      case "iab.cpm_unchanged":
+        if ((asRecord(purchases[0]?.pricing) ?? {}).fixed_price !== c.expected) failed.push(c.id);
         break;
       case "finalize.inventory_hold":
         if (successor.proposal_status !== "committed" || "hold_policy" in successor) failed.push(c.id);

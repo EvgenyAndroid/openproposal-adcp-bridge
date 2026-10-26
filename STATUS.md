@@ -1,6 +1,42 @@
 # Status
 
-Updated 25 October 2026. **Phase 3 (reliable transactions) meets its exit gate**: the transaction and fault gates pass on a durable store, with no Docker and no external spend. Results are fixture evidence, plus `upstream_local` evidence from the AdCP 3.2.7 training-agent policy and SDK run locally as an oracle. Phase 4 (IAB SDK compatibility) is optional and next. Phase 5 needs partners and outreach, so it waits for the owner. See [PLAN.md](PLAN.md).
+Updated 25 October 2026. **Phases 0 to 4 meet their exit gates.**
+- **Phase 3 (reliable transactions):** the transaction and fault gates pass on a durable store.
+- **Phase 4 (optional IAB SDK compatibility):** the unchanged IAB buyer-agent client quotes and books through the new facade.
+
+**Phase 5 (partner qualification) is blocked on the owner.** It needs partners and outreach. The qualification kit is ready and has been run against local fixtures only.
+
+Nothing used Docker, a live endpoint or real spend. See [PLAN.md](PLAN.md).
+
+## Phase 5 status: blocked on the owner
+
+The gate is one partner seller and one partner buyer in a bounded sandbox, with jointly reviewed transcripts. This build does no outreach, so the gate cannot be met here. Ready for that conversation:
+- `scripts/qualify.ts`: read-only by default. Sandbox mode needs an explicit agreement flag, and accept needs its own flag. The token comes from the environment only, and transcripts carry no headers.
+- [docs/PARTNER_QUALIFICATION.md](docs/PARTNER_QUALIFICATION.md): what we ask a partner for, the checks with the rules behind them, and the outputs.
+
+## Phase 4 exit review (optional Direction C)
+
+Gate (PROPOSAL §12): *independent SDK contract tests; no false production claims.*
+
+| Requirement (build prompt §8) | Evidence | Status |
+|---|---|---|
+| Types validated from `iab-agentic-primitives` | Facade requests and responses validated against the v0.5.1 JSON Schemas (2020-12, with formats) | Met |
+| Inspect the buyer client's behaviour, not just OpenAPI | Read `DealsClient`, its mappers and models, and the orchestrator's retry and re-quote paths (G-3, D-37) | Met |
+| Test against the actual upstream client | The unchanged `DealsClient` (buyer-agent 47ac319c) quotes, books, reads back and receives typed refusals through the facade (D-39) | Met; the seller behind the facade is our fixture |
+| Block paths that lose precision, constraints, authority or idempotency | PG, digital and USD only; required impressions and flight, no defaults; unsupported fields refused one by one; sub-micro CPMs and inexact budgets refused; hold placed at booking; `terms_digest` bound to the quote | Met |
+| One effect under retries and crashes | Body-key idempotency; per-step AdCP keys; a booking that crashed after the seller accepted resumes on the buyer's retry with one media buy | Met (fixture) |
+| `DEMO-*` / `PROPOSED` is not booking | The facade returns `booked` only after AdCP `accept_proposal` succeeds and passes its post-condition; no OpenRTB deal id is invented | Met |
+
+**Gaps that block other paths, by design (D-37):**
+- **PD and PA deals.** No AdCP 3.2 counterpart.
+- **Negotiation.** The buyer's negotiated path requires the seller to quote exactly `target_cpm`, and an AdCP fixed-price seller does not.
+- **Makegoods, cancellation and change requests.**
+- **Audience plans.**
+- **Non-USD buying.**
+- **Programmatic activation.** An AdCP media buy is seller-delivered and has no OpenRTB deal id.
+
+The seller-agent itself was read but not run. No claim is made about it.
+
 
 ## Phase 3 exit review
 
@@ -31,9 +67,12 @@ Gate (PROPOSAL §12): *transaction and fault gates pass.*
 | Check | Result | Evidence level |
 |---|---|---|
 | `tsc --noEmit` (strict) | clean | n/a |
-| `node --test` | 147 pass, 0 fail, 0 skipped (sources fetched, oracle set up) | fixture, upstream example, upstream_local |
+| `node --test` | 160 pass, 0 fail, 0 skipped (sources fetched, both oracles set up) | fixture, upstream example, upstream_local |
 | Crash and timeout fault tests (`tests/wire/durability.test.ts`) | 12 pass | fixture |
-| Upstream oracle (`tests/oracle`) | 6 pass | upstream_local |
+| Upstream oracle (`tests/oracle/training-agent.test.ts`) | 6 pass | upstream_local |
+| IAB facade (`tests/wire/iab-facade.test.ts`) | 5 pass | fixture |
+| Unchanged IAB buyer client (`tests/oracle/iab-buyer.test.ts`) | 1 pass | upstream client, fixture seller |
+| Qualification runner (`tests/wire/qualify.test.ts`) | 7 pass | fixture |
 | Inspector scenarios | 10 run live, every observed check passes | fixture |
 | Source locks | both verify; supplement lock now 25 hash-pinned files | n/a |
 
@@ -41,11 +80,11 @@ Nothing here is partner-sandbox or production evidence. No interoperability clai
 
 ## How to run
 
-`npm run check`, `npm run demo` (writes `docs/transcripts/`), `npm run inspector` (http://127.0.0.1:4317), and optionally `node scripts/oracle-setup.ts` for the oracle tests. See the README's Testing section.
+`npm run check`, `npm run demo` (writes `docs/transcripts/`), `npm run inspector` (http://127.0.0.1:4317), and optionally `node scripts/oracle-setup.ts` and `python -I scripts/oracle_py_setup.py` for the oracle tests. See the README's Testing section.
 
 ## Carried forward
 
-- **Phase 4 (optional):** IAB REST facade and connector against the pinned IAB primitives, seller-agent and buyer-agent checkouts (G-3: not yet read).
-- **Phase 5 (blocked on the owner):** one partner seller and one partner buyer in a bounded sandbox. This needs outreach, which this build does not do.
-- **Before any release:** `THIRD_PARTY_NOTICES.md` (now including PGlite, and the oracle's SDK if it is ever shipped; it is not shipped today).
+- **Phase 5 (blocked on the owner):** one partner seller and one partner buyer in a bounded sandbox. This needs outreach, which this build does not do; the kit is ready.
+- **Optional, not built:** an IAB seller REST connector (AdCP buyer to seller-agent). The seller-agent books no inventory (`DEMO-*` deals, status `proposed`), so it cannot back an AdCP hold or acceptance.
+- **Before any release:** `THIRD_PARTY_NOTICES.md` (now including PGlite, and the oracle packages if they are ever shipped; they are not shipped today).
 - **Still spot-checked only:** most of `error-handling.mdx` (G-1 remainder); transitive `$ref` resolution (G-5).
