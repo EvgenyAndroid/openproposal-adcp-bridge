@@ -6,7 +6,19 @@ The final-sweep review of commit 580d250 (packaged 26 October) reopened the Phas
 - **Phase 3 (reliable transactions):** transaction, concurrency and crash gates pass on MemoryStore and a durable PGlite store.
 - **Phase 4 (optional IAB SDK compatibility):** the unchanged IAB buyer-agent client quotes and books PG deals through the facade, backed by a seller-contracted impression volume.
 
-Evidence is fixture and upstream_local only. The fixes are committed locally and not pushed, pending the owner's go-ahead. They have not been re-reviewed by the reviewer.
+Evidence is fixture and upstream_local only.
+
+**Re-check of b0378f8 (27 October 2026).** The re-check found four more P1s and one P2 in the bridge (R3-01 to R3-05). All five are now fixed locally, each with regression tests adapted from the reviewer's probes that failed before the fix. On this local evidence the Phase 3 and 4 gates pass again. The fixes are committed locally and not pushed, pending the owner's go-ahead, and have not been re-reviewed. The console findings (C3-01 to C3-03) belong to the sales-agent repository and were handed to its session. The sandbox seller and the bridge are **not a verified pair** (D-51): that needs the owner's mapping decision.
+
+| ID | Finding | Result | Regression tests (`tests/wire/r3.test.ts` unless noted) |
+|---|---|---|---|
+| R3-01 | Execution bypassed the preview's rejection | **Fixed.** The same source-policy gate guards every effectful command; projected terms are binding intent (D-46). | legal, selection and withdrawn artifacts refused with zero seller calls; a different seller CPM is never finalized; baseline still runs |
+| R3-02 | A same-key retry overwrote a success with a cached 409 | **Fixed.** Immutable replies; contenders only observe (D-47). | both arrival orders, MemoryStore and PgStore |
+| R3-03 | Concurrent recovery reopened settled work | **Fixed.** Owned sends, no regression, contention-tolerant recovery (D-48). | simultaneous recoveries; recovery against the original request; both stores |
+| R3-04 | Qualification booked after an early failed check | **Fixed.** Every prerequisite gates every mutation (D-49). | `tests/wire/qualify.test.ts` R3-04: replay flag, read-only failure, executed major-4 request |
+| R3-05 | IAB intake refused an opening impression quantity | **Fixed.** Allowed at intake for the facade only; in-flight quote steps answer 503 (D-50). | opening draft with impressions quoted; Bridge API still refuses it |
+
+**Open:** a load-dependent flake. One full run failed the inspector's crash-recovery scenario ("confirmed by exact replay"). It passed in 5 runs alone and in the next 2 full runs. The likeliest cause is the inspector environment's default 10 s dispatch timeout under parallel PGlite load, but this is not confirmed. The test now prints the observed state on failure. The earlier intermittent loopback `fetch failed` has not recurred.
 
 ## Final-sweep review closure (580d250 → local fixes, 27 October 2026)
 
@@ -92,13 +104,14 @@ Gate (PROPOSAL §12): *transaction and fault gates pass.*
 | Check | Result | Evidence level |
 |---|---|---|
 | `tsc --noEmit` (strict) | clean | n/a |
-| `node --test` | 195 pass, 0 fail, 0 skipped, 0 cancelled (sources fetched, both oracles set up and verified); 3 consecutive clean runs on 27 October | fixture, upstream example, upstream_local |
+| `node --test` | 213 pass, 0 fail, 0 skipped, 0 cancelled (sources fetched, both oracles set up and verified); the last 3 full runs clean, one earlier run hit the open flake above | fixture, upstream example, upstream_local |
+| Re-check regressions (`tests/wire/r3.test.ts`, R3-04 in `tests/wire/qualify.test.ts`) | 15 + 3 pass | fixture |
 | Final-sweep regressions (`tests/core/r2.test.ts`, `tests/wire/r2.test.ts`) | 9 + 15 pass | fixture |
 | Crash and timeout fault tests (`tests/wire/durability.test.ts`) | 12 pass | fixture |
 | Upstream oracle (`tests/oracle/training-agent.test.ts`) | 6 pass | upstream_local |
 | IAB facade (`tests/wire/iab-facade.test.ts`) | 12 pass | fixture |
 | Unchanged IAB buyer client (`tests/oracle/iab-buyer.test.ts`) | 1 pass | upstream client, fixture seller |
-| Qualification runner (`tests/wire/qualify.test.ts`) | 11 pass | fixture |
+| Qualification runner (`tests/wire/qualify.test.ts`) | 14 pass | fixture |
 | Inspector scenarios | 10 run live, every observed check passes | fixture |
 | Source locks | both verify; supplement lock now 25 hash-pinned files | n/a |
 

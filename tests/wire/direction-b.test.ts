@@ -9,7 +9,8 @@ import { MemoryStore, startBridgeApi } from "@nfa-op-adcp/gateway";
 import { CTX, GOLDEN_YAML, NO_ADCP, SCHEMAS } from "../core/helpers.ts";
 
 const SELLER_ID = "reg:fixture-native-seller";
-const CLIENT_YAML = GOLDEN_YAML.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${SELLER_ID}"`);
+const CLIENT_YAML = GOLDEN_YAML.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${SELLER_ID}"`)
+  .replaceAll("fixture-news", "fixture-native-news").replaceAll("24.00", "22.00"); // coherent with the native seller's catalog and CPM (R3-01)
 const BRIEF = "Business decision-makers, US, Q4 awareness, fixed CPM.";
 
 async function setup(flight_policy: "exact" | "widen") {
@@ -114,15 +115,16 @@ describe("Direction B: Bridge API to a native AdCP seller", { skip: NO_ADCP }, (
     assert.equal(noKey.body.error.code, "bridge.idempotency_key_required");
   });
 
-  it("rejects an unenforceable command before dispatch: zero seller calls", async () => {
-    const created = await env.call("POST", "/bridge/v1/proposals", { artifact_id: await env.ingest(CLIENT_YAML.replace('flight_start:    "2026-11-02T00:00:00-05:00"', 'flight_start:    "2026-11-02"')), brief: BRIEF }, k("create3"));
-    assert.equal(created.status, 201);
+  it("rejects an unenforceable artifact before dispatch: zero seller calls", async () => {
+    // A date-only flight fails the source policy (48.d), so even the request is refused before dispatch (R3-01).
+    const artifact = await env.ingest(CLIENT_YAML.replace('flight_start:    "2026-11-02T00:00:00-05:00"', 'flight_start:    "2026-11-02"'));
     const before = env.client.transcript.length;
-    const rev = await env.call("POST", `/bridge/v1/proposals/${created.body.bridge_proposal_id}/commands`, { command: "revise", expected_revision: 1 }, k("bad-revise"));
-    assert.equal(rev.status, 422);
-    assert.equal(rev.body.operation.status, "REJECTED_PRE_DISPATCH");
-    assert.equal(rev.body.operation.dispatched, false);
-    assert.equal(rev.body.operation.report.pre_dispatch_result, "PRE_MUTATION_UNSUPPORTED");
+    const created = await env.call("POST", "/bridge/v1/proposals", { artifact_id: artifact, brief: BRIEF }, k("create3"));
+    assert.equal(created.status, 422);
+    assert.equal(created.body.operation.status, "REJECTED_PRE_DISPATCH");
+    assert.equal(created.body.operation.dispatched, false);
+    assert.equal(created.body.operation.report.pre_dispatch_result, "PRE_MUTATION_UNSUPPORTED");
+    assert.ok(created.body.operation.report.blocking_reasons.some((b: any) => b.rule === "48.d"));
     assert.equal(env.client.transcript.length, before);
   });
 

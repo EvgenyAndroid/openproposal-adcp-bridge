@@ -15,7 +15,8 @@ export const SCHEMAS = join(ROOT, "reference_sources", "adcp-3-2", "static", "sc
 export const CTX = JSON.parse(readFileSync(join(ROOT, "tests", "fixtures", "profile", "context.json"), "utf8")) as BridgeContext;
 export const GOLDEN_YAML = readFileSync(join(ROOT, "tests", "fixtures", "profile", "golden-display-direct.yaml"), "utf8");
 export const NATIVE_SELLER_ID = "reg:fixture-native-seller";
-export const CLIENT_YAML = GOLDEN_YAML.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${NATIVE_SELLER_ID}"`);
+export const CLIENT_YAML = GOLDEN_YAML.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${NATIVE_SELLER_ID}"`)
+  .replaceAll("fixture-news", "fixture-native-news").replaceAll("24.00", "22.00"); // coherent with the native seller's catalog and CPM (R3-01)
 export const BRAND = { domain: "fixture-brand.example" };
 const now = () => CTX.evaluated_at;
 

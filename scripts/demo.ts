@@ -22,6 +22,10 @@ const BRAND = { domain: "fixture-brand.example" };
 const key = (s: string) => `demo-${s}-${"0".repeat(16)}`;
 const label = { evidence: "fixture", note: "Local demo on 127.0.0.1. Synthetic sellers; every hold and booking is simulated; no real inventory or spend. Tokens were random per run and are not recorded." };
 
+/** The Direction B client artifact, coherent with the native seller's catalog (property) and CPM, so the source-policy gate supports it (R3-01). */
+const clientArtifact = (sellerId: string) => GOLDEN.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${sellerId}"`)
+  .replaceAll("fixture-news", "fixture-native-news").replaceAll("24.00", "22.00");
+
 async function directionA() {
   const token = randomUUID();
   const { buyer: _b, brief_text: _t, evaluated_at: _e, ...context } = CTX;
@@ -76,7 +80,7 @@ async function directionB() {
     return out.body as any;
   };
   await call("GET", "/bridge/v1/capabilities");
-  const artifact = (await call("POST", "/bridge/v1/artifacts", { content_type: "application/yaml", content: GOLDEN.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${sellerId}"`) })).artifact_id;
+  const artifact = (await call("POST", "/bridge/v1/artifacts", { content_type: "application/yaml", content: clientArtifact(sellerId) })).artifact_id;
   await call("POST", "/bridge/v1/projections", { artifact_id: artifact });
   const created = await call("POST", "/bridge/v1/proposals", { artifact_id: artifact, brief: "Business decision-makers, US, Q4 awareness, fixed CPM." }, key("b-create"));
   const id = created.bridge_proposal_id;

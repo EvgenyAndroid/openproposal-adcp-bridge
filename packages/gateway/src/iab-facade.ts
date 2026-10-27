@@ -131,7 +131,7 @@ export class IabFacade {
     const scope = JSON.stringify([`iab-${kind}`, principal, String(body.idempotency_key)]);
     const { idempotency_key: _k, ...rest } = body;
     const fingerprint = createHash("sha256").update(jcs(rest)).digest("hex");
-    return { scope, claim: await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now()) };
+    return { scope, fingerprint, claim: await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now()) };
   }
 
   private key(principal: string, scope: string, step: string): string {
@@ -155,7 +155,7 @@ export class IabFacade {
 
   private async quote(who: Who, body: Record<string, any>): Promise<Reply> {
     if (!this.valid("QuoteRequest", body)) return err(400, "validation", "The body does not match the iab-agentic-primitives v0.5.1 QuoteRequest schema.");
-    const { scope, claim } = await this.claim("quote", who.principal, body);
+    const { scope, fingerprint, claim } = await this.claim("quote", who.principal, body);
     if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
     if (claim.kind === "replay") return { status: claim.status, body: claim.body };
     // New or still in flight: the workflow resumes from its durable record (R2-06). Every step has a downstream key
@@ -167,7 +167,11 @@ export class IabFacade {
       if (!(e instanceof ConcurrentChange)) throw e;
       reply = err(503, "contention", "Another request with this idempotency_key is working on the same quote; retry with the same key.");
     }
-    if (reply.status !== 503) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
+    // A completed reply is immutable (R3-02): if another attempt completed this key first, its reply stands.
+    if (reply.status !== 503 && !(await this.cfg.store.completeIdempotency(scope, reply.status, reply.body))) {
+      const now = await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now());
+      if (now.kind === "replay") return { status: now.status, body: now.body };
+    }
     return reply;
   }
 
@@ -211,13 +215,15 @@ export class IabFacade {
       rec = (await this.cfg.store.getProposal(id))!;
     }
     const last = rec.operations.length ? await this.cfg.store.getOperation(rec.operations.at(-1)!) : undefined;
+    // A step another attempt is still running is pending, never a refusal: a final 422 would be stored immutably.
+    if (last && UNSETTLED.includes(last.status)) return this.pending(last);
     if (last && last.status !== "CONFIRMED") return err(422, "validation", `The seller could not quote these terms (${last.command}: ${last.status}${last.post_condition_failures.length ? `: ${last.post_condition_failures.join(", ")}` : ""}).`);
 
     // Step 1: the seller's draft.
     if (rec.snapshots.length === 0) {
       const brief = `IAB PG quote request: product ${product.product_id} (${product.name}); ${body.impressions} guaranteed impressions; flight ${start} to ${end}; fixed CPM.`;
       const build: RequestBuild = { request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "request"), brief, brand: who.brand }, post_conditions: [], report: null as never };
-      const op = await this.cfg.api.dispatchOn(id, "request", "request_proposals", build, null);
+      const op = await this.cfg.api.dispatchOn(id, "request", "request_proposals", build, null, { profile_allow: IMPRESSIONS });
       if (UNSETTLED.includes(op.status)) return this.pending(op);
       if (op.status !== "CONFIRMED") return err(422, "validation", `The seller refused the request (${op.status}).`);
       rec = (await this.cfg.store.getProposal(id))!;
@@ -280,7 +286,7 @@ export class IabFacade {
     for (const f of ["audience_plan", "consent_context"]) {
       if (body[f] !== undefined && body[f] !== null) return unsupported(f, `$.${f}`, `${f} has no AdCP 3.2 counterpart the facade can enforce`);
     }
-    const { scope, claim } = await this.claim("deal", who.principal, body);
+    const { scope, fingerprint, claim } = await this.claim("deal", who.principal, body);
     if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
     if (claim.kind === "replay") return { status: claim.status, body: claim.body };
     // A claim still in flight is resumed: every step is keyed per (scope, step) and the record says how far it got.
@@ -291,7 +297,11 @@ export class IabFacade {
       if (!(e instanceof ConcurrentChange)) throw e;
       reply = err(503, "contention", "The quote is being changed by another request; retry with the same idempotency_key.");
     }
-    if (reply.status !== 503) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
+    // A completed reply is immutable (R3-02): if another attempt completed this key first, its reply stands.
+    if (reply.status !== 503 && !(await this.cfg.store.completeIdempotency(scope, reply.status, reply.body))) {
+      const now = await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now());
+      if (now.kind === "replay") return { status: now.status, body: now.body };
+    }
     return reply;
   }
 

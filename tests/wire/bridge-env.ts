@@ -12,7 +12,12 @@ import { MemoryStore, PgStore, startBridgeApi, type BridgeApiConfig, type Seller
 import { CTX, GOLDEN_YAML, SCHEMAS } from "../core/helpers.ts";
 
 export const SELLER_ID = "reg:fixture-native-seller";
-export const CLIENT_YAML = GOLDEN_YAML.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${SELLER_ID}"`);
+/**
+ * The Direction B client artifact: the golden offer, coherent with the native seller's verified catalog (its property and
+ * its fixed CPM), so the preview supports it (R3-01: execution now passes the same gate as the preview).
+ */
+export const CLIENT_YAML = GOLDEN_YAML.replace('seller_id:    "reg:fixture-seller"', `seller_id:    "${SELLER_ID}"`)
+  .replaceAll("fixture-news", "fixture-native-news").replaceAll("24.00", "22.00");
 export const BRIEF = "Business decision-makers, US, Q4 awareness, fixed CPM.";
 export const dirs: string[] = [];
 after(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });

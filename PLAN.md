@@ -57,4 +57,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 
 ## Final-sweep review (26 October 2026)
 
-Thirteen findings against 580d250, all fixed locally with regression tests on 27 October (D-40 to D-45, closure table in STATUS.md). Not pushed until the owner agrees.
+Thirteen findings against 580d250, all fixed with regression tests on 27 October (D-40 to D-45, closure table in STATUS.md).
+
+## Re-check (27 October 2026)
+
+Five bridge findings against b0378f8 (R3-01 to R3-05), fixed locally with regression tests (D-46 to D-50); not pushed until the owner agrees. The console findings went to the sales-agent session. Pairing the bridge with the owner's sandbox seller waits on a mapping decision (D-51).

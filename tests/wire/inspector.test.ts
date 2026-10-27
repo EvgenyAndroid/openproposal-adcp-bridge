@@ -22,7 +22,7 @@ describe("inspector scenarios", { skip: NO_ADCP }, () => {
   it("passes every observed check and labels everything as fixture evidence", () => {
     for (const s of run.scenarios) {
       assert.equal(s.evidence, "fixture (simulated)");
-      for (const c of s.checks) assert.ok(c.pass, `${s.id}: ${c.label}`);
+      for (const c of s.checks) assert.ok(c.pass, `${s.id}: ${c.label}; observed ${JSON.stringify(s.target.value).slice(0, 600)}`);
       for (const t of s.transcript) if (t.schema_valid !== undefined) assert.ok(t.schema_valid, `${s.id}: ${t.name}`);
     }
   });
