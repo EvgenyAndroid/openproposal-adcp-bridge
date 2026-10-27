@@ -89,8 +89,9 @@ h3::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
 .unknown { border-left: 3px solid var(--warm); background: var(--unk-soft); padding: 12px 16px; font-weight: 600; }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .checks li { display: flex; gap: 10px; align-items: baseline; }
-.pass, .fail { font: 700 10.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; }
-.pass { color: var(--ok); } .fail { color: var(--risk); }
+/* Solid pills: white on --ok is about 6:1 and on --risk about 6.2:1, so the result reads at a glance. */
+.pass, .fail { display: inline-block; min-width: 3.6em; padding: 4px 7px 3px; border-radius: 3px; text-align: center; color: #fff; font: 700 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+.pass { background: var(--ok); } .fail { background: var(--risk); }
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 900px) { .panels { grid-template-columns: minmax(0, 1fr); } }
 .panel { min-width: 0; } .panel.src pre { border-left: 3px solid var(--warm); } .panel.tgt pre { border-left: 3px solid var(--accent); }
