@@ -90,4 +90,39 @@ describe("D-52: opt-in budget_and_impressions mapping", { skip: NO_ADCP }, () =>
       assert.equal(acc.body.operation.status, "MANUAL_REVIEW_REQUIRED");
     } finally { await env.close(); }
   });
+
+  it("opted in: explicit seller format refs must match the client's formats (300x250 asked, 728x90 returned is refused)", async () => {
+    const env = await setup(SHAPE, OPT_IN);
+    try {
+      const id = (await create(env, "d52-fmt")).body.bridge_proposal_id;
+      env.client.transform.set("refine_proposals", (r) => {
+        const s = r.results[0].proposals[0];
+        s.commercial_terms.purchases[0].format_option_refs = [{ scope: "product", format_option_id: "display_728x90" }];
+        s.terms_digest = termsDigest(s.commercial_terms);
+        return r;
+      });
+      const rev = await cmd(env, id, { command: "revise", expected_revision: 1 }, k("d52-fmt-rev"));
+      assert.equal(rev.status, 422, JSON.stringify(rev.body.operation?.post_condition_failures));
+      assert.ok(rev.body.operation.post_condition_failures.includes("intent.terms"));
+      const fin = await cmd(env, id, { command: "finalize", expected_revision: 1 }, k("d52-fmt-fin"));
+      assert.equal(fin.status, 422);
+      assert.equal(env.seller.effects.filter((e) => e.kind === "simulated_inventory_hold").length, 0);
+      assert.equal(env.buys(), 0);
+    } finally { await env.close(); }
+  });
+
+  it("opted in: explicit seller format refs equal to the client's formats are accepted", async () => {
+    const env = await setup(SHAPE, OPT_IN);
+    try {
+      const id = (await create(env, "d52-fmt-ok")).body.bridge_proposal_id;
+      env.client.transform.set("refine_proposals", (r) => {
+        const s = r.results[0].proposals[0];
+        s.commercial_terms.purchases[0].format_option_refs = [{ scope: "product", format_option_id: "display_300x250" }];
+        s.terms_digest = termsDigest(s.commercial_terms);
+        return r;
+      });
+      const rev = await cmd(env, id, { command: "revise", expected_revision: 1 }, k("d52-fmt-ok-rev"));
+      assert.equal(rev.status, 200, JSON.stringify(rev.body.operation?.post_condition_failures));
+    } finally { await env.close(); }
+  });
 });

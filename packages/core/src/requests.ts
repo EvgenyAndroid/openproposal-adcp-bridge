@@ -267,10 +267,13 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
         break;
       }
       case "intent.terms": {
-        // D-52: with formats_by_product the connector's verified product enforces formats, so they are not compared.
+        // D-52: with formats_by_product, a purchase that names no format refs is covered by the connector's verified
+        // product. A purchase that does name refs must match the client's formats exactly, as without the opt-in.
         const exp = { ...(c.expected as Record<string, unknown>) };
         const got = intentTerms(snapshot);
-        if (exp.formats_by_product === true) { delete exp.formats_by_product; delete exp.format_option_refs; delete got.format_option_refs; }
+        const byProduct = exp.formats_by_product === true && !("format_option_refs" in (purchases[0] ?? {}));
+        delete exp.formats_by_product;
+        if (byProduct) { delete exp.format_option_refs; delete got.format_option_refs; }
         if (jcs(got) !== jcs(exp)) failed.push(c.id);
         break;
       }

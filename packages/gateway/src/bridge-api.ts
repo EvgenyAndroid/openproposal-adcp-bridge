@@ -12,6 +12,7 @@ import {
   buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, compatibilityReport, intentTerms,
   evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
+import { InvalidRequestError } from "@nfa-op-adcp/adcp-binding";
 import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { TERMINAL, type BridgeProposalRecord, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
 
@@ -279,6 +280,8 @@ export class BridgeApi {
       if (response.status === "submitted" && response.task_id) return { status: "RECONCILING", response };
       return { status: response.status === "failed" ? "REJECTED_BY_UPSTREAM" : "CONFIRMED", response };
     } catch (e) {
+      // The client refused the request against the 3.2.7 schema before sending: a definite refusal, not an unknown.
+      if (e instanceof InvalidRequestError) return { status: "REJECTED_PRE_DISPATCH", response: { request_error: e.message } };
       // elapsed_ms: diagnostics for the load flake, so a timeout can be told apart from a transport failure.
       return { status: "OUTCOME_UNKNOWN", response: { transport_error: (e as Error).message, elapsed_ms: Date.now() - started, timeout_ms: ms } };
     } finally {
@@ -548,8 +551,8 @@ export class BridgeApi {
     }
     const why = pastWindow ? "past the declared replay window, so not resent" : "IDEMPOTENCY_EXPIRED";
     if (op.command === "accept") {
-      const look = await this.send("get_media_buys", {});
-      const buys = ((look.response?.media_buys ?? []) as Record<string, any>[]).filter((b) => b.accepted_proposal_id === op.request?.proposal_id);
+      const look = await this.findAcceptedBuys(String(op.request?.proposal_id));
+      const buys = look.buys;
       if (look.status === "CONFIRMED" && buys.length === 1) {
         const b = buys[0]!;
         const evidence = { status: b.status, media_buy_id: b.media_buy_id, revision: b.revision, confirmed_at: b.confirmed_at, accepted_proposal: b.accepted_proposal, packages: b.packages };
@@ -558,6 +561,28 @@ export class BridgeApi {
       return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${why}; ${buys.length} matching media buys; absence does not prove failure` });
     }
     return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", lastAnswer, { strategy: pastWindow ? "none" : "exact_replay", result: `${why}; AdCP 3.2 has no read-back for ${op.command}` });
+  }
+
+  /**
+   * The natural-key read-back for an acceptance: every media buy whose accepted_proposal_id is this proposal. The id
+   * the acceptance would have returned may be lost with it, so the lookup lists buys in every status (3.2.7 defaults
+   * status_filter to ["active"], which would miss a buy pending creatives) and follows cursors, up to a bound.
+   */
+  private async findAcceptedBuys(proposalId: string): Promise<{ status: OperationStatus; response: Record<string, unknown> | null; buys: Record<string, any>[] }> {
+    const statuses = ["pending_creatives", "pending_start", "active", "paused", "completed", "rejected", "canceled"];
+    const buys: Record<string, any>[] = [];
+    let cursor: string | undefined;
+    let last: { status: OperationStatus; response: Record<string, unknown> | null } = { status: "OUTCOME_UNKNOWN", response: null };
+    for (let page = 0; page < 20; page++) {
+      last = await this.send("get_media_buys", { adcp_version: "3.2", status_filter: statuses, pagination: { max_results: 100, ...(cursor ? { cursor } : {}) } });
+      if (last.status !== "CONFIRMED") return { ...last, buys };
+      buys.push(...((last.response?.media_buys ?? []) as Record<string, any>[]).filter((b) => b.accepted_proposal_id === proposalId));
+      const pg = (last.response?.pagination ?? {}) as { has_more?: boolean; cursor?: string };
+      if (!pg.has_more || !pg.cursor) return { ...last, buys };
+      cursor = pg.cursor;
+    }
+    // More than 20 pages: report what was seen; absence still does not prove failure.
+    return { ...last, buys };
   }
 
   /** True when the first send may be older than the seller's declared replay window, less the 60 s skew allowance. */

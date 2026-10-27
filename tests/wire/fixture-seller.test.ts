@@ -74,12 +74,18 @@ describe("fixture seller over MCP (AdCP 3.2.7)", { skip: NO_ADCP }, () => {
   });
 
   it("returns a schema-shaped VALIDATION_ERROR with RFC 6901 issues", async () => {
-    const r = await client.call("request_proposals", { adcp_version: "3.2", brief: "No key.", brand: BRAND });
-    const err = r.adcp_error as any;
-    assert.equal(err.code, "VALIDATION_ERROR");
-    assert.equal(err.recovery, "correctable");
-    assert.ok(err.issues.some((i: any) => i.pointer === "/idempotency_key"));
-    assert.ok(client.transcript.at(-1)!.response_schema_valid);
+    const bad = { adcp_version: "3.2", brief: "No key.", brand: BRAND };
+    // The strict client refuses it before sending; a lenient client sends it so the seller's answer can be checked.
+    await assert.rejects(client.call("request_proposals", bad), /not sent/);
+    const lenient = await new AdcpClient(server.url, token, SCHEMAS, { strict: false }).connect();
+    try {
+      const r = await lenient.call("request_proposals", bad);
+      const err = r.adcp_error as any;
+      assert.equal(err.code, "VALIDATION_ERROR");
+      assert.equal(err.recovery, "correctable");
+      assert.ok(err.issues.some((i: any) => i.pointer === "/idempotency_key"));
+      assert.ok(lenient.transcript.at(-1)!.response_schema_valid);
+    } finally { await lenient.close(); }
   });
 
   it("negotiates the version: another major is refused, a higher 3.x release is served as 3.2 (N-11)", async () => {

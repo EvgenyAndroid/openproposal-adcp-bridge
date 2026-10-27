@@ -162,11 +162,14 @@ export interface WireEntry {
 
 /** A response that fails the pinned 3.2.7 schema. Recorded in the transcript, never returned as data (R2-01). */
 export class InvalidResponseError extends Error {}
+/** A request that fails the pinned 3.2.7 request schema. Refused before sending: nothing reaches the seller. */
+export class InvalidRequestError extends Error {}
 
 /**
  * An AdCP MCP client: real tools/call over Streamable HTTP; returns structuredContent, validated client-side too.
- * Strict by default: a schema-invalid response throws InvalidResponseError, so no caller can act on it. A caller that
- * must report invalid responses rather than act on them (the qualification runner) passes `{ strict: false }`.
+ * Strict by default: a schema-invalid request throws InvalidRequestError before it is sent, and a schema-invalid
+ * response throws InvalidResponseError, so no caller can act on it. A caller that must send or report invalid
+ * messages rather than act on them (the qualification runner) passes `{ strict: false }`.
  */
 export class AdcpClient {
   private client: Client | undefined;
@@ -198,6 +201,11 @@ export class AdcpClient {
 
   async call(tool: string, args: AdcpBody): Promise<AdcpBody> {
     if (!this.client) throw new Error("not connected");
+    const ids = TOOL_SCHEMAS[tool];
+    if (this.strict) {
+      const issues = ids ? validationIssues(this.schemas.validator(ids.request), args) : [{ pointer: "", message: "unknown tool" }];
+      if (issues.length) throw new InvalidRequestError(`${tool} request fails the AdCP 3.2.7 schema; not sent: ${issues.slice(0, 3).map((i) => `${i.pointer || "/"} ${i.message}`).join("; ")}`);
+    }
     let res;
     try {
       res = await this.client.callTool({ name: tool, arguments: args });
@@ -208,7 +216,6 @@ export class AdcpClient {
       throw new Error(`${tool}: ${(e as Error).message}${c ? ` (cause: ${c.code ?? ""}${c.code && c.message ? " " : ""}${c.message ?? ""})` : ""}`, { cause: e });
     }
     const body = (res.structuredContent ?? {}) as AdcpBody;
-    const ids = TOOL_SCHEMAS[tool];
     const isError = body.status === "failed" && "adcp_error" in body;
     const valid = ids ? validationIssues(this.schemas.validator(isError ? ENVELOPE : ids.response), body).length === 0 : false;
     this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid });

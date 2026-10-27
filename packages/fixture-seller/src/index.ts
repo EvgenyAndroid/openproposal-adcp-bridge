@@ -36,6 +36,8 @@ export interface FixtureSellerConfig {
    * format_option_refs (formats are the product's). Off by default.
    */
   budget_and_impressions?: boolean;
+  /** Cap get_media_buys pages at this many buys, whatever the caller asks for (tests pagination). */
+  page_size_cap?: number;
 }
 
 /** floor(budget x 1000 / cpm) in exact cents, as the owner's sandbox seller rounds (proposals.js buildTerms). */
@@ -312,9 +314,15 @@ export class FixtureSeller {
     const acct = this.account(ctx);
     if (!acct) return adcpError("PERMISSION_DENIED", "Unknown agent.", "terminal");
     const wanted = args.media_buy_ids as string[] | undefined;
-    const media_buys = [...this.mediaBuys.values()]
+    // 3.2.7: without media_buy_ids, list the buys matching status_filter, which defaults to ["active"], paginated.
+    const statuses = wanted ? undefined : ([] as string[]).concat((args.status_filter as string | string[] | undefined) ?? ["active"]);
+    const page = (args.pagination ?? {}) as { max_results?: number; cursor?: string };
+    const all = [...this.mediaBuys.values()]
       .filter((r) => (r.accepted_proposal as Proposal).commercial_terms.brand.domain === acct.brand_domain)
       .filter((r) => !wanted || wanted.includes(String(r.media_buy_id)))
+      .filter((r) => !statuses || statuses.includes(String(r.media_buy_status)));
+    const start = Number(page.cursor ?? 0), size = Math.min(page.max_results ?? 50, this.cfg.page_size_cap ?? Infinity);
+    const media_buys = all.slice(start, start + size)
       .map((r) => {
         const p = r.accepted_proposal as Proposal;
         return {
@@ -325,7 +333,8 @@ export class FixtureSeller {
           packages: (r.purchase_bindings as AdcpBody[]).map((b) => ({ package_id: b.package_id, product_id: b.product_id })),
         };
       });
-    return { status: "completed", media_buys };
+    const more = start + size < all.length;
+    return { status: "completed", media_buys, pagination: { has_more: more, total_count: all.length, ...(more ? { cursor: String(start + size) } : {}) } };
   };
 
   /** Simulate the declared replay window passing: later resends of these keys are refused, never re-executed. */

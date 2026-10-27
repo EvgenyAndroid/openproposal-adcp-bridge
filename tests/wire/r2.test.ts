@@ -246,10 +246,21 @@ describe("R2-01: a schema-invalid seller response is never acted on", { skip: NO
     const client = new AdcpClient("http://127.0.0.1:9/mcp", "unused", SCHEMAS);
     // Stand in for the MCP transport: a finalize answer missing its required `results`.
     (client as any).client = { callTool: async () => ({ structuredContent: { status: "completed", adcp_version: "3.2" } }) };
-    await assert.rejects(client.call("refine_proposals", { adcp_version: "3.2", idempotency_key: "k".repeat(16), refinements: [] }), InvalidResponseError);
+    const valid = { adcp_version: "3.2", idempotency_key: "k".repeat(16), refinements: [{ proposal_id: "p1", action: "finalize" }] };
+    await assert.rejects(client.call("refine_proposals", valid), InvalidResponseError);
     assert.equal(client.transcript.at(-1)?.response_schema_valid, false);
     const lenient = new AdcpClient("http://127.0.0.1:9/mcp", "unused", SCHEMAS, { strict: false });
     (lenient as any).client = (client as any).client;
     assert.deepEqual(await lenient.call("refine_proposals", {}), { status: "completed", adcp_version: "3.2" });
+  });
+  it("the strict client refuses a schema-invalid request before sending it (nothing reaches the transport or the transcript)", async () => {
+    const { InvalidRequestError } = await import("@nfa-op-adcp/adcp-binding");
+    const client = new AdcpClient("http://127.0.0.1:9/mcp", "unused", SCHEMAS);
+    let sent = 0;
+    (client as any).client = { callTool: async () => { sent++; return { structuredContent: {} }; } };
+    // get_products without its required buying_mode (second-pass review of 86284ec).
+    await assert.rejects(client.call("get_products", { adcp_version: "3.2", brief: "x" }), (e: Error) => e instanceof InvalidRequestError && /buying_mode/.test(e.message));
+    assert.equal(sent, 0);
+    assert.equal(client.transcript.length, 0);
   });
 });

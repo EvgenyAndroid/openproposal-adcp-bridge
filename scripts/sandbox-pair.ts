@@ -25,7 +25,7 @@ const run = randomBytes(4).toString("hex");
 const now = () => new Date().toISOString();
 const fail = (msg: string): never => { throw new Error(msg); };
 
-const client = await new AdcpClient(ENDPOINT, SANDBOX_KEY, SCHEMAS).connect(); // strict: a schema-invalid answer throws
+const client = await new AdcpClient(ENDPOINT, SANDBOX_KEY, SCHEMAS).connect(); // strict: a schema-invalid request or answer throws
 try {
   const caps = (await client.call("get_adcp_capabilities", { adcp_version: "3.2" })) as any;
   if (caps.adcp_version !== "3.2") fail(`the sandbox did not serve 3.2 (${String(caps.adcp_version)})`);
@@ -33,7 +33,7 @@ try {
   // Discover the product this seller proposes for the brief (its curation is deterministic per brief).
   const probe = (await client.call("request_proposals", { adcp_version: "3.2", adcp_major_version: 3, idempotency_key: `nfa-pair-probe-${run}`, brief: BRIEF, brand: BRAND })) as any;
   const p0 = probe.proposals?.[0]?.commercial_terms?.purchases?.[0] ?? fail("no draft from the probe");
-  const products = ((await client.call("get_products", { adcp_version: "3.2", brief: BRIEF })) as any).products as any[];
+  const products = ((await client.call("get_products", { adcp_version: "3.2", buying_mode: "brief", brief: BRIEF })) as any).products as any[];
   const product = products.find((p) => p.product_id === p0.product_id) ?? fail(`product ${p0.product_id} is not in get_products`);
   const cpm: number = p0.pricing.fixed_price;
   const formats: string[] = (product.format_ids ?? []).map((f: any) => `display/${String(f.id).replace(/^display_/, "")}`);
@@ -128,6 +128,7 @@ selections: {}
     const readBackIssues = validationIssues(schemaSet(SCHEMAS).validator("/schemas/media-buy/get-media-buys-response.json"), readBack);
     const buy = (readBack.media_buys ?? []).find((b: any) => b.accepted_proposal_id === accepted.proposal_id);
     const t = accepted.commercial_terms, pu = t.purchases[0];
+    const viewExt = final.body.view?.projection?.line_items?.[0]?.ext?.nfa_op_adcp;
     const checks = {
       state_accepted: final.body.state === "accepted",
       budget_equals_commitment: t.total_budget.amount === Number(amount) && pu.budget === Number(amount),
@@ -138,17 +139,21 @@ selections: {}
       seller_read_back: !!buy && buy.media_buy_id === mediaBuyId && buy.accepted_proposal_terms_digest === accepted.terms_digest,
       read_back_schema_valid: readBackIssues.length === 0,
       every_response_schema_valid: client.transcript.every((e) => e.response_schema_valid),
-      view_extension: JSON.stringify(final.body.view?.projection?.line_items?.[0]?.ext ?? null),
+      // The OpenProposal view must carry the verified seller terms as the declared extension, field by field.
+      view_budget: viewExt?.purchase_budget === Number(amount),
+      view_impressions: viewExt?.impressions === pu.impressions,
+      view_rounding: viewExt?.impressions_rounding === "floor(budget x 1000 / cpm)",
+      view_delivery_type: viewExt?.delivery_type === product.delivery_type && product.delivery_type === "non_guaranteed",
     };
-    const findings = readBackIssues.length ? [{ tool: "get_media_buys", issues: readBackIssues, effect: "The bridge's strict client refuses this answer, so reconciliation by read-back cannot confirm an acceptance against this seller; a lost acceptance would go to manual review." }] : [];
-    console.log(JSON.stringify({ media_buy_id: mediaBuyId, product: product.product_id, checks, findings }, null, 1));
+    const findings = readBackIssues.length ? [{ tool: "get_media_buys", issues: readBackIssues, effect: "Exact replay can still recover a lost acceptance within the seller's replay window. Past that window, the bridge's strict client refuses this answer, so the read-back fallback cannot confirm the acceptance and it goes to manual review." }] : [];
+    console.log(JSON.stringify({ media_buy_id: mediaBuyId, product: product.product_id, checks, view_extension: viewExt ?? null, findings }, null, 1));
     writeFileSync(join(ROOT, "docs", "transcripts", "sandbox-live.json"), JSON.stringify({
       evidence: "owner_sandbox",
       note: "Live run against the owner's sandbox seller (sandbox.sell.nofluffadvisory.com) on the owner's instruction. Sandbox only: nothing delivers or bills. Owner-operated, independently implemented from the bridge; not a third-party partner. The bearer was a public sandbox handle; the Bridge API token was random per run and is not recorded.",
-      ran_at: now(), endpoint: ENDPOINT, seller_terms: "budget_and_impressions", product: product.product_id, media_buy_id: mediaBuyId, checks, findings,
+      ran_at: now(), endpoint: ENDPOINT, seller_terms: "budget_and_impressions", product: product.product_id, media_buy_id: mediaBuyId, checks, view_extension: viewExt ?? null, findings,
       bridge_api: http, seller_wire: client.transcript, read_back: { request: { media_buy_ids: [mediaBuyId] }, response: readBack, schema_issues: readBackIssues },
     }, null, 2) + "\n");
-    if (Object.entries(checks).some(([k, v]) => k !== "view_extension" && v !== true)) process.exitCode = 1;
+    if (Object.values(checks).some((v) => v !== true)) process.exitCode = 1;
   } finally {
     await api.close();
   }

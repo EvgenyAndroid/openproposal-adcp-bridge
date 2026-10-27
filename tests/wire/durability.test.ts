@@ -197,6 +197,26 @@ describe("timeouts and the reconciliation chain", { skip: NO_ADCP }, () => {
     }
   });
 
+  it("past the replay window, finds a pending-creatives buy on a later page (all statuses, cursor pagination)", async () => {
+    const env = await setup({ page_size_cap: 1 });
+    try {
+      await env.call("POST", `/bridge/v1/proposals/${await env.committed("page-other")}/commands`, accept, k("page-other-accept")); // an earlier buy
+      const id = await env.committed("page-target");
+      env.client.lose.add("accept_proposal");
+      const lost = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accept, k("page-target-accept"));
+      env.seller.expireReplays();
+      const rec = await env.call("POST", `/bridge/v1/operations/${lost.body.operation.operation_id}/reconcile`, {}, k("page-target-rec"));
+      assert.equal(rec.status, 200, JSON.stringify(rec.body.operation?.reconciliation ?? rec.body));
+      assert.equal(rec.body.state, "accepted");
+      const lists = env.client.inner.transcript.filter((e) => e.tool === "get_media_buys");
+      assert.ok(lists.length >= 2, "followed the cursor");
+      assert.ok(lists.every((e) => Array.isArray((e.request as any).status_filter) && (e.request as any).status_filter.includes("pending_creatives")));
+      assert.equal(env.buys(), 2);
+    } finally {
+      await env.close();
+    }
+  });
+
   it("sends what cannot be determined to manual review, and lets an operator resolve it", async () => {
     const env = await setup();
     try {
