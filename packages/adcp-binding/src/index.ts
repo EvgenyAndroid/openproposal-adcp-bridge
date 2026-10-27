@@ -159,7 +159,14 @@ export interface WireEntry {
   response_schema_valid: boolean;
 }
 
-/** An AdCP MCP client: real tools/call over Streamable HTTP; returns structuredContent, validated client-side too. */
+/** A response that fails the pinned 3.2.7 schema. Recorded in the transcript, never returned as data (R2-01). */
+export class InvalidResponseError extends Error {}
+
+/**
+ * An AdCP MCP client: real tools/call over Streamable HTTP; returns structuredContent, validated client-side too.
+ * Strict by default: a schema-invalid response throws InvalidResponseError, so no caller can act on it. A caller that
+ * must report invalid responses rather than act on them (the qualification runner) passes `{ strict: false }`.
+ */
 export class AdcpClient {
   private client: Client | undefined;
   private readonly schemas: SchemaSet;
@@ -167,10 +174,13 @@ export class AdcpClient {
   private readonly token: string;
   readonly transcript: WireEntry[] = [];
 
-  constructor(url: string, token: string, schemaDir: string) {
+  private readonly strict: boolean;
+
+  constructor(url: string, token: string, schemaDir: string, opts: { strict?: boolean } = {}) {
     this.url = url;
     this.token = token;
     this.schemas = schemaSet(schemaDir);
+    this.strict = opts.strict ?? true;
   }
 
   async connect(): Promise<this> {
@@ -193,6 +203,7 @@ export class AdcpClient {
     const isError = body.status === "failed" && "adcp_error" in body;
     const valid = ids ? validationIssues(this.schemas.validator(isError ? ENVELOPE : ids.response), body).length === 0 : false;
     this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid });
+    if (this.strict && !valid) throw new InvalidResponseError(`${tool} response fails the AdCP 3.2.7 schema; it is not acted on`);
     return body;
   }
 

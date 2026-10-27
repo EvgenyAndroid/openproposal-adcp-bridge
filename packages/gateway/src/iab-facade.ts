@@ -15,7 +15,7 @@ import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { capabilityChecks, downstreamKey, jcs, type PostCondition, type RequestBuild } from "@nfa-op-adcp/core";
 import type { BridgeContext } from "@nfa-op-adcp/profile";
-import { SimulatedCrash, type BridgeApi } from "./bridge-api.ts";
+import { ConcurrentChange, SimulatedCrash, type BridgeApi } from "./bridge-api.ts";
 import type { BridgeProposalRecord, OperationRecord, Store } from "./store.ts";
 
 export interface IabFacadeConfig {
@@ -27,14 +27,17 @@ export interface IabFacadeConfig {
   /** Facade API key -> AdCP principal. Keys are generated at startup; never stored in the repository. */
   keys: Map<string, { principal: string; account: { account_id: string }; brand: { domain: string } }>;
   seller: { seller_id: string; endpoint: string; organization_id: string };
-  /** The connector's verified catalog: IAB product id = AdCP product id. */
-  products: { product_id: string; name: string; description?: string }[];
+  /** The connector's verified catalog: IAB product id = AdCP product id, with the seller's declared delivery type. */
+  products: { product_id: string; name: string; description?: string; delivery_type: "guaranteed" | "non_guaranteed" }[];
   /** Connector configuration: the UTC offset IAB date-only flights are read in (D-10 forbids guessing). */
   flight_utc_offset: string;
   context: Pick<BridgeContext, "seller_capabilities">;
 }
 
 type Reply = { status: number; body: unknown };
+type Who = { principal: string; account: { account_id: string }; brand: { domain: string } };
+/** The one binding term outside the spend-only profile that the facade verifies itself (R2-05). */
+const IMPRESSIONS = ["/commercial_terms/purchases/0/impressions"];
 const err = (status: number, error: string, message: string, unsupported: { capability: string; path: string; reason: string }[] = []): Reply =>
   ({ status, body: { detail: { error, message, unsupported } } });
 const unsupported = (capability: string, path: string, reason: string) => err(400, "unsupported_capability", reason, [{ capability, path, reason }]);
@@ -118,7 +121,7 @@ export class IabFacade {
     const limit = Math.min(500, Math.max(1, Number(q.get("limit") ?? 100) || 100)), offset = Math.max(0, Number(q.get("offset") ?? 0) || 0);
     const all = this.cfg.products.map((p) => ({
       product_id: p.product_id, seller_organization_id: this.cfg.seller.organization_id, name: p.name, ...(p.description ? { description: p.description } : {}),
-      delivery_type: "Guaranteed", pricing_model: "cpm", pricing_type: "fixed",
+      delivery_type: p.delivery_type === "guaranteed" ? "Guaranteed" : "PMP", pricing_model: "cpm", pricing_type: "fixed",
     }));
     return { status: 200, body: { products: all.slice(offset, offset + limit), total_count: all.length, limit, offset } };
   }
@@ -144,21 +147,31 @@ export class IabFacade {
   }
 
   private pending(op: OperationRecord): Reply {
+    if (op.status === "MANUAL_REVIEW_REQUIRED") {
+      return err(503, "contention", `The seller's answer to ${op.command} did not match the quote (${op.post_condition_failures.join(", ")}); an operator is reviewing what the seller holds. Nothing is booked by the facade until that is resolved.`);
+    }
     return err(503, "contention", `The seller's answer to ${op.command} is not settled yet (${op.status}); retry with the same idempotency_key.`);
   }
 
-  private async quote(who: { principal: string; account: { account_id: string }; brand: { domain: string } }, body: Record<string, any>): Promise<Reply> {
+  private async quote(who: Who, body: Record<string, any>): Promise<Reply> {
     if (!this.valid("QuoteRequest", body)) return err(400, "validation", "The body does not match the iab-agentic-primitives v0.5.1 QuoteRequest schema.");
     const { scope, claim } = await this.claim("quote", who.principal, body);
     if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
     if (claim.kind === "replay") return { status: claim.status, body: claim.body };
-    if (claim.kind === "in_flight") return err(503, "contention", "The first request with this idempotency_key has not finished; retry later.");
-    const reply = await this.quoteNew(who, body, scope);
+    // New or still in flight: the workflow resumes from its durable record (R2-06). Every step has a downstream key
+    // derived from (scope, step), so a resumed step replays at the seller instead of executing again.
+    let reply: Reply;
+    try {
+      reply = await this.quoteResume(who, body, scope);
+    } catch (e) {
+      if (!(e instanceof ConcurrentChange)) throw e;
+      reply = err(503, "contention", "Another request with this idempotency_key is working on the same quote; retry with the same key.");
+    }
     if (reply.status !== 503) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
     return reply;
   }
 
-  private async quoteNew(who: { principal: string; account: { account_id: string }; brand: { domain: string } }, body: Record<string, any>, scope: string): Promise<Reply> {
+  private async quoteResume(who: Who, body: Record<string, any>, scope: string): Promise<Reply> {
     // Refuse what cannot be carried, field by field; nothing is silently dropped (D-37).
     if (body.deal_type !== "PG") return unsupported("deal_type", "$.deal_type", `deal_type ${String(body.deal_type)} is not offered: an AdCP 3.2 accepted proposal is a guaranteed media buy, so only PG maps.`);
     if ((body.media_type ?? "digital") !== "digital") return unsupported("media_type", "$.media_type", `${String(body.media_type)} is not a supported media_type`);
@@ -175,19 +188,41 @@ export class IabFacade {
     if (!product) return err(404, "not_found", "Unknown product_id.");
     const cap = this.capability(["request_proposals", "refine_proposals", "accept_proposal"]);
     if (cap) return cap;
+    // R2-05: PG promises guaranteed impressions. Only a guaranteed-delivery product of a seller that contracts an
+    // impression volume (the 3.2.7 `impressions` refinement dimension) can back that; budget / CPM arithmetic cannot.
+    if (product.delivery_type !== "guaranteed" || !(this.cfg.context.seller_capabilities?.supported_dimensions ?? []).includes("impressions")) {
+      return unsupported("deal_type", "$.deal_type", "PG needs a seller-contracted impression volume on a guaranteed-delivery product; this seller or product does not offer one, so no guaranteed quote is issued.");
+    }
     const start = `${body.flight_start}T00:00:00${this.cfg.flight_utc_offset}`, end = `${body.flight_end}T23:59:59${this.cfg.flight_utc_offset}`;
+    const id = `qt_${createHash("sha256").update(scope).digest("hex").slice(0, 20)}`;
 
-    const rec: BridgeProposalRecord = {
-      bridge_proposal_id: `qt_${createHash("sha256").update(scope).digest("hex").slice(0, 20)}`, principal: who.principal, artifact_id: "iab-quote-request",
-      seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ext: { iab: { request: body } },
-    };
-    await this.cfg.store.insertProposal(rec);
-    const brief = `IAB PG quote request: product ${product.product_id} (${product.name}); ${body.impressions} guaranteed impressions; flight ${start} to ${end}; fixed CPM.`;
-    const reqBuild: RequestBuild = { request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "request"), brief, brand: who.brand }, post_conditions: [], report: null as never };
-    const r1 = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "request", "request_proposals", reqBuild, null);
-    if (UNSETTLED.includes(r1.status)) return this.pending(r1);
-    if (r1.status !== "CONFIRMED") return err(422, "validation", `The seller refused the request (${r1.status}).`);
-    const draft = ((await this.cfg.store.getProposal(rec.bridge_proposal_id))!.snapshots.at(-1) ?? {}) as Record<string, any>;
+    // Step 0: the durable record (deterministic id), created once.
+    let rec = await this.cfg.store.getProposal(id);
+    if (!rec) {
+      rec = { bridge_proposal_id: id, principal: who.principal, artifact_id: "iab-quote-request", seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ext: { iab: { request: body } } };
+      try { await this.cfg.store.insertProposal(rec); } catch { throw new ConcurrentChange(`quote ${id} was created concurrently`); }
+    }
+    const iab = rec.ext?.iab as Record<string, any> | undefined;
+    if (iab?.quote) return { status: 200, body: iab.quote };
+    // An unsettled step from an earlier attempt is settled first (sent if never sent, otherwise reconciled).
+    if (rec.pending_operation) {
+      const op = await this.cfg.api.settleOperation(rec.pending_operation);
+      if (UNSETTLED.includes(op.status)) return this.pending(op);
+      rec = (await this.cfg.store.getProposal(id))!;
+    }
+    const last = rec.operations.length ? await this.cfg.store.getOperation(rec.operations.at(-1)!) : undefined;
+    if (last && last.status !== "CONFIRMED") return err(422, "validation", `The seller could not quote these terms (${last.command}: ${last.status}${last.post_condition_failures.length ? `: ${last.post_condition_failures.join(", ")}` : ""}).`);
+
+    // Step 1: the seller's draft.
+    if (rec.snapshots.length === 0) {
+      const brief = `IAB PG quote request: product ${product.product_id} (${product.name}); ${body.impressions} guaranteed impressions; flight ${start} to ${end}; fixed CPM.`;
+      const build: RequestBuild = { request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "request"), brief, brand: who.brand }, post_conditions: [], report: null as never };
+      const op = await this.cfg.api.dispatchOn(id, "request", "request_proposals", build, null);
+      if (UNSETTLED.includes(op.status)) return this.pending(op);
+      if (op.status !== "CONFIRMED") return err(422, "validation", `The seller refused the request (${op.status}).`);
+      rec = (await this.cfg.store.getProposal(id))!;
+    }
+    const draft = rec.snapshots[0] as Record<string, any>;
     const purchases = (draft.commercial_terms?.purchases ?? []) as Record<string, any>[];
     const pricing = purchases[0]?.pricing ?? {};
     if (purchases.length !== 1 || purchases[0]!.product_id !== product.product_id || pricing.pricing_model !== "cpm" || typeof pricing.fixed_price !== "number") {
@@ -199,33 +234,45 @@ export class IabFacade {
     const amount = budgetFor(body.impressions, cpm);
     if (amount === undefined) return unsupported("impressions", "$.impressions", "impressions x CPM / 1000 is not an exact amount; choose a multiple that is.");
 
-    const post: PostCondition[] = [
+    // Step 2: revise to the exact budget, flight and contracted volume.
+    if (rec.snapshots.length === 1) {
+      const build: RequestBuild = {
+        request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "revise"), refinements: [{ proposal_id: draft.proposal_id, action: "revise", constraints: { total_budget: { min: amount, max: amount, currency: "USD" }, flight: { start_no_later_than: start, end_no_earlier_than: end }, impressions: { min: body.impressions } } }] },
+        post_conditions: this.quotePost(amount, start, end, product.product_id, pricing.fixed_price, body.impressions), report: null as never,
+      };
+      const op = await this.cfg.api.dispatchOn(id, "revise", "refine_proposals", build, String(draft.terms_digest), { profile_allow: IMPRESSIONS });
+      if (UNSETTLED.includes(op.status)) return this.pending(op);
+      if (op.status !== "CONFIRMED") return err(422, "validation", `The seller could not meet the quote terms (${op.status}${op.post_condition_failures.length ? `: ${op.post_condition_failures.join(", ")}` : ""}).`);
+      rec = (await this.cfg.store.getProposal(id))!;
+    }
+
+    // Step 3: the quote, persisted once; a retry returns exactly this.
+    const revised = rec.snapshots.at(-1) as Record<string, any>;
+    const money = { amount_micros: Number(cpm), currency: "USD" };
+    const quote = {
+      quote_id: id, status: "available", deal_type: "PG", media_type: "digital",
+      product: { product_id: product.product_id, name: product.name },
+      pricing: { base_cpm: money, final_cpm: money, pricing_model: "cpm", pricing_type: "fixed", rationale: "Fixed CPM from the AdCP seller's proposal. target_cpm is advisory and was not sent." },
+      terms: { impressions: revised.commercial_terms.purchases[0].impressions, flight_start: body.flight_start, flight_end: body.flight_end, guaranteed: true },
+      seller_id: this.cfg.seller.seller_id, created_at: this.cfg.now(), expires_at: revised.expires_at,
+    };
+    const reply = { quote, x_nfa_op_adcp: { adcp_proposal_id: revised.proposal_id, terms_digest: revised.terms_digest, total_budget: amount, contracted_impressions: body.impressions, flight: { start, end }, evidence: "fixture" } };
+    if (!(await this.cfg.store.replaceProposal({ ...rec, ext: { iab: { request: body, quote: reply, quote_post: this.quotePost(amount, start, end, product.product_id, pricing.fixed_price, body.impressions) } } }, rec.revision))) {
+      throw new ConcurrentChange(`quote ${id} changed concurrently`);
+    }
+    return { status: 200, body: reply };
+  }
+
+  /** What every snapshot of a PG quote must keep, from the revise through finalize and acceptance (R2-05). */
+  private quotePost(amount: number, start: string, end: string, productId: string, cpm: number, impressions: number): PostCondition[] {
+    return [
       { id: "revise.total_budget", pointer: "/commercial_terms/total_budget", expected: { amount, currency: "USD" }, why: "impressions x CPM / 1000" },
       { id: "revise.flight_exact", pointer: "/commercial_terms/purchases/0", expected: { start_time: start, end_time: end }, why: "the quoted flight" },
       { id: "revise.single_fixed_cpm", pointer: "/commercial_terms/purchases", expected: "one fixed CPM purchase", why: "v0.1 subset" },
-      { id: "iab.same_product", pointer: "/commercial_terms/purchases/0/product_id", expected: product.product_id, why: "the quoted product" },
-      { id: "iab.cpm_unchanged", pointer: "/commercial_terms/purchases/0/pricing/fixed_price", expected: pricing.fixed_price, why: "impressions are only guaranteed at the drafted CPM" },
+      { id: "iab.same_product", pointer: "/commercial_terms/purchases/0/product_id", expected: productId, why: "the quoted product" },
+      { id: "iab.cpm_unchanged", pointer: "/commercial_terms/purchases/0/pricing/fixed_price", expected: cpm, why: "the quoted CPM" },
+      { id: "iab.impressions_exact", pointer: "/commercial_terms/purchases/0/impressions", expected: impressions, why: "the guaranteed volume is the seller's contracted quantity" },
     ];
-    const revBuild: RequestBuild = {
-      request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "revise"), refinements: [{ proposal_id: draft.proposal_id, action: "revise", constraints: { total_budget: { min: amount, max: amount, currency: "USD" }, flight: { start_no_later_than: start, end_no_earlier_than: end } } }] },
-      post_conditions: post, report: null as never,
-    };
-    const r2 = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "revise", "refine_proposals", revBuild, String(draft.terms_digest));
-    if (UNSETTLED.includes(r2.status)) return this.pending(r2);
-    if (r2.status !== "CONFIRMED") return err(422, "validation", `The seller could not meet the quote terms (${r2.status}${r2.post_condition_failures.length ? `: ${r2.post_condition_failures.join(", ")}` : ""}).`);
-    const after = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
-    const revised = after.snapshots.at(-1) as Record<string, any>;
-    const money = { amount_micros: Number(cpm), currency: "USD" };
-    const quote = {
-      quote_id: rec.bridge_proposal_id, status: "available", deal_type: "PG", media_type: "digital",
-      product: { product_id: product.product_id, name: product.name },
-      pricing: { base_cpm: money, final_cpm: money, pricing_model: "cpm", pricing_type: "fixed", rationale: "Fixed CPM from the AdCP seller's proposal. target_cpm is advisory and was not sent." },
-      terms: { impressions: body.impressions, flight_start: body.flight_start, flight_end: body.flight_end, guaranteed: true },
-      seller_id: this.cfg.seller.seller_id, created_at: this.cfg.now(), expires_at: revised.expires_at,
-    };
-    const reply = { quote, x_nfa_op_adcp: { adcp_proposal_id: revised.proposal_id, terms_digest: revised.terms_digest, total_budget: amount, flight: { start, end }, evidence: "fixture" } };
-    await this.cfg.store.replaceProposal({ ...after, ext: { iab: { request: body, quote: reply } } }, after.revision);
-    return { status: 200, body: reply };
   }
 
   private async book(who: { principal: string; account: { account_id: string }; brand: { domain: string } }, body: Record<string, any>): Promise<Reply> {
@@ -237,7 +284,13 @@ export class IabFacade {
     if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
     if (claim.kind === "replay") return { status: claim.status, body: claim.body };
     // A claim still in flight is resumed: every step is keyed per (scope, step) and the record says how far it got.
-    const reply = await this.bookResume(who, body, scope);
+    let reply: Reply;
+    try {
+      reply = await this.bookResume(who, body, scope);
+    } catch (e) {
+      if (!(e instanceof ConcurrentChange)) throw e;
+      reply = err(503, "contention", "The quote is being changed by another request; retry with the same idempotency_key.");
+    }
     if (reply.status !== 503) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
     return reply;
   }
@@ -267,9 +320,10 @@ export class IabFacade {
         post_conditions: [
           { id: "finalize.terms_unchanged", pointer: "/terms_digest", expected: q.terms_digest, why: "the quoted terms" },
           { id: "finalize.inventory_hold", pointer: "/proposal_status", expected: "committed", why: "3.2 finalize is an inventory hold" },
+          ...(iab.quote_post as PostCondition[]),
         ], report: null as never,
       };
-      const op = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "finalize", "refine_proposals", fin, String(current.terms_digest));
+      const op = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "finalize", "refine_proposals", fin, String(current.terms_digest), { profile_allow: IMPRESSIONS });
       if (UNSETTLED.includes(op.status)) return this.pending(op);
       if (op.status !== "CONFIRMED") return err(409, "contention", `The seller could not hold the quoted terms (${op.status}${op.post_condition_failures.length ? `: ${op.post_condition_failures.join(", ")}` : ""}); request a new quote.`);
       rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
@@ -278,9 +332,9 @@ export class IabFacade {
       const committed = rec.snapshots.at(-1) as Record<string, any>;
       const acc: RequestBuild = {
         request: { ...WIRE, idempotency_key: this.key(who.principal, scope, "accept"), account: who.account, proposal_id: committed.proposal_id, proposal_terms_digest: committed.terms_digest },
-        post_conditions: [{ id: "accept.same_terms", pointer: "/accepted_proposal/terms_digest", expected: q.terms_digest, why: "the buyer booked the quoted terms" }], report: null as never,
+        post_conditions: [{ id: "accept.same_terms", pointer: "/accepted_proposal/terms_digest", expected: q.terms_digest, why: "the buyer booked the quoted terms" }, ...(iab.quote_post as PostCondition[])], report: null as never,
       };
-      const op = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "accept", "accept_proposal", acc, String(committed.terms_digest));
+      const op = await this.cfg.api.dispatchOn(rec.bridge_proposal_id, "accept", "accept_proposal", acc, String(committed.terms_digest), { profile_allow: IMPRESSIONS });
       if (UNSETTLED.includes(op.status)) return this.pending(op);
       if (op.status !== "CONFIRMED") return err(409, "contention", `The seller did not accept (${op.status}).`);
       rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;

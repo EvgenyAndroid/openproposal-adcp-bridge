@@ -59,6 +59,11 @@ export function money(v: unknown): Dec | undefined {
  * D-05: a decimal goes on the AdCP wire as a JSON number only if the number JCS emits means exactly the
  * same value. ECMAScript's String(n) is the JCS number form.
  */
+export function wireExact(d: Dec): boolean {
+  const n = Number(d.text);
+  return Number.isFinite(n) && decEq(parseDec(String(n)), d);
+}
+
 export function wireNumber(d: Dec): number {
   const n = Number(d.text);
   if (!Number.isFinite(n) || !decEq(parseDec(String(n)), d)) {

@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { AdcpClient, startAdcpMcpServer, type ToolHandler } from "@nfa-op-adcp/adcp-binding";
-import { FixtureSeller } from "@nfa-op-adcp/fixture-seller";
+import { FixtureSeller, type FixtureSellerConfig } from "@nfa-op-adcp/fixture-seller";
 import { endpointPolicy, qualifySeller, type QualifyOptions } from "@nfa-op-adcp/gateway";
+import { termsDigest } from "@nfa-op-adcp/core";
 import { CTX, NO_ADCP, ROOT, SCHEMAS } from "../core/helpers.ts";
 
 const OPTS: QualifyOptions = {
@@ -17,9 +18,9 @@ const OPTS: QualifyOptions = {
   commitment: { amount: 80000, currency: "USD", start: "2026-11-02T00:00:00-05:00", end: "2026-12-21T23:59:59-05:00" },
 };
 
-async function withSeller(edit: (tools: Record<string, { description: string; handler: ToolHandler }>) => void, run: (client: AdcpClient, seller: FixtureSeller) => Promise<void>, flight_policy: "exact" | "widen" = "exact") {
+async function withSeller(edit: (tools: Record<string, { description: string; handler: ToolHandler }>) => void, run: (client: AdcpClient, seller: FixtureSeller) => Promise<void>, flight_policy: "exact" | "widen" = "exact", extra: Partial<FixtureSellerConfig> = {}) {
   const token = randomUUID();
-  const seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy, accounts: { qualifier: { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } } });
+  const seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy, ...extra, accounts: { qualifier: { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } } });
   const tools = seller.tools();
   edit(tools);
   const srv = await startAdcpMcpServer({ name: "fixture-native-seller", version: "0.1.0", schemaDir: SCHEMAS, tools, tokens: new Map([[token, "qualifier"]]) });
@@ -104,3 +105,51 @@ describe("qualification endpoint policy", () => {
     }
   });
 });
+
+describe("R2-08: qualification never books past a failed prerequisite", { skip: NO_ADCP }, () => {
+  const media = (s: FixtureSeller) => s.effects.filter((e) => e.kind === "simulated_media_buy").length;
+  const holds = (s: FixtureSeller) => s.effects.filter((e) => e.kind === "simulated_inventory_hold").length;
+
+  it("a failed exact-flight revise stops before finalize, even with --accept", async () => {
+    await withSeller(() => {}, async (client, seller) => {
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
+      assert.deepEqual(failed(r), ["revise.flight_exact"]);
+      assert.equal(holds(seller), 0);
+      assert.equal(media(seller), 0);
+    }, "widen");
+  });
+
+  it("a finalize that changes the terms is not accepted; the possible hold is reported", async () => {
+    await withSeller((tools) => {
+      const inner = tools.refine_proposals!.handler;
+      tools.refine_proposals!.handler = async (a, c) => {
+        const b = structuredClone(await inner(a, c)) as any;
+        const p = b.results?.[0]?.proposal;
+        if (p) { p.commercial_terms.total_budget.amount += 1; p.terms_digest = termsDigest(p.commercial_terms); }
+        return b;
+      };
+    }, async (client, seller) => {
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
+      assert.ok(failed(r).includes("finalize.terms_unchanged"));
+      assert.ok(failed(r).includes("finalize.hold_evidence"));
+      assert.equal(media(seller), 0);
+    });
+  });
+
+  it("a submitted acceptance passes only after get_task_status reports completion", async () => {
+    await withSeller(() => {}, async (client, seller) => {
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
+      assert.deepEqual(failed(r), []);
+      assert.ok(client.transcript.some((e) => e.tool === "get_task_status"));
+      assert.equal(media(seller), 1);
+    }, "exact", { async_accept: true, polls_until_complete: 2 });
+  });
+
+  it("an acceptance still pending after the poll budget is not a pass", async () => {
+    await withSeller(() => {}, async (client) => {
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true, max_task_polls: 2 });
+      assert.deepEqual(failed(r), ["lifecycle.accept"]);
+    }, "exact", { async_accept: true, polls_until_complete: 10 });
+  });
+});
+

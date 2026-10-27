@@ -1,6 +1,6 @@
 // OpenProposal (private wrapper) -> AdCP 3.2 draft CanonicalProposal. Pure: no I/O, no dispatch.
 import type { BridgeContext, BridgeRecord, DirectionRule, LeafRule, Manifest, Product, RowRule, Wrapper } from "@nfa-op-adcp/profile";
-import { cmp, isInstant, isPositive, money, ms, plain, termsDigest, wireNumber, type Dec, decEq } from "./primitives.ts";
+import { cmp, isInstant, isPositive, money, ms, plain, termsDigest, wireExact, wireNumber, type Dec, decEq } from "./primitives.ts";
 import { asArray, asRecord, dedupe, type BlockingReason, type Evidence, type FieldRecord, type OpToAdcpReport, type Verdict } from "./report.ts";
 import { validateWrapper } from "./wrapper.ts";
 
@@ -204,6 +204,7 @@ export function evaluateOp(name: string, wrapper: Wrapper, ctx: BridgeContext, p
       if (!("agreed_rate" in prow)) block("41", `${p}/agreed_rate`, "No seller-provenanced agreed_rate; the bridge never computes one.");
       else if (!agreed || !isPositive(agreed)) block("41", `${p}/agreed_rate`, "Rate must be a positive number.");
       else if (!gross || !decEq(gross, agreed)) block("40", `${p}/gross_rate`, "gross_rate differs from agreed_rate; fees or discounts cannot be inferred (U-05).");
+      else if (!wireExact(agreed)) block("D-05", `${p}/agreed_rate`, `${agreed.text} cannot travel as an exact JSON number; it is refused, not rounded.`);
       currency = prow.currency;
       if (typeof currency !== "string" || !CURRENCY.test(currency)) block("44", `${p}/currency`, "ISO-4217 alpha code required.");
       const pvu = prow.price_valid_until;
@@ -230,12 +231,17 @@ export function evaluateOp(name: string, wrapper: Wrapper, ctx: BridgeContext, p
       const amount = money(c.amount);
       const bounds = asRecord(li.commitment_bounds) ?? {};
       if (!amount || !isPositive(amount)) block("48.b", `${base}/commitment/amount`, "Amount must be a positive number.");
+      else if (!wireExact(amount)) block("D-05", `${base}/commitment/amount`, `${amount.text} cannot travel as an exact JSON number; it is refused, not rounded.`);
       else {
         const lo = money(bounds.min_budget), hi = money(bounds.max_budget);
+        for (const [k, v] of [["min_budget", lo], ["max_budget", hi]] as const) {
+          if (v && !wireExact(v)) block("D-05", `${base}/commitment_bounds/${k}`, `${v.text} cannot travel as an exact JSON number.`);
+        }
         if ((lo && cmp(amount, lo) < 0) || (hi && cmp(amount, hi) > 0)) block("47.a", `${base}/commitment/amount`, "Outside commitment_bounds.");
         if ("min_spend" in li) {
           const minSpend = money(li.min_spend);
           if (!minSpend || cmp(amount, minSpend) < 0) block("50", `${base}/commitment/amount`, "Below min_spend.");
+          else if (!wireExact(minSpend)) block("D-05", `${base}/min_spend`, `${minSpend.text} cannot travel as an exact JSON number.`);
         }
       }
     }

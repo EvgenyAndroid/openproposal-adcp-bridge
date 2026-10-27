@@ -29,7 +29,8 @@ if (values.accept && !sandbox) fail("--accept needs sandbox mode.");
 // A remote endpoint is a partner sandbox only by agreement (sandbox mode); read-only discovery of a remote agent is
 // evidence about a live endpoint, nothing more.
 const evidence = !policy.ok || policy.evidence === "fixture" ? "fixture" : sandbox ? "partner_sandbox" : "production (read-only discovery)";
-const client = await new AdcpClient(values.endpoint!, token, SCHEMAS).connect();
+// Not strict: qualification reports schema-invalid responses instead of stopping on the first one.
+const client = await new AdcpClient(values.endpoint!, token, SCHEMAS, { strict: false }).connect();
 try {
   const report = await qualifySeller(client, {
     mode: sandbox ? "sandbox" : "read_only", allow_accept: values.accept, run_id: randomBytes(6).toString("hex"),

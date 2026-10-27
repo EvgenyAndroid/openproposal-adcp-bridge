@@ -131,8 +131,10 @@ export class OpBackedSeller {
     const src = this.recs.get(String(r.proposal_id));
     if (!src) return adcpError("PROPOSAL_NOT_FOUND", `Unknown proposal ${String(r.proposal_id)}.`, "correctable");
     if (src.owner !== call.principal) return adcpError("PERMISSION_DENIED", "Proposal belongs to another account.", "terminal");
-    if (src.declined) return adcpError("INVALID_STATE", `Proposal ${String(r.proposal_id)} was declined.`, "terminal");
+    // Proposal and account are resolved and authorized first; the declined check runs only for a new execution, so an
+    // exact replay still returns its original result (R2-11).
     return this.idempotent(call, acct.account.account_id, args, () => {
+      if (src.declined) return adcpError("INVALID_STATE", `Proposal ${String(r.proposal_id)} was declined.`, "terminal");
       const result = r.action === "finalize" ? this.finalize(src) : this.revise(src, (r.constraints ?? {}) as AdcpBody, call.principal);
       return { adcp_version: ADCP_WIRE_VERSION, status: "completed", results: [result], products: [] };
     });

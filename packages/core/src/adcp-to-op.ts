@@ -1,7 +1,7 @@
 // AdCP 3.2 CanonicalProposal -> OpenProposal-shaped view (bridge profile). Pure: no I/O, no dispatch.
 import type { BridgeContext } from "@nfa-op-adcp/profile";
 import { COMPOSITION } from "./op-to-adcp.ts";
-import { isInstant, ms, plain, termsDigest } from "./primitives.ts";
+import { isInstant, jcs, ms, plain, termsDigest } from "./primitives.ts";
 import { asArray, asRecord, type AdcpToOpReport, type BlockingReason, type Evidence, type FieldRecord, type Verdict } from "./report.ts";
 
 const PROJECTED: [string, string, string][] = [
@@ -33,6 +33,53 @@ export const ADCP_BLOCKING = [
   "/commercial_terms/purchases/0/budget", "/commercial_terms/purchases/0/optimization_goals",
   "/commercial_terms/definition_pins", "/hold_policy",
 ];
+/**
+ * R2-07: the spend-only, single-currency profile is an allowlist. Anything else under commercial_terms is a binding
+ * term the view cannot carry, so it blocks (`adcp-only`) instead of riding along as opaque preservation.
+ * Non-binding references (purchase order, estimate numbers, feed versions, industry) are kept.
+ */
+const TERMS_KEYS = new Set(["brand", "purchases", "start_time", "end_time", "total_budget", "purchase_order_ref", "agency_estimate_number", "source_feed_version", "source_pricing_version", "advertiser_industry"]);
+const PURCHASE_KEYS = new Set(["product_id", "pricing_option_id", "pricing", "format_option_refs", "start_time", "end_time", "ext", "context", "agency_estimate_number"]);
+const PRICING_KEYS = new Set(["pricing_option_id", "pricing_model", "currency", "fixed_price", "min_spend_per_package", "price_breakdown"]);
+export function outsideProfile(pointer: string): boolean {
+  const s = pointer.split("/");
+  if (s[1] !== "commercial_terms" || s.length < 3) return false;
+  if (!TERMS_KEYS.has(s[2]!)) return true;
+  if (s[2] !== "purchases" || s.length < 5) return false;
+  if (!PURCHASE_KEYS.has(s[4]!)) return true;
+  return s[4] === "pricing" && s.length >= 6 && !PRICING_KEYS.has(s[5]!);
+}
+
+/** Spend-only, single-currency, one fixed-CPM purchase: the money invariants of the profile (R2-07). */
+export function profileInvariants(terms: Record<string, unknown>): { rule: string; pointer: string; reason: string }[] {
+  const out: { rule: string; pointer: string; reason: string }[] = [];
+  const purchases = asArray(terms.purchases);
+  if (purchases.length !== 1) out.push({ rule: "S4", pointer: "/commercial_terms/purchases", reason: `Exactly one purchase is executable; got ${purchases.length}.` });
+  const pricing = asRecord(asRecord(purchases[0])?.pricing) ?? {};
+  if (pricing.pricing_model !== "cpm" || !("fixed_price" in pricing)) out.push({ rule: "39", pointer: "/commercial_terms/purchases/0/pricing", reason: "Only fixed-price CPM is executable." });
+  else if (typeof pricing.fixed_price !== "number" || !(pricing.fixed_price > 0)) out.push({ rule: "41", pointer: "/commercial_terms/purchases/0/pricing/fixed_price", reason: "The fixed CPM must be a positive number." });
+  const tb = asRecord(terms.total_budget);
+  if (!tb || typeof tb.amount !== "number" || !(tb.amount > 0)) out.push({ rule: "48.b", pointer: "/commercial_terms/total_budget", reason: "A positive total_budget is required by the spend-only profile." });
+  else if (tb.currency !== pricing.currency) out.push({ rule: "44", pointer: "/commercial_terms/total_budget/currency", reason: `Budget currency ${String(tb.currency)} differs from pricing currency ${String(pricing.currency)}; there is no FX.` });
+  return out;
+}
+
+/**
+ * Everything about a seller snapshot that the profile cannot carry or that makes it untrustworthy: a digest that does
+ * not hash its own terms, binding terms outside the allowlist, and the money invariants. Used at every commitment
+ * boundary (R2-01, R2-02) as well as by the reverse view.
+ */
+export function termsProfileIssues(p: Record<string, unknown>, allow: string[] = []): { rule: string; pointer: string; reason: string }[] {
+  const out: { rule: string; pointer: string; reason: string }[] = [];
+  if (termsDigest(p.commercial_terms) !== p.terms_digest) out.push({ rule: "N-01", pointer: "/terms_digest", reason: "The stated terms_digest is not the digest of the terms." });
+  for (const [pointer] of leaves(p)) {
+    if (pointer.startsWith("/commercial_terms/") && !allow.includes(pointer) && (ADCP_BLOCKING.some((b) => under(pointer, b)) || outsideProfile(pointer))) {
+      out.push({ rule: "adcp-only", pointer, reason: "Binding AdCP term with no v0.1 OpenProposal mapping." });
+    }
+  }
+  return [...out, ...profileInvariants(asRecord(p.commercial_terms) ?? {})];
+}
+
 /** Every field the OpenProposal view must carry before it can be called complete (profile requiredness, D-04). */
 export const REQUIRED_OP = [
   "/proposal/proposal_id", "/proposal/version", "/proposal/seller_id", "/proposal/seller_name", "/proposal/type",
@@ -96,7 +143,7 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
   const digestOk = stated === recomputed;
   if (!digestOk) block("N-01", "/terms_digest", `Stated ${String(stated)} but JCS recomputes ${recomputed}.`);
   for (const [pointer, value] of leaves(proposal)) {
-    if (ADCP_BLOCKING.some((b) => under(pointer, b))) {
+    if (ADCP_BLOCKING.some((b) => under(pointer, b)) || outsideProfile(pointer)) {
       fields.push({ rule: "adcp-only", pointer, classification: "unsupported", verdict: "blocked", value: plain(value), reason: "Binding AdCP term with no v0.1 OpenProposal mapping." });
       block("adcp-only", pointer, "Binding AdCP term with no v0.1 OpenProposal mapping.");
       continue;
@@ -111,12 +158,11 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
   }
   const terms = asRecord(proposal.commercial_terms) ?? {};
   const purchases = asArray(terms.purchases);
-  if (purchases.length !== 1) block("S4", "/commercial_terms/purchases", `Exactly one purchase is executable; got ${purchases.length}.`);
+  for (const i of profileInvariants(terms)) block(i.rule, i.pointer, i.reason);
   const status = String(proposal.proposal_status);
   if (proposal.proposal_kind !== "new_media_buy") block("U-16", "/proposal_kind", "Amendments and cancellations are unsupported.");
   const pur = asRecord(purchases[0]) ?? {};
   const pricing = asRecord(pur.pricing) ?? {};
-  if (pricing.pricing_model !== "cpm" || !("fixed_price" in pricing)) block("39", "/commercial_terms/purchases/0/pricing", "Only fixed-price CPM is executable.");
   const prod = ctx.product_catalog?.[String(pur.product_id)];
   const channel = prod?.channel ?? null;
   if (!prod) {
@@ -175,7 +221,7 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
   if (prod) {
     const enforced = prod.enforces ?? {};
     const refs = asArray(pur.format_option_refs);
-    const fmtIds = Object.entries(ctx.format_map ?? {}).filter(([, v]) => refs.some((r) => JSON.stringify(r) === JSON.stringify(v))).map(([k]) => k).sort();
+    const fmtIds = Object.entries(ctx.format_map ?? {}).filter(([, v]) => refs.some((r) => jcs(r) === jcs(v))).map(([k]) => k).sort();
     if (fmtIds.length !== refs.length) block("26", "/commercial_terms/purchases/0/format_option_refs", "A format option ref has no configured OP format id.");
     if (JSON.stringify([...(enforced.formats ?? [])].sort()) !== JSON.stringify(fmtIds)) {
       block("26", "/commercial_terms/purchases/0/format_option_refs", "Purchase formats differ from what the configured product enforces.");

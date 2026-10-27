@@ -3,6 +3,7 @@
 // pointed at a partner's sandbox, with the partner's agreement; accept (a media buy) needs its own explicit opt-in.
 // Every check names the rule it rests on. The caller labels the evidence; this module never claims more than it saw.
 import type { AdcpBody } from "@nfa-op-adcp/adcp-binding";
+import { termsDigest } from "@nfa-op-adcp/core";
 
 export interface QualifyClient {
   tools(): Promise<string[]>;
@@ -19,6 +20,8 @@ export interface QualifyOptions {
   brief: string;
   /** Sandbox only: the commitment to negotiate to (fixed amount and exact flight). */
   commitment?: { amount: number; currency: string; start: string; end: string };
+  /** Sandbox only: get_task_status polls before a submitted acceptance counts as unresolved (default 5). */
+  max_task_polls?: number;
   /** Prefix for idempotency keys; unique per run. */
   run_id: string;
 }
@@ -82,6 +85,8 @@ async function lifecycleChecks(
   const conflict = await client.call("request_proposals", { ...reqArgs, brief: `${opts.brief} (changed)` });
   check("idempotency.conflict", (conflict.adcp_error as any)?.code === "IDEMPOTENCY_CONFLICT", "security.mdx rule 5", `answer: ${String((conflict.adcp_error as any)?.code ?? conflict.status)}`);
 
+  check("digest.draft", termsDigest(draft.commercial_terms) === draft.terms_digest, "N-01: terms_digest is the JCS digest of commercial_terms", `stated ${String(draft.terms_digest)}`);
+
   let source = draft;
   if (opts.commitment) {
     const c = opts.commitment;
@@ -89,26 +94,49 @@ async function lifecycleChecks(
     const r = (rev.results as any[] | undefined)?.[0];
     const next = r?.proposals?.[0];
     const terms = next?.commercial_terms;
-    check("lifecycle.revise", r?.outcome === "revised" && !!next, "refine_proposals.mdx", `outcome ${String(r?.outcome)}`);
-    check("revise.budget_exact", terms?.total_budget?.amount === c.amount && terms?.total_budget?.currency === c.currency, "D-24 post-condition revise.total_budget", `total_budget ${JSON.stringify(terms?.total_budget)}`);
-    const exact = terms?.purchases?.length === 1 && terms.purchases[0].start_time === c.start && terms.purchases[0].end_time === c.end;
-    check("revise.flight_exact", exact, "D-24 post-condition revise.flight_exact (3.2 flight constraints are bounds)", `purchase flight ${JSON.stringify([terms?.purchases?.[0]?.start_time, terms?.purchases?.[0]?.end_time])}`);
-    if (next) source = next;
+    const ok = [
+      check("lifecycle.revise", r?.outcome === "revised" && !!next, "refine_proposals.mdx", `outcome ${String(r?.outcome)}`),
+      check("revise.budget_exact", terms?.total_budget?.amount === c.amount && terms?.total_budget?.currency === c.currency, "D-24 post-condition revise.total_budget", `total_budget ${JSON.stringify(terms?.total_budget)}`),
+      check("revise.flight_exact", terms?.purchases?.length === 1 && terms.purchases[0].start_time === c.start && terms.purchases[0].end_time === c.end, "D-24 post-condition revise.flight_exact (3.2 flight constraints are bounds)", `purchase flight ${JSON.stringify([terms?.purchases?.[0]?.start_time, terms?.purchases?.[0]?.end_time])}`),
+      check("digest.revised", !!next && termsDigest(next.commercial_terms) === next.terms_digest, "N-01", `stated ${String(next?.terms_digest)}`),
+    ];
+    // R2-08: a failed prerequisite ends the run before anything that places a hold or books.
+    if (ok.includes(false)) return;
+    source = next;
   }
 
   const fin = await client.call("refine_proposals", { ...wire, idempotency_key: key("fin"), refinements: [{ proposal_id: source.proposal_id, action: "finalize" }] });
   const f = (fin.results as any[] | undefined)?.[0];
   const committed = f?.proposal;
-  check("lifecycle.finalize", f?.outcome === "finalized" && committed?.proposal_status === "committed", "refine_proposals.mdx; N-04 (finalize is an inventory hold)", `outcome ${String(f?.outcome)}, status ${String(committed?.proposal_status)}`);
-  check("finalize.terms_unchanged", committed?.terms_digest === source.terms_digest, "D-03 post-condition finalize.terms_unchanged", `digest ${String(committed?.terms_digest)} vs source ${String(source.terms_digest)}`);
-  check("finalize.hold_deadline", typeof committed?.expires_at === "string", "N-04: committed expires_at is the hold deadline", `expires_at ${String(committed?.expires_at)}`);
+  const finOk = [
+    check("lifecycle.finalize", f?.outcome === "finalized" && committed?.proposal_status === "committed", "refine_proposals.mdx; N-04 (finalize is an inventory hold)", `outcome ${String(f?.outcome)}, status ${String(committed?.proposal_status)}`),
+    check("finalize.terms_unchanged", !!committed && committed.terms_digest === source.terms_digest && termsDigest(committed.commercial_terms) === committed.terms_digest, "D-03 post-condition finalize.terms_unchanged (digest recomputed)", `digest ${String(committed?.terms_digest)} vs source ${String(source.terms_digest)}`),
+    check("finalize.hold_deadline", typeof committed?.expires_at === "string", "N-04: committed expires_at is the hold deadline", `expires_at ${String(committed?.expires_at)}`),
+  ];
   if (!committed) return;
+  if (finOk.includes(false)) {
+    // A hold may exist on the seller's side; it is recorded, not accepted and not touched further.
+    check("finalize.hold_evidence", false, "R2-08: no acceptance after a failed finalize", `seller may hold ${String(committed.proposal_id)}; left for the partner to release`);
+    return;
+  }
 
   if (opts.allow_accept) {
-    const acc = await client.call("accept_proposal", { ...wire, idempotency_key: key("acc"), ...(opts.account ? { account: opts.account } : {}), proposal_id: committed.proposal_id, proposal_terms_digest: committed.terms_digest });
+    let acc = await client.call("accept_proposal", { ...wire, idempotency_key: key("acc"), ...(opts.account ? { account: opts.account } : {}), proposal_id: committed.proposal_id, proposal_terms_digest: committed.terms_digest });
+    // R2-08: `submitted` is pending, not accepted. Completion comes through get_task_status, bounded.
+    if (acc.status === "submitted" && typeof acc.task_id === "string") {
+      let task: AdcpBody = {};
+      for (let i = 0; i < (opts.max_task_polls ?? 5) && task.status !== "completed" && task.status !== "failed"; i++) {
+        task = await client.call("get_task_status", { task_id: acc.task_id });
+      }
+      if (task.status !== "completed") {
+        check("lifecycle.accept", false, "accept_proposal.mdx; get_task_status", `task ${String(acc.task_id)} ended ${String(task.status ?? "unresolved")}`);
+        return;
+      }
+      acc = (task.result ?? {}) as AdcpBody;
+    }
     const accepted = acc.accepted_proposal as any;
-    const pending = acc.status === "submitted" && typeof acc.task_id === "string";
-    check("lifecycle.accept", pending || accepted?.terms_digest === committed.terms_digest, "accept_proposal.mdx; post-condition accept.same_terms", pending ? `submitted, task ${String(acc.task_id)}` : `accepted digest ${String(accepted?.terms_digest)}`);
+    check("lifecycle.accept", !!accepted && accepted.terms_digest === committed.terms_digest && termsDigest(accepted.commercial_terms) === accepted.terms_digest,
+      "accept_proposal.mdx; post-condition accept.same_terms (digest recomputed)", `accepted digest ${String(accepted?.terms_digest)}`);
   } else {
     const dec = await client.call("decline_proposals", { ...wire, idempotency_key: key("dec"), declines: [{ proposal_id: committed.proposal_id, reason: "other", detail: "Bridge qualification run; releasing the hold." }] });
     check("lifecycle.decline", (dec.results as any[] | undefined)?.[0]?.outcome === "declined", "decline_proposals.mdx", "hold released without accepting");

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { BridgeContext } from "@nfa-op-adcp/profile";
-import { buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, dec, downstreamKey, type BridgeCommand } from "@nfa-op-adcp/core";
+import { buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, dec, downstreamKey, termsDigest, type BridgeCommand } from "@nfa-op-adcp/core";
 import { loadValidator, validationErrors } from "@nfa-op-adcp/core/adcp-schema";
 import { CTX, NO_ADCP, SCHEMAS, golden, goldenAdcp } from "./helpers.ts";
+
+/** A synthetic seller successor with an honest digest, so each test exercises one post-condition (R2-01). */
+const honest = <T extends Record<string, any>>(p: T): T => ({ ...p, terms_digest: termsDigest(p.commercial_terms) });
 
 const CMD: BridgeCommand = { command_id: "cmd-0001", principal: "fixture-buyer-agent", provider: "fixture://seller/mcp" };
 const caps = (over: Partial<NonNullable<BridgeContext["seller_capabilities"]>>): BridgeContext => ({ ...CTX, seller_capabilities: { ...CTX.seller_capabilities!, ...over } });
@@ -106,10 +109,11 @@ describe("refine_proposals revise (one refinement, D-13)", () => {
     assert.deepEqual(checkSuccessor(good, b.post_conditions), []);
     const wider = structuredClone(good);
     wider.commercial_terms.purchases[0].start_time = "2026-10-26T00:00:00-05:00"; // satisfies start_no_later_than, not the exact flight
-    assert.deepEqual(checkSuccessor(wider, b.post_conditions), ["revise.flight_exact"]);
+    assert.deepEqual(checkSuccessor(honest(wider), b.post_conditions), ["revise.flight_exact"]);
+    assert.deepEqual(checkSuccessor(wider, b.post_conditions), ["terms_digest.integrity", "revise.flight_exact"]);
     const pricier = structuredClone(good);
     pricier.commercial_terms.total_budget.amount = 90000;
-    assert.deepEqual(checkSuccessor(pricier, b.post_conditions), ["revise.total_budget"]);
+    assert.deepEqual(checkSuccessor(honest(pricier), b.post_conditions), ["revise.total_budget"]);
   });
 });
 
@@ -127,7 +131,7 @@ describe("refine_proposals finalize (N-02, D-03)", () => {
     const [draft] = goldenAdcp();
     const committed = { ...structuredClone(draft), proposal_status: "committed" };
     assert.deepEqual(checkSuccessor(committed, b.post_conditions, draft.terms_digest), []);
-    assert.deepEqual(checkSuccessor({ ...committed, terms_digest: "sha256:" + "B".repeat(43) }, b.post_conditions, draft.terms_digest), ["finalize.terms_unchanged"]);
+    assert.deepEqual(checkSuccessor({ ...committed, terms_digest: "sha256:" + "B".repeat(43) }, b.post_conditions, draft.terms_digest), ["terms_digest.integrity", "finalize.terms_unchanged"]);
     assert.deepEqual(checkSuccessor({ ...committed, hold_policy: { available: false } }, b.post_conditions, draft.terms_digest), ["finalize.inventory_hold"]);
   });
 });

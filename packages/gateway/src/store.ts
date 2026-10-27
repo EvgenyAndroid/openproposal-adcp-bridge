@@ -26,6 +26,8 @@ export interface OperationRecord {
   response: Record<string, unknown> | null;
   report: CompatibilityReport | null;
   post_conditions: PostConditionRecord[];
+  /** Binding term pointers this operation's ingress verifies itself (the IAB facade's contracted impressions). */
+  profile_allow?: string[];
   /** terms_digest of the snapshot the command acted on (finalize must keep it). */
   source_digest: string | null;
   post_condition_failures: string[];
@@ -52,6 +54,8 @@ export interface BridgeProposalRecord {
   operations: string[];
   /** An operation in flight or with an unknown outcome; other commands are blocked until it settles (D-15). */
   pending_operation?: string;
+  /** The client's commitment as post-conditions, checked at finalize and accept (R2-02). */
+  intent?: PostConditionRecord[];
   /** Ingress-specific state (the IAB facade keeps its quote and deal here). */
   ext?: Record<string, unknown>;
 }
@@ -80,7 +84,10 @@ export interface Store {
   getArtifact(id: string): Promise<StoredArtifact | undefined>;
   insertProposal(p: BridgeProposalRecord): Promise<void>;
   getProposal(id: string): Promise<BridgeProposalRecord | undefined>;
-  /** Compare-and-swap on revision. False if another change won. */
+  /**
+   * Compare-and-swap on revision AND the pending-operation slot: the stored record must still have the revision and
+   * the pending operation the caller read (R2-03). False if another change won.
+   */
   replaceProposal(p: BridgeProposalRecord, expectedRevision: number): Promise<boolean>;
   putOperation(o: OperationRecord): Promise<void>;
   getOperation(id: string): Promise<OperationRecord | undefined>;
@@ -91,11 +98,19 @@ export interface Store {
   completeIdempotency(scope: string, status: number, body: unknown): Promise<void>;
   /** Complete every claim linked to an operation (after recovery settles it). */
   completeIdempotencyForOperation(operationId: string, status: number, body: unknown): Promise<void>;
-  /** One transaction: operation intent, outbox row, and the proposal's pending marker (CAS on revision). */
-  recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null): Promise<boolean>;
+  /**
+   * One transaction: operation intent, outbox row, the proposal's pending marker and the link from the caller's
+   * idempotency claim to this operation. The proposal must be at `expectedRevision` with an EMPTY pending slot, and
+   * the claim (if any) must not be linked to another operation; otherwise nothing is written (R2-03, R2-04).
+   */
+  recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null, scope?: string | null): Promise<boolean>;
   markSent(outboxId: string): Promise<void>;
-  /** One transaction: settled operation, outbox done, proposal update (CAS). */
-  settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null): Promise<boolean>;
+  /**
+   * One transaction: settled operation, outbox done, proposal update and, for a terminal outcome, the replay reply of
+   * every idempotency claim linked to the operation. The proposal must still be at `expectedRevision` and owned by
+   * this operation (its pending slot holds op.operation_id), so a late answer can never overwrite a newer owner.
+   */
+  settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }): Promise<boolean>;
   openOutbox(): Promise<OutboxRow[]>;
   recordConnectorRevision(revision: string, capabilities: unknown, at: string): Promise<void>;
   close(): Promise<void>;
@@ -119,7 +134,7 @@ export class MemoryStore implements Store {
   async getProposal(id: string) { const p = this.proposals.get(id); return p ? clone(p) : undefined; }
   async replaceProposal(p: BridgeProposalRecord, expectedRevision: number) {
     const cur = this.proposals.get(p.bridge_proposal_id);
-    if (!cur || cur.revision !== expectedRevision) return false;
+    if (!cur || cur.revision !== expectedRevision || cur.pending_operation !== p.pending_operation) return false;
     this.proposals.set(p.bridge_proposal_id, clone(p));
     return true;
   }
@@ -138,21 +153,30 @@ export class MemoryStore implements Store {
   async completeIdempotencyForOperation(operationId: string, status: number, body: unknown) {
     for (const e of this.idem.values()) if (e.operation_id === operationId && e.status === 0) { e.status = status; e.body = clone(body); }
   }
-  async recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
-    if (proposal && expectedRevision !== null && !(await this.replaceProposal(proposal, expectedRevision))) return false;
+  async recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null, scope: string | null = null) {
+    // All checks before any write: MemoryStore has no rollback.
+    if (proposal && expectedRevision !== null) {
+      const cur = this.proposals.get(proposal.bridge_proposal_id);
+      if (!cur || cur.revision !== expectedRevision || cur.pending_operation !== undefined) return false;
+    }
+    const claim = scope ? this.idem.get(scope) : undefined;
+    if (claim && claim.operation_id !== null && claim.operation_id !== op.operation_id) return false;
+    if (proposal) this.proposals.set(proposal.bridge_proposal_id, clone(proposal));
+    if (claim) claim.operation_id = op.operation_id;
     this.operations.set(op.operation_id, clone(op));
     this.outbox.set(row.outbox_id, clone(row));
     return true;
   }
   async markSent(outboxId: string) { const r = this.outbox.get(outboxId); if (r) { r.state = "sent"; r.attempts += 1; } }
-  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
+  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }) {
     if (proposal && expectedRevision !== null) {
       const cur = this.proposals.get(proposal.bridge_proposal_id);
-      if (!cur || cur.revision !== expectedRevision) return false;
+      if (!cur || cur.revision !== expectedRevision || cur.pending_operation !== op.operation_id) return false;
     }
     this.operations.set(op.operation_id, clone(op));
     if (outboxId) { const r = this.outbox.get(outboxId); if (r) r.state = "done"; }
     if (proposal) this.proposals.set(proposal.bridge_proposal_id, clone(proposal));
+    if (reply) await this.completeIdempotencyForOperation(op.operation_id, reply.status, reply.body);
     return true;
   }
   async openOutbox() { return [...this.outbox.values()].filter((r) => r.state !== "done").map(clone); }
@@ -226,14 +250,16 @@ export class PgStore implements Store {
     return r.rows[0]?.record;
   }
 
-  private async cas(q: Q, p: BridgeProposalRecord, expectedRevision: number): Promise<boolean> {
-    const r = await q.query(`update proposals set record=$1, revision=$2 where tenant_id=$3 and bridge_proposal_id=$4 and revision=$5`,
-      [p, p.revision, this.tenant, p.bridge_proposal_id, expectedRevision]);
+  /** CAS on revision and on the pending slot holding exactly `expectedPending` (undefined = empty). */
+  private async cas(q: Q, p: BridgeProposalRecord, expectedRevision: number, expectedPending: string | undefined): Promise<boolean> {
+    const r = await q.query(
+      `update proposals set record=$1, revision=$2 where tenant_id=$3 and bridge_proposal_id=$4 and revision=$5 and (record->>'pending_operation') is not distinct from $6`,
+      [p, p.revision, this.tenant, p.bridge_proposal_id, expectedRevision, expectedPending ?? null]);
     return (r.affectedRows ?? 0) === 1;
   }
 
   async replaceProposal(p: BridgeProposalRecord, expectedRevision: number) {
-    return this.cas(this.db, p, expectedRevision);
+    return this.cas(this.db, p, expectedRevision, p.pending_operation);
   }
 
   private async upsertOperation(q: Q, o: OperationRecord) {
@@ -279,10 +305,15 @@ export class PgStore implements Store {
     await this.db.query(`update idempotency set status=$1, body=$2 where tenant_id=$3 and operation_id=$4 and status=0`, [status, body, this.tenant, operationId]);
   }
 
-  async recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
+  async recordIntent(op: OperationRecord, row: OutboxRow, proposal: BridgeProposalRecord | null, expectedRevision: number | null, scope: string | null = null) {
     try {
       return await this.db.transaction(async (tx) => {
-        if (proposal && expectedRevision !== null && !(await this.cas(tx, proposal, expectedRevision))) throw new Error("cas");
+        if (proposal && expectedRevision !== null && !(await this.cas(tx, proposal, expectedRevision, undefined))) throw new Error("cas");
+        if (scope) {
+          const l = await tx.query(`update idempotency set operation_id=$1 where tenant_id=$2 and scope=$3 and (operation_id is null or operation_id=$1)`, [op.operation_id, this.tenant, scope]);
+          const exists = await tx.query(`select 1 from idempotency where tenant_id=$1 and scope=$2`, [this.tenant, scope]);
+          if (exists.rows.length && (l.affectedRows ?? 0) !== 1) throw new Error("cas");
+        }
         await this.upsertOperation(tx, op);
         await tx.query(`insert into outbox values ($1,$2,$3,$4,$5,$6,$7)`, [this.tenant, row.outbox_id, row.operation_id, row.tool, row.request, row.state, row.attempts]);
         return true;
@@ -297,12 +328,15 @@ export class PgStore implements Store {
     await this.db.query(`update outbox set state='sent', attempts=attempts+1 where tenant_id=$1 and outbox_id=$2`, [this.tenant, outboxId]);
   }
 
-  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null) {
+  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }) {
     try {
       return await this.db.transaction(async (tx) => {
-        if (proposal && expectedRevision !== null && !(await this.cas(tx, proposal, expectedRevision))) throw new Error("cas");
+        if (proposal && expectedRevision !== null && !(await this.cas(tx, proposal, expectedRevision, op.operation_id))) throw new Error("cas");
         await this.upsertOperation(tx, op);
         if (outboxId) await tx.query(`update outbox set state='done' where tenant_id=$1 and outbox_id=$2`, [this.tenant, outboxId]);
+        if (reply) {
+          await tx.query(`update idempotency set status=$1, body=$2 where tenant_id=$3 and operation_id=$4 and status=0`, [reply.status, reply.body, this.tenant, op.operation_id]);
+        }
         return true;
       });
     } catch (e) {

@@ -68,6 +68,8 @@ const CODES: [RegExp, string, string][] = [
   [/^(25|30|37|51|52|53|54|55|56|57|61|63|66|66\.a|70|adcp-only)$/, "bridge.binding_term_unsupported", "Remove the binding term or wait for a profile that maps it; v0.1 refuses rather than drops it."],
   [/^S3$/, "bridge.reference_unresolved", "Resolve every catalog_ref under the fetch policy before conversion."],
   [/^(S4|5|U-16)$/, "bridge.scope_unsupported", "v0.1 executes one custom proposal with one line item and one purchase for a new media buy."],
+  [/^intent\.not_met$/, "bridge.intent_not_met", "Revise to the client's commitment first, or send a commitment the seller's current snapshot already meets."],
+  [/^D-05$/, "bridge.money_inexact", "Send an amount or rate that a JSON number carries exactly; the bridge refuses rather than rounds (D-05)."],
   [/^N-01$/, "bridge.digest_mismatch", "The stated terms_digest does not match the commercial terms; obtain the seller's authoritative snapshot again."],
   [/^completeness$/, "bridge.projection_incomplete", "Supply the missing authoritative source for the field: catalog context, seller identity or the bridge's own request record."],
   [/^capability\./, "bridge.capability_missing", "The seller must declare the capability before the bridge sends this operation."],

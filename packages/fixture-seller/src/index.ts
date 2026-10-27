@@ -24,6 +24,12 @@ export interface FixtureSellerConfig {
   async_accept?: boolean;
   /** get_task_status polls that report `working` before `completed` (default 1). */
   polls_until_complete?: number;
+  /**
+   * Declare and honour the `impressions` refinement dimension: a revise with constraints.impressions.min contracts
+   * exactly that volume in purchases[0].impressions, if the budget pays for it at the fixed CPM (3.2.7 "hard minimum
+   * contracted impression volume"). Off by default.
+   */
+  impressions_dimension?: boolean;
 }
 
 const PRODUCT = {
@@ -100,7 +106,7 @@ export class FixtureSeller {
     return this.cfg.accounts[ctx.principal];
   }
 
-  private draft(brand: AdcpBody, budget: number, flight: { start_time: string; end_time: string }, parent?: string): Proposal {
+  private draft(brand: AdcpBody, budget: number, flight: { start_time: string; end_time: string }, parent?: string, impressions?: number): Proposal {
     const terms = {
       brand,
       purchases: [{
@@ -110,6 +116,7 @@ export class FixtureSeller {
         format_option_refs: PRODUCT.format_option_refs,
         start_time: flight.start_time,
         end_time: flight.end_time,
+        ...(impressions !== undefined ? { impressions } : {}),
       }],
       start_time: flight.start_time,
       end_time: flight.end_time,
@@ -138,7 +145,7 @@ export class FixtureSeller {
     supported_protocols: ["media_buy"],
     media_buy: {
       lifecycle_tools: ["request_proposals", "refine_proposals", "accept_proposal", "decline_proposals"],
-      proposal_refinement: { supported_dimensions: ["total_budget", "flight"] },
+      proposal_refinement: { supported_dimensions: this.cfg.impressions_dimension ? ["total_budget", "flight", "impressions"] : ["total_budget", "flight"] },
       portfolio: { publisher_domains: ["fixture-news.example"], primary_channels: ["display"] },
     },
   });
@@ -193,10 +200,17 @@ export class FixtureSeller {
       if (t(startTime) < t(PRODUCT.available_from) || t(end) > t(PRODUCT.available_until) || t(end) <= t(startTime)) unsatisfied.push("flight");
       else flight = { start_time: startTime, end_time: end };
     }
+    const im = constraints.impressions as { min: number } | undefined;
+    let impressions: number | undefined;
+    if (im) {
+      // Contracted volume must be paid for at the fixed CPM; the fixture contracts exactly the floor asked for.
+      if (!this.cfg.impressions_dimension || (im.min * PRODUCT.fixed_price) / 1000 > budget) unsatisfied.push("impressions");
+      else impressions = im.min;
+    }
     if (unsatisfied.length) {
       return { source_proposal_id: src.proposal_id, outcome: "unable", reason_code: "constraint_unsatisfiable", reason: "The synthetic product cannot meet these constraints.", unsatisfied_constraints: unsatisfied };
     }
-    return { source_proposal_id: src.proposal_id, outcome: "revised", proposals: [this.draft(src.commercial_terms.brand, budget, flight, src.proposal_id)] };
+    return { source_proposal_id: src.proposal_id, outcome: "revised", proposals: [this.draft(src.commercial_terms.brand, budget, flight, src.proposal_id, impressions)] };
   }
 
   private finalize(src: Proposal): AdcpBody {

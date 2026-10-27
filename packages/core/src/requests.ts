@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { PROFILE_ID, manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { codeFor, type CodedReason, type CompatibilityReport, type Guarantee, type AuthoritativeCall } from "./compat.ts";
-import { isInstant, isPositive, money, ms, wireNumber, type Dec } from "./primitives.ts";
+import { isInstant, isPositive, money, ms, termsDigest, wireNumber, type Dec } from "./primitives.ts";
 import { asArray, asRecord, dedupe, type BlockingReason } from "./report.ts";
 import { validateWrapper } from "./wrapper.ts";
 
@@ -226,9 +226,15 @@ export function buildDeclineProposals(proposalId: string, reason: string, detail
 
 /** Check a seller's successor against the post-conditions from buildRefineProposals. Returns the failed condition ids. */
 export function checkSuccessor(successor: Record<string, unknown>, conditions: PostCondition[], sourceDigest?: string): string[] {
-  const terms = asRecord(successor.commercial_terms) ?? {};
+  // The snapshot is the proposal itself, or the accepted proposal inside an accept_proposal response.
+  const snapshot = asRecord(successor.accepted_proposal) ?? successor;
+  const terms = asRecord(snapshot.commercial_terms) ?? {};
   const purchases = asArray(terms.purchases).map((x) => asRecord(x) ?? {});
+
   const failed: string[] = [];
+  // R2-01: a stated digest is only a claim. Every snapshot that carries terms must hash to the digest it states.
+  const honest = (p: Record<string, unknown>) => "commercial_terms" in p && termsDigest(p.commercial_terms) === p.terms_digest;
+  if (conditions.length && "commercial_terms" in snapshot && !honest(snapshot)) failed.push("terms_digest.integrity");
   for (const c of conditions) {
     const exp = c.expected as Record<string, unknown>;
     switch (c.id) {
@@ -246,16 +252,22 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
         break;
       }
       case "finalize.terms_unchanged":
-        if (!sourceDigest || successor.terms_digest !== sourceDigest) failed.push(c.id);
+        if (!sourceDigest || successor.terms_digest !== sourceDigest || !honest(successor)) failed.push(c.id);
         break;
-      case "accept.same_terms":
-        if (asRecord(successor.accepted_proposal)?.terms_digest !== c.expected) failed.push(c.id);
+      case "accept.same_terms": {
+        const acc = asRecord(successor.accepted_proposal) ?? {};
+        if (acc.terms_digest !== c.expected || !honest(acc)) failed.push(c.id);
         break;
+      }
       case "iab.same_product":
         if (purchases.length !== 1 || purchases[0]?.product_id !== c.expected) failed.push(c.id);
         break;
       case "iab.cpm_unchanged":
         if ((asRecord(purchases[0]?.pricing) ?? {}).fixed_price !== c.expected) failed.push(c.id);
+        break;
+      case "iab.impressions_exact":
+        // R2-05: the guaranteed volume is the seller's contracted purchases[0].impressions, not budget / CPM arithmetic.
+        if (purchases.length !== 1 || purchases[0]?.impressions !== c.expected) failed.push(c.id);
         break;
       case "finalize.inventory_hold":
         if (successor.proposal_status !== "committed" || "hold_policy" in successor) failed.push(c.id);

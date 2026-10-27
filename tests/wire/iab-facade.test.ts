@@ -104,3 +104,101 @@ describe("IAB facade crash recovery on a durable store", { skip: SKIP }, () => {
     }
   });
 });
+
+describe("R2-05: a PG quote rests on a seller-contracted impression volume", { skip: SKIP }, () => {
+  it("refuses PG, typed, when the seller cannot contract a volume or the product is not guaranteed", async () => {
+    for (const opts of [{ impressions: false }, { delivery: "non_guaranteed" as const }]) {
+      const env = await setup(false, opts);
+      try {
+        const r = await env.call("POST", "/api/v1/quotes", { idempotency_key: k(), ...QUOTE });
+        assert.equal(r.status, 400, JSON.stringify(opts));
+        assert.equal(r.body.detail.error, "unsupported_capability");
+        assert.equal(env.client.transcript.filter((e) => e.tool !== "get_adcp_capabilities").length, 0);
+      } finally { await env.close(); }
+    }
+  });
+
+  it("quotes the seller's contracted volume and checks it at quote, finalize and acceptance", async () => {
+    const env = await setup();
+    try {
+      const q = await env.call("POST", "/api/v1/quotes", { idempotency_key: k(), ...QUOTE });
+      assert.equal(q.status, 200, JSON.stringify(q.body));
+      assert.equal(q.body.quote.terms.impressions, 1_000_000);
+      assert.equal(q.body.x_nfa_op_adcp.contracted_impressions, 1_000_000);
+      const revise = env.client.transcript.find((e) => e.tool === "refine_proposals")!;
+      assert.deepEqual((revise.request as any).refinements[0].constraints.impressions, { min: 1_000_000 });
+      assert.equal((revise.response as any).results[0].proposals[0].commercial_terms.purchases[0].impressions, 1_000_000);
+    } finally { await env.close(); }
+  });
+
+  it("a seller that drops or changes the contracted volume cannot produce a quote or a booking", async () => {
+    const env = await setup();
+    try {
+      env.transform.set("refine_proposals", (r) => { delete r.results[0].proposals[0].commercial_terms.purchases[0].impressions; return r; });
+      const dropped = await env.call("POST", "/api/v1/quotes", { idempotency_key: k(), ...QUOTE });
+      assert.equal(dropped.status, 422);
+      assert.match(dropped.body.detail.message, /iab\.impressions_exact/);
+
+      const q = await env.call("POST", "/api/v1/quotes", { idempotency_key: k(), ...QUOTE });
+      env.transform.set("accept_proposal", (r) => { r.accepted_proposal.commercial_terms.purchases[0].impressions = 10; return r; });
+      const d = await env.call("POST", "/api/v1/deals", { idempotency_key: k(), quote_id: q.body.quote.quote_id });
+      assert.notEqual(d.status, 200);
+      assert.equal(d.body.detail.error, "contention");
+      assert.match(d.body.detail.message, /operator/);
+    } finally { await env.close(); }
+  });
+});
+
+describe("R2-06: quote creation resumes after a crash with its original downstream keys", { skip: SKIP }, () => {
+  for (const step of ["request_proposals", "refine_proposals"] as const) {
+    it(`a crash after the ${step} remote effect: restart, recover, retry the same key`, async () => {
+      const env = await setup(true);
+      try {
+        const body = { idempotency_key: k(), ...QUOTE };
+        const orig = env.client.call.bind(env.client);
+        env.client.call = async (tool, args) => { const r = await orig(tool, args); if (tool === step) env.faults.crash = "after_remote_effect"; return r; };
+        assert.equal((await env.call("POST", "/api/v1/quotes", body)).status, 0);
+        env.client.call = orig;
+        await env.restart();
+        await env.live.api.recover();
+        const retry = await env.call("POST", "/api/v1/quotes", body);
+        assert.equal(retry.status, 200, JSON.stringify(retry.body));
+        const again = await env.call("POST", "/api/v1/quotes", body);
+        assert.deepEqual(again.body, retry.body);
+        // Exactly two seller proposals: the draft and the revision. Resumed steps replayed; none ran twice.
+        assert.equal(env.seller.effects.filter((e) => e.kind === "proposal_created").length, 2);
+        const keys = env.client.transcript.filter((e) => e.tool === step).map((e) => (e.request as any).idempotency_key);
+        assert.ok(keys.length >= 1 && new Set(keys).size === 1, `one key per step: ${keys.join(", ")}`);
+      } finally { await env.close(); }
+    });
+  }
+
+  it("concurrent identical quote requests make one logical quote", async () => {
+    const env = await setup();
+    try {
+      const body = { idempotency_key: k(), ...QUOTE };
+      const results = await Promise.all([env.call("POST", "/api/v1/quotes", body), env.call("POST", "/api/v1/quotes", body)]);
+      const ok = results.filter((r) => r.status === 200);
+      assert.ok(ok.length >= 1);
+      assert.ok(results.every((r) => r.status === 200 || r.status === 503), JSON.stringify(results.map((r) => r.body)));
+      const final = await env.call("POST", "/api/v1/quotes", body);
+      for (const r of ok) assert.equal(r.body.quote.quote_id, final.body.quote.quote_id);
+      assert.equal(env.seller.effects.filter((e) => e.kind === "proposal_created").length, 2);
+    } finally { await env.close(); }
+  });
+});
+
+describe("R2-03 at the facade: one booking per quote under concurrency", { skip: SKIP }, () => {
+  it("two bookings of one quote with different keys: one deal, one media buy", async () => {
+    const env = await setup();
+    try {
+      const q = await env.call("POST", "/api/v1/quotes", { idempotency_key: k(), ...QUOTE });
+      const [a, b] = await Promise.all([
+        env.call("POST", "/api/v1/deals", { idempotency_key: k(), quote_id: q.body.quote.quote_id }),
+        env.call("POST", "/api/v1/deals", { idempotency_key: k(), quote_id: q.body.quote.quote_id }),
+      ]);
+      assert.deepEqual([a.status, b.status].filter((s) => s === 200).length, 1, JSON.stringify([a.body, b.body]));
+      assert.equal(env.buys(), 1);
+    } finally { await env.close(); }
+  });
+});
