@@ -24,14 +24,20 @@ export const PAGE = String.raw`<!doctype html>
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; font-variant-numeric: lining-nums tabular-nums; }
 .shell { max-width: 1240px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
-header { padding: 36px 0 18px; display: grid; gap: 14px; }
+header { padding: 36px 0 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .eyebrow { font: 600 11px/1 var(--sans); text-transform: uppercase; letter-spacing: .14em; color: var(--accent); }
 header h1 { margin: 0; font: 600 clamp(30px, 5vw, 46px)/1.05 var(--serif); letter-spacing: -.015em; }
 header h1 i { font-style: normal; color: var(--accent); }
 .banner { padding: 8px 12px; border: 1px dashed var(--warm); color: var(--warm); font: 600 11px/1.5 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
 .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
-.meta { display: flex; flex-wrap: wrap; gap: 6px; }
-.meta span { font: 11px/1 var(--mono); color: var(--ink-muted); border: 1px solid var(--rule); background: var(--card); padding: 6px 8px; }
+/* One line of chips above 1000px: only the long profile chip shrinks (full
+   text in its title); the others, "ran" included, never do, since any shrink
+   at all, even a fraction of a pixel, cuts them with an ellipsis. At 1000px
+   and below whole chips wrap. */
+.meta { display: flex; flex-wrap: nowrap; gap: 6px; flex: 1 1 100%; min-width: 0; }
+.meta span { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/1 var(--mono); color: var(--ink-muted); border: 1px solid var(--rule); background: var(--card); padding: 6px 8px; }
+.meta span:first-child { flex: 0 1 auto; min-width: 9ch; }
+@media (max-width: 1000px) { .meta { flex-wrap: wrap; } .meta span, .meta span:first-child { flex: none; max-width: 100%; } }
 .meta b { color: var(--ink); font-weight: 600; }
 .run { all: unset; cursor: pointer; font: 500 13px var(--sans); padding: 8px 14px; border-radius: 2px; background: var(--ink); color: var(--paper); transition: background .15s; }
 .run:hover { background: var(--accent); }
@@ -190,7 +196,7 @@ function render() {
   const src = run.sources || {};
   document.getElementById("meta").innerHTML = [["profile", run.profile_id], ["mapping", run.mapping_version],
     ["OpenProposal", String(src.openproposal?.commit ?? "").slice(0, 8)], ["AdCP", (src.adcp_stable?.label ?? "") + " " + String(src.adcp_stable?.commit ?? "").slice(0, 8)],
-    ["clock", run.evaluation_clock], ["ran", run.generated_at]].map(([k, v]) => "<span>" + esc(k) + " <b>" + esc(v) + "</b></span>").join("");
+    ["clock", run.evaluation_clock], ["ran", run.generated_at]].map(([k, v]) => "<span title=\"" + esc(k + " " + v) + "\">" + esc(k) + " <b>" + esc(v) + "</b></span>").join("");
   dirs();
   nav();
   detail();
