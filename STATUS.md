@@ -6,7 +6,7 @@ The final-sweep review of commit 580d250 (packaged 26 October) reopened the Phas
 - **Phase 3 (reliable transactions):** transaction, concurrency and crash gates pass on MemoryStore and a durable PGlite store.
 - **Phase 4 (optional IAB SDK compatibility):** the unchanged IAB buyer-agent client quotes and books PG deals through the facade, backed by a seller-contracted impression volume.
 
-Evidence is fixture and upstream_local only.
+The test suites and gate tests are fixture and upstream_local evidence. The live sandbox pairing runs below are owner_sandbox evidence.
 
 **Re-check of b0378f8 (27 October 2026).** The re-check found four more P1s and one P2 in the bridge (R3-01 to R3-05). All five are now fixed locally, each with regression tests adapted from the reviewer's probes that failed before the fix. On this local evidence the Phase 3 and 4 gates pass again. The fixes are on `origin/main`. **Independent re-check:** the reviewer inspected the fixes and ran 29 targeted tests successfully on `b32bca5` (27 October); the specific earlier failures are addressed. That was a targeted check of R3-01 to R3-05, not a full re-review or a certification of every schedule. The console findings (C3-01 to C3-03) belong to the sales-agent repository and were fixed and shipped there.
 
@@ -55,7 +55,7 @@ Evidence is fixture and upstream_local only.
 
 **Phase 5 (partner qualification) is blocked on the owner.** It needs partners and outreach. The qualification kit is ready and has been run against local fixtures only.
 
-Nothing used Docker, a live endpoint or real spend. See [PLAN.md](PLAN.md).
+The local test suites used no Docker, live endpoint or real spend. The owner-sandbox pairing runs used the live sandbox endpoint, with sandbox-only bookings and no real spend. See [PLAN.md](PLAN.md).
 
 ## Phase 5 status: blocked on the owner
 
