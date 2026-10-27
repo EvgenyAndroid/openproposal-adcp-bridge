@@ -1,0 +1,4405 @@
+{
+  "evidence": "owner_sandbox",
+  "note": "Live run against the owner's sandbox seller (sandbox.sell.nofluffadvisory.com) on the owner's instruction. Sandbox only: nothing delivers or bills. Owner-operated, independently implemented from the bridge; not a third-party partner. The bearer was a public sandbox handle; the Bridge API token was random per run and is not recorded.",
+  "ran_at": "2026-10-27T20:54:54.541Z",
+  "endpoint": "https://sandbox.sell.nofluffadvisory.com/mcp",
+  "seller_terms": "budget_and_impressions",
+  "product": "prod_dyn_commerce_ig99tk",
+  "media_buy_id": "mb_6df15c9e1c00",
+  "checks": {
+    "state_accepted": true,
+    "budget_equals_commitment": true,
+    "impressions_floor": true,
+    "exact_flight": true,
+    "cpm_unchanged": true,
+    "digest_honest": true,
+    "seller_read_back": true,
+    "read_back_schema_valid": false,
+    "every_response_schema_valid": true,
+    "view_extension": "{\"nfa_op_adcp\":{\"purchase_budget\":36,\"impressions\":2000,\"impressions_rounding\":\"floor(budget x 1000 / cpm)\",\"delivery_type\":\"non_guaranteed\"}}"
+  },
+  "findings": [
+    {
+      "tool": "get_media_buys",
+      "issues": [
+        {
+          "pointer": "/media_buys/0/available_actions",
+          "keyword": "required",
+          "message": "must have required property 'available_actions'"
+        },
+        {
+          "pointer": "/media_buys/0",
+          "keyword": "if",
+          "message": "must match \"then\" schema"
+        }
+      ],
+      "effect": "The bridge's strict client refuses this answer, so reconciliation by read-back cannot confirm an acceptance against this seller; a lost acceptance would go to manual review."
+    }
+  ],
+  "bridge_api": [
+    {
+      "method": "POST",
+      "path": "/bridge/v1/artifacts",
+      "status": 201,
+      "body": {
+        "artifact_id": "sha256:6ff9c463a3334346f95ced8a44ee0c7c3aeec87f26918a361f862087d1b4700a",
+        "byte_length": 1502
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/projections",
+      "status": 200,
+      "body": {
+        "report_version": "0.1.0",
+        "decision": "supported_with_declared_extension",
+        "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+        "profile_version": "0.1",
+        "mapping_version": "0.2.0-phase0",
+        "direction": "op_to_adcp",
+        "operation": "project",
+        "evidence": "fixture",
+        "source_commit": null,
+        "connector_revision": "nofluff-sandbox-connector@0.1.0",
+        "source_artifact_id": "sha256:6ff9c463a3334346f95ced8a44ee0c7c3aeec87f26918a361f862087d1b4700a",
+        "source_hash": "6ff9c463a3334346f95ced8a44ee0c7c3aeec87f26918a361f862087d1b4700a",
+        "source": {
+          "artifact_id": "sha256:6ff9c463a3334346f95ced8a44ee0c7c3aeec87f26918a361f862087d1b4700a",
+          "sha256": "6ff9c463a3334346f95ced8a44ee0c7c3aeec87f26918a361f862087d1b4700a",
+          "byte_length": 1502,
+          "content_type": "application/yaml",
+          "protocol": "openproposal",
+          "version": "3.0-draft-1",
+          "commit": null,
+          "document_id": null,
+          "revision": null,
+          "retrieved_at": "2026-10-27T20:54:52.513Z",
+          "retrieved_from": "bridge-api:/bridge/v1/artifacts",
+          "authenticated_source": "pairing-buyer"
+        },
+        "field_mappings": [
+          {
+            "rule": "1",
+            "pointer": "/proposal/proposal_id",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
+            "verdict": "mapped",
+            "value": "nofluff-sandbox/bridge-pairing-4149e993",
+            "reason": "AdCP proposal_id is minted by the seller agent per immutable snapshot. Map through a namespaced id table; never reuse the OP id as the AdCP id."
+          },
+          {
+            "rule": "2",
+            "pointer": "/proposal/version",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
+            "verdict": "mapped",
+            "value": 1,
+            "reason": "Each OP version maps to a new immutable AdCP snapshot with parent_proposal_id; AdCP has no revision counter."
+          },
+          {
+            "rule": "3",
+            "pointer": "/proposal/seller_id",
+            "classification": "derived_by_profile",
+            "adcp_target": "connector config: seller agent endpoint + account",
+            "verdict": "mapped",
+            "value": "reg:nofluffadvisory-sandbox",
+            "reason": "AdCP proposals carry no seller_id; seller identity is the authenticated agent endpoint. Requires an exact configured registry-to-endpoint mapping."
+          },
+          {
+            "rule": "4",
+            "pointer": "/proposal/seller_name",
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "verdict": "preserved",
+            "value": "No Fluff Advisory sandbox seller",
+            "reason": "No AdCP proposal field. Never an authority lookup key."
+          },
+          {
+            "rule": "5",
+            "pointer": "/proposal/type",
+            "classification": "derived_by_profile",
+            "adcp_target": "operation: request_proposals",
+            "verdict": "mapped",
+            "value": "custom",
+            "reason": "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."
+          },
+          {
+            "rule": "6",
+            "pointer": "/proposal/status",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/proposal_status",
+            "verdict": "mapped",
+            "value": "published",
+            "reason": "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."
+          },
+          {
+            "rule": "8.a",
+            "pointer": "/proposal/valid_from",
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "verdict": "preserved",
+            "value": "2026-10-27T00:00:00Z",
+            "reason": "No AdCP offer-start field. Eligibility check: an offer not yet valid blocks (D-07)."
+          },
+          {
+            "rule": "8.b",
+            "pointer": "/proposal/valid_until",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/expires_at (draft)",
+            "verdict": "mapped",
+            "value": "2026-11-30T23:59:59Z",
+            "reason": "Contributes to draft expires_at (see row 43). An expired offer blocks (D-07). Never campaign flight; never a hold deadline."
+          },
+          {
+            "rule": "9",
+            "pointer": "/proposal/brief_ref",
+            "classification": "derived_by_profile",
+            "adcp_target": "request_proposals:/brief",
+            "verdict": "mapped",
+            "value": "bridge:brief/sandbox-pair",
+            "reason": "request_proposals requires brief text. brief_ref is a reference; the wrapper must carry the authorized brief text. The bridge never dereferences brief_ref on its own."
+          },
+          {
+            "rule": "11",
+            "pointer": "/proposal/description",
+            "classification": "exact",
+            "adcp_target": "CanonicalProposal:/description",
+            "verdict": "mapped",
+            "value": "Bridge pairing test against the owner's sandbox seller. Sandbox only; nothing delivers or bills.",
+            "reason": "Descriptive prose, non-binding. AdCP caps description at 2000 chars; longer text blocks projection rather than truncating."
+          },
+          {
+            "rule": "16",
+            "pointer": "/line_items/0/line_item_id",
+            "classification": "extension",
+            "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
+            "verdict": "extension",
+            "value": "pairing-display",
+            "reason": "A purchase has no id. Direction A (bridge is the seller agent) may carry it in purchase ext, inside the digest. Direction B keeps it only in the bridge id map; it never edits seller terms."
+          },
+          {
+            "rule": "17",
+            "pointer": "/line_items/0/status",
+            "classification": "opaque_preserved",
+            "adcp_target": null,
+            "verdict": "preserved",
+            "value": "published",
+            "reason": "No per-purchase status in AdCP. `sold_out` blocks execution before dispatch."
+          },
+          {
+            "rule": "18",
+            "pointer": "/line_items/0/channel",
+            "classification": "derived_by_profile",
+            "adcp_target": "product catalog: product.channels",
+            "verdict": "mapped",
+            "value": "display",
+            "reason": "v0.1 executes `display` only, validated against the configured product. Other channels block."
+          },
+          {
+            "rule": "19",
+            "pointer": "/line_items/0/properties",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/product_id",
+            "verdict": "mapped",
+            "value": {
+              "available": [
+                {
+                  "id": "nofluffadvisory-com"
+                }
+              ],
+              "included": [
+                "nofluffadvisory-com"
+              ]
+            },
+            "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
+          },
+          {
+            "rule": "26",
+            "pointer": "/line_items/0/formats",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
+            "verdict": "mapped",
+            "value": {
+              "available": [
+                "display/300x250",
+                "display/728x90"
+              ],
+              "included": [
+                "display/300x250",
+                "display/728x90"
+              ]
+            },
+            "reason": "Included format ids must be enforced by the configured product and map through a configured format table to canonical format option refs. Unmapped ids block (OQ-4)."
+          },
+          {
+            "rule": "38.a",
+            "pointer": "/line_items/0/pricing",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing",
+            "verdict": "mapped",
+            "value": "1 row(s)",
+            "reason": "Exactly one row is executable. Whether multiple rows are alternatives or additive is undefined upstream, so more than one row blocks."
+          },
+          {
+            "rule": "39",
+            "pointer": "/line_items/0/pricing/0/cost_method",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
+            "verdict": "mapped",
+            "value": "CPM",
+            "reason": "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."
+          },
+          {
+            "rule": "40",
+            "pointer": "/line_items/0/pricing/0/gross_rate",
+            "classification": "unsupported",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
+            "verdict": "lost",
+            "value": "18.00",
+            "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          },
+          {
+            "rule": "41",
+            "pointer": "/line_items/0/pricing/0/agreed_rate",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/fixed_price",
+            "verdict": "mapped",
+            "value": "18.00",
+            "reason": "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."
+          },
+          {
+            "rule": "43",
+            "pointer": "/line_items/0/pricing/0/price_valid_until",
+            "classification": "derived_by_profile",
+            "adcp_target": "CanonicalProposal:/expires_at (draft)",
+            "verdict": "mapped",
+            "value": "2026-11-15T23:59:59Z",
+            "reason": "Draft expires_at = earliest of valid_until and price_valid_until. Enforced before dispatch as a separate clock."
+          },
+          {
+            "rule": "44",
+            "pointer": "/line_items/0/pricing/0/currency",
+            "classification": "exact",
+            "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
+            "verdict": "mapped",
+            "value": "USD",
+            "reason": "ISO-4217 alpha code; must equal commitment.currency and total_budget.currency. No FX."
+          },
+          {
+            "rule": "47.a",
+            "pointer": "/line_items/0/commitment_bounds/min_budget",
+            "classification": "unsupported",
+            "adcp_target": null,
+            "verdict": "lost",
+            "value": "18.00",
+            "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
+          },
+          {
+            "rule": "47.a",
+            "pointer": "/line_items/0/commitment_bounds/max_budget",
+            "classification": "unsupported",
+            "adcp_target": null,
+            "verdict": "lost",
+            "value": "1000.00",
+            "reason": "Validated against commitment.amount before dispatch, not projected. AdCP total_budget_guidance is a seller recommendation, not a permitted commitment envelope."
+          },
+          {
+            "rule": "48.a",
+            "pointer": "/line_items/0/commitment/basis",
+            "classification": "derived_by_profile",
+            "adcp_target": null,
+            "verdict": "mapped",
+            "value": "spend",
+            "reason": "Only `spend` is executable; `units` blocks."
+          },
+          {
+            "rule": "48.b",
+            "pointer": "/line_items/0/commitment/amount",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/total_budget/amount | refine:/refinements/0/constraints/total_budget",
+            "verdict": "mapped",
+            "value": "36.00",
+            "reason": "Direction A: the seller-authored total equals the commitment. Direction B: a typed refine constraint with min = max = amount. Decimal string; > 0; within commitment_bounds and >= min_spend."
+          },
+          {
+            "rule": "48.c",
+            "pointer": "/line_items/0/commitment/currency",
+            "classification": "exact",
+            "adcp_target": "/commercial_terms/total_budget/currency",
+            "verdict": "mapped",
+            "value": "USD",
+            "reason": "Must equal pricing currency."
+          },
+          {
+            "rule": "48.d",
+            "pointer": "/line_items/0/commitment/flight_start",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/start_time, /commercial_terms/purchases/0/start_time",
+            "verdict": "mapped",
+            "value": "2026-11-02T00:00:00Z",
+            "reason": "Must be an RFC 3339 instant with offset. A date-only value (as in every upstream example) is rejected: no timezone guessing."
+          },
+          {
+            "rule": "48.e",
+            "pointer": "/line_items/0/commitment/flight_end",
+            "classification": "derived_by_profile",
+            "adcp_target": "/commercial_terms/end_time, /commercial_terms/purchases/0/end_time",
+            "verdict": "mapped",
+            "value": "2026-11-15T23:59:59Z",
+            "reason": "As flight_start; must be after flight_start."
+          },
+          {
+            "rule": "48.g",
+            "pointer": "/line_items/0/commitment/idempotency_key",
+            "classification": "derived_by_profile",
+            "adcp_target": "bridge command key",
+            "verdict": "mapped",
+            "value": "bridge-pairing-4149e993",
+            "reason": "Used for bridge-level replay. Never forwarded raw; downstream AdCP keys are derived per provider."
+          },
+          {
+            "rule": "49.a",
+            "pointer": "/line_items/0/hold_status/hold_available",
+            "classification": "derived_by_profile",
+            "adcp_target": "capabilities",
+            "verdict": "mapped",
+            "value": true,
+            "reason": "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."
+          },
+          {
+            "rule": "49.d",
+            "pointer": "/line_items/0/hold_status/state",
+            "classification": "derived_by_profile",
+            "adcp_target": "refine:/refinements/0/action = finalize",
+            "verdict": "mapped",
+            "value": "none",
+            "reason": "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."
+          },
+          {
+            "rule": "58",
+            "pointer": "/line_items/0/visibility",
+            "classification": "derived_by_profile",
+            "adcp_target": "bridge access control",
+            "verdict": "mapped",
+            "value": "named",
+            "reason": "Enforced before any projection or discovery. registry_gated/named offers never appear in an unauthenticated response."
+          },
+          {
+            "rule": "63",
+            "pointer": "/line_items/0/transaction_mechanism",
+            "classification": "derived_by_profile",
+            "adcp_target": "operation: accept_proposal",
+            "verdict": "mapped",
+            "value": {
+              "available": [
+                "DIRECT_IO"
+              ],
+              "included": [
+                "DIRECT_IO"
+              ]
+            },
+            "reason": "Only an included `DIRECT_IO` is executable: an AdCP accept creates a MediaBuy directly with the seller agent. Programmatic guaranteed, preferred deals and private auctions need deal-id issuance; open auction needs no deal id but is not fixed-price. All block (D-11)."
+          }
+        ],
+        "declared_extensions": [
+          "/commercial_terms/purchases/0/ext/nfa_op_adcp"
+        ],
+        "guarantees_preserved": [
+          {
+            "id": "price.fixed_cpm",
+            "description": "The agreed CPM is the purchase's fixed price, exactly.",
+            "pointers": [
+              "/line_items/0/pricing/0/agreed_rate"
+            ]
+          },
+          {
+            "id": "price.currency",
+            "description": "One currency across price and budget; no FX.",
+            "pointers": [
+              "/line_items/0/pricing/0/currency",
+              "/line_items/0/commitment/currency"
+            ]
+          },
+          {
+            "id": "budget.total",
+            "description": "The commitment amount is the total budget, exactly.",
+            "pointers": [
+              "/line_items/0/commitment/amount"
+            ]
+          },
+          {
+            "id": "flight.exact",
+            "description": "The flight instants are carried unchanged.",
+            "pointers": [
+              "/line_items/0/commitment/flight_start",
+              "/line_items/0/commitment/flight_end"
+            ]
+          },
+          {
+            "id": "terms.digest",
+            "description": "terms_digest recomputes over the projected commercial_terms (RFC 8785).",
+            "pointers": []
+          },
+          {
+            "id": "composition.enforced",
+            "description": "Every composition and targeting term is enforced by the configured product.",
+            "pointers": [
+              "product:prod_dyn_commerce_ig99tk"
+            ]
+          },
+          {
+            "id": "identity.verified",
+            "description": "Seller, brand and pricing option come from verified context, not from the artifact.",
+            "pointers": []
+          }
+        ],
+        "guarantees_missing": [
+          {
+            "id": "price.list_rate",
+            "description": "gross_rate is not carried: 3.2.7 price_breakdown needs at least one adjustment (row 40).",
+            "pointers": [
+              "/line_items/0/pricing/0/gross_rate"
+            ]
+          },
+          {
+            "id": "offer.window_start",
+            "description": "AdCP has no offer-start field (row 8.a).",
+            "pointers": [
+              "/proposal/valid_from"
+            ]
+          },
+          {
+            "id": "offer.window_end",
+            "description": "The offer window end is narrowed to the earliest clock, 2026-11-15T23:59:59Z (rows 8.b, 43).",
+            "pointers": [
+              "/proposal/valid_until"
+            ]
+          },
+          {
+            "id": "commitment.envelope",
+            "description": "commitment_bounds are validated, not carried; AdCP has no commitment envelope (row 47.a).",
+            "pointers": [
+              "/line_items/0/commitment_bounds"
+            ]
+          },
+          {
+            "id": "hold.capability",
+            "description": "A 3.2 draft carries no hold capability or duration (row 49).",
+            "pointers": [
+              "/line_items/0/hold_status"
+            ]
+          }
+        ],
+        "blocking_reasons": [],
+        "required_authoritative_calls": [
+          {
+            "call": "seller authorization",
+            "target": "connector for reg:nofluffadvisory-sandbox",
+            "why": "Direction A: the bridge may issue this proposal only as the seller's configured, authorized agent."
+          }
+        ],
+        "dispatched": false,
+        "pre_dispatch_result": null,
+        "projection": {
+          "proposal_id": "bridge:nofluff-sandbox/bridge-pairing-4149e993@1",
+          "proposal_kind": "new_media_buy",
+          "proposal_status": "draft",
+          "name": "No Fluff Advisory sandbox seller: pairing-display",
+          "description": "Bridge pairing test against the owner's sandbox seller. Sandbox only; nothing delivers or bills.",
+          "commercial_terms": {
+            "brand": {
+              "domain": "bridge-pairing.example"
+            },
+            "purchases": [
+              {
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing": {
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing_model": "cpm",
+                  "currency": "USD",
+                  "fixed_price": 18
+                },
+                "format_option_refs": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_300x250"
+                  },
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_728x90"
+                  }
+                ],
+                "start_time": "2026-11-02T00:00:00Z",
+                "end_time": "2026-11-15T23:59:59Z",
+                "ext": {
+                  "nfa_op_adcp": {
+                    "line_item_id": "pairing-display"
+                  }
+                }
+              }
+            ],
+            "start_time": "2026-11-02T00:00:00Z",
+            "end_time": "2026-11-15T23:59:59Z",
+            "total_budget": {
+              "amount": 36,
+              "currency": "USD"
+            }
+          },
+          "terms_digest": "sha256:D0I4lAgXN4XOiF7E06zaLemV-LBJoo5c2Tf8Sk-Xnvg",
+          "expires_at": "2026-11-15T23:59:59Z"
+        },
+        "projection_label": "executable"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals",
+      "status": 201,
+      "body": {
+        "bridge_proposal_id": "bp_8da84c6095c989d1",
+        "revision": 1,
+        "operation_id": "op_ccc364ebae8f816c",
+        "adcp_proposal_id": "prop_9b0a45ea6d5440e5",
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "nofluff-sandbox-connector@0.1.0",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_9b0a45ea6d5440e5",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "draft",
+              "reason": null
+            },
+            {
+              "rule": "8.b / 43 / 49.e",
+              "pointer": "/expires_at",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "2026-10-28T20:54:53Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills. Seller defaults, not stated by the buyer: flight is the seller default (next calendar month, UTC); total budget is the seller default (the cost of 1,000 impressions at this CPM; the product declares no minimum spend).",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "bridge-pairing.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prod_dyn_commerce_ig99tk",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 18,
+              "reason": null
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/budget",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 18,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/impressions",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 1000,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-01T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-30T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-01T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-30T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 18,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:FzjLjNVGITOhLqxzhBiA4LDxypW9MIr_tsL0v-D3zW4",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/line_items/0/ext/nfa_op_adcp",
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "nofluff-sandbox/bridge-pairing-4149e993",
+              "seller_id": "reg:nofluffadvisory-sandbox",
+              "seller_name": "No Fluff Advisory sandbox seller",
+              "version": 1,
+              "type": "custom",
+              "status": "published",
+              "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills. Seller defaults, not stated by the buyer: flight is the seller default (next calendar month, UTC); total budget is the seller default (the cost of 1,000 impressions at this CPM; the product declares no minimum spend).",
+              "brief_ref": "bridge:brief/sandbox-pair",
+              "valid_until": "2026-10-28T20:54:53Z"
+            },
+            "line_items": [
+              {
+                "line_item_id": "prop_9b0a45ea6d5440e5/purchase/0",
+                "status": "published",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 18,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 18,
+                  "currency": "USD",
+                  "flight_start": "2026-11-01T00:00:00Z",
+                  "flight_end": "2026-11-30T23:59:59Z",
+                  "idempotency_key": "bridge-pairing-4149e993"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                    "id": "prop_9b0a45ea6d5440e5",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "nofluffadvisory-com"
+                ],
+                "formats": [
+                  "display/300x250",
+                  "display/728x90"
+                ],
+                "ext": {
+                  "nfa_op_adcp": {
+                    "purchase_budget": 18,
+                    "impressions": 1000,
+                    "impressions_rounding": "floor(budget x 1000 / cpm)",
+                    "delivery_type": "non_guaranteed"
+                  }
+                }
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:FzjLjNVGITOhLqxzhBiA4LDxypW9MIr_tsL0v-D3zW4",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "draft",
+                "pricing_option_id": "cpm_usd_fixed",
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "version_basis": "observed parent depth (minimum)"
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals/bp_8da84c6095c989d1/commands",
+      "status": 200,
+      "body": {
+        "bridge_proposal_id": "bp_8da84c6095c989d1",
+        "revision": 2,
+        "state": "draft",
+        "operation": {
+          "operation_id": "op_c7cfc40dd5869229",
+          "bridge_proposal_id": "bp_8da84c6095c989d1",
+          "tool": "refine_proposals",
+          "dispatched": true,
+          "evidence": "fixture",
+          "request": {
+            "adcp_version": "3.2",
+            "adcp_major_version": 3,
+            "idempotency_key": "nfa-op-adcp:d72428150ffde07e0a08cd1e5fd28e63623085262b32a240",
+            "refinements": [
+              {
+                "proposal_id": "prop_9b0a45ea6d5440e5",
+                "action": "revise",
+                "constraints": {
+                  "total_budget": {
+                    "min": 36,
+                    "max": 36,
+                    "currency": "USD"
+                  },
+                  "flight": {
+                    "start_no_later_than": "2026-11-02T00:00:00Z",
+                    "end_no_earlier_than": "2026-11-15T23:59:59Z"
+                  }
+                }
+              }
+            ]
+          },
+          "response": {
+            "adcp_version": "3.2",
+            "status": "completed",
+            "results": [
+              {
+                "source_proposal_id": "prop_9b0a45ea6d5440e5",
+                "outcome": "revised",
+                "proposals": [
+                  {
+                    "proposal_id": "prop_51a963f396e5417a",
+                    "proposal_kind": "new_media_buy",
+                    "parent_proposal_id": "prop_9b0a45ea6d5440e5",
+                    "proposal_status": "draft",
+                    "expires_at": "2026-10-28T20:54:53Z",
+                    "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+                    "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+                    "commercial_terms": {
+                      "brand": {
+                        "domain": "bridge-pairing.example"
+                      },
+                      "purchases": [
+                        {
+                          "product_id": "prod_dyn_commerce_ig99tk",
+                          "pricing_option_id": "cpm_usd_fixed",
+                          "pricing": {
+                            "pricing_option_id": "cpm_usd_fixed",
+                            "pricing_model": "cpm",
+                            "currency": "USD",
+                            "fixed_price": 18
+                          },
+                          "budget": 36,
+                          "impressions": 2000,
+                          "start_time": "2026-11-02T00:00:00Z",
+                          "end_time": "2026-11-15T23:59:59Z"
+                        }
+                      ],
+                      "start_time": "2026-11-02T00:00:00Z",
+                      "end_time": "2026-11-15T23:59:59Z",
+                      "total_budget": {
+                        "amount": 36,
+                        "currency": "USD"
+                      }
+                    },
+                    "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+                  }
+                ]
+              }
+            ],
+            "products": [
+              {
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "name": "Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+                "delivery_type": "non_guaranteed",
+                "pricing_options": [
+                  {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  }
+                ]
+              }
+            ]
+          },
+          "report": {
+            "report_version": "0.1.0",
+            "decision": "supported",
+            "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+            "profile_version": "0.1",
+            "mapping_version": "0.2.0-phase0",
+            "direction": "op_to_adcp",
+            "operation": "refine_proposals",
+            "evidence": "fixture",
+            "source_commit": null,
+            "connector_revision": "nofluff-sandbox-connector@0.1.0",
+            "source_artifact_id": null,
+            "source_hash": null,
+            "source": null,
+            "field_mappings": [],
+            "declared_extensions": [],
+            "guarantees_preserved": [
+              {
+                "id": "refine.single",
+                "description": "One refinement per call; the full 1-25 batch surface is not claimed (D-13).",
+                "pointers": []
+              },
+              {
+                "id": "idempotency.derived",
+                "description": "A downstream key derived per provider; the client's key is not forwarded (D-14).",
+                "pointers": []
+              }
+            ],
+            "guarantees_missing": [
+              {
+                "id": "flight.exact_on_wire",
+                "description": "AdCP 3.2.7 can only bound the flight; exactness is checked on the successor (post-condition).",
+                "pointers": [
+                  "/line_items/0/commitment/flight_start",
+                  "/line_items/0/commitment/flight_end"
+                ]
+              }
+            ],
+            "blocking_reasons": [],
+            "required_authoritative_calls": [
+              {
+                "call": "refine_proposals",
+                "target": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                "why": "The seller authors the revised draft."
+              }
+            ],
+            "dispatched": false,
+            "pre_dispatch_result": null,
+            "projection": {
+              "adcp_version": "3.2",
+              "adcp_major_version": 3,
+              "idempotency_key": "nfa-op-adcp:d72428150ffde07e0a08cd1e5fd28e63623085262b32a240",
+              "refinements": [
+                {
+                  "proposal_id": "prop_9b0a45ea6d5440e5",
+                  "action": "revise",
+                  "constraints": {
+                    "total_budget": {
+                      "min": 36,
+                      "max": 36,
+                      "currency": "USD"
+                    },
+                    "flight": {
+                      "start_no_later_than": "2026-11-02T00:00:00Z",
+                      "end_no_earlier_than": "2026-11-15T23:59:59Z"
+                    }
+                  }
+                }
+              ]
+            },
+            "projection_label": "executable"
+          },
+          "post_conditions": [
+            {
+              "id": "revise.total_budget",
+              "pointer": "/commercial_terms/total_budget",
+              "expected": {
+                "amount": 36,
+                "currency": "USD"
+              },
+              "why": "The successor's total budget must equal the commitment."
+            },
+            {
+              "id": "revise.flight_exact",
+              "pointer": "/commercial_terms/purchases/0",
+              "expected": {
+                "start_time": "2026-11-02T00:00:00Z",
+                "end_time": "2026-11-15T23:59:59Z"
+              },
+              "why": "3.2.7 flight constraints are bounds; the client's flight is exact, so the successor's purchase must match it exactly."
+            },
+            {
+              "id": "revise.single_fixed_cpm",
+              "pointer": "/commercial_terms/purchases",
+              "expected": "exactly one purchase with fixed-price CPM",
+              "why": "The v0.1 executable subset (D-13)."
+            },
+            {
+              "id": "intent.terms",
+              "pointer": "/commercial_terms/purchases/0",
+              "expected": {
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "pricing_option_id": "cpm_usd_fixed",
+                "fixed_price": 18,
+                "currency": "USD",
+                "format_option_refs": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_300x250"
+                  },
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_728x90"
+                  }
+                ],
+                "formats_by_product": true
+              },
+              "why": "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot."
+            }
+          ],
+          "source_digest": "sha256:FzjLjNVGITOhLqxzhBiA4LDxypW9MIr_tsL0v-D3zW4",
+          "post_condition_failures": [],
+          "at": "2026-10-27T20:54:53.410Z",
+          "principal": "pairing-buyer",
+          "command": "revise",
+          "status": "CONFIRMED"
+        },
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "nofluff-sandbox-connector@0.1.0",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_51a963f396e5417a",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_9b0a45ea6d5440e5",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "draft",
+              "reason": null
+            },
+            {
+              "rule": "8.b / 43 / 49.e",
+              "pointer": "/expires_at",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "2026-10-28T20:54:53Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "bridge-pairing.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prod_dyn_commerce_ig99tk",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 18,
+              "reason": null
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/budget",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 36,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/impressions",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 2000,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 36,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/line_items/0/ext/nfa_op_adcp",
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "nofluff-sandbox/bridge-pairing-4149e993",
+              "seller_id": "reg:nofluffadvisory-sandbox",
+              "seller_name": "No Fluff Advisory sandbox seller",
+              "version": 2,
+              "type": "custom",
+              "status": "published",
+              "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "brief_ref": "bridge:brief/sandbox-pair",
+              "valid_until": "2026-10-28T20:54:53Z"
+            },
+            "line_items": [
+              {
+                "line_item_id": "prop_51a963f396e5417a/purchase/0",
+                "status": "published",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 18,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 36,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00Z",
+                  "flight_end": "2026-11-15T23:59:59Z",
+                  "idempotency_key": "bridge-pairing-4149e993"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                    "id": "prop_51a963f396e5417a",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "nofluffadvisory-com"
+                ],
+                "formats": [
+                  "display/300x250",
+                  "display/728x90"
+                ],
+                "ext": {
+                  "nfa_op_adcp": {
+                    "purchase_budget": 36,
+                    "impressions": 2000,
+                    "impressions_rounding": "floor(budget x 1000 / cpm)",
+                    "delivery_type": "non_guaranteed"
+                  }
+                }
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "draft",
+                "pricing_option_id": "cpm_usd_fixed",
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "version_basis": "observed parent depth (minimum)"
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals/bp_8da84c6095c989d1/commands",
+      "status": 200,
+      "body": {
+        "bridge_proposal_id": "bp_8da84c6095c989d1",
+        "revision": 3,
+        "state": "committed",
+        "operation": {
+          "operation_id": "op_a94a582e7a52a882",
+          "bridge_proposal_id": "bp_8da84c6095c989d1",
+          "tool": "refine_proposals",
+          "dispatched": true,
+          "evidence": "fixture",
+          "request": {
+            "adcp_version": "3.2",
+            "adcp_major_version": 3,
+            "idempotency_key": "nfa-op-adcp:d129f69fb21d5c9a6ee51efe32c41cdae3970404cc4fe89a",
+            "refinements": [
+              {
+                "proposal_id": "prop_51a963f396e5417a",
+                "action": "finalize"
+              }
+            ]
+          },
+          "response": {
+            "adcp_version": "3.2",
+            "status": "completed",
+            "results": [
+              {
+                "source_proposal_id": "prop_51a963f396e5417a",
+                "outcome": "finalized",
+                "proposal": {
+                  "proposal_id": "prop_b5bf07304b6f460c",
+                  "proposal_kind": "new_media_buy",
+                  "parent_proposal_id": "prop_51a963f396e5417a",
+                  "proposal_status": "committed",
+                  "expires_at": "2026-10-28T20:54:53Z",
+                  "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+                  "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+                  "commercial_terms": {
+                    "brand": {
+                      "domain": "bridge-pairing.example"
+                    },
+                    "purchases": [
+                      {
+                        "product_id": "prod_dyn_commerce_ig99tk",
+                        "pricing_option_id": "cpm_usd_fixed",
+                        "pricing": {
+                          "pricing_option_id": "cpm_usd_fixed",
+                          "pricing_model": "cpm",
+                          "currency": "USD",
+                          "fixed_price": 18
+                        },
+                        "budget": 36,
+                        "impressions": 2000,
+                        "start_time": "2026-11-02T00:00:00Z",
+                        "end_time": "2026-11-15T23:59:59Z"
+                      }
+                    ],
+                    "start_time": "2026-11-02T00:00:00Z",
+                    "end_time": "2026-11-15T23:59:59Z",
+                    "total_budget": {
+                      "amount": 36,
+                      "currency": "USD"
+                    }
+                  },
+                  "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+                }
+              }
+            ],
+            "products": [
+              {
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "name": "Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+                "delivery_type": "non_guaranteed",
+                "pricing_options": [
+                  {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  }
+                ]
+              }
+            ]
+          },
+          "report": {
+            "report_version": "0.1.0",
+            "decision": "supported",
+            "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+            "profile_version": "0.1",
+            "mapping_version": "0.2.0-phase0",
+            "direction": "op_to_adcp",
+            "operation": "refine_proposals",
+            "evidence": "fixture",
+            "source_commit": null,
+            "connector_revision": "nofluff-sandbox-connector@0.1.0",
+            "source_artifact_id": null,
+            "source_hash": null,
+            "source": null,
+            "field_mappings": [],
+            "declared_extensions": [],
+            "guarantees_preserved": [
+              {
+                "id": "refine.single",
+                "description": "One refinement per call; the full 1-25 batch surface is not claimed (D-13).",
+                "pointers": []
+              },
+              {
+                "id": "idempotency.derived",
+                "description": "A downstream key derived per provider; the client's key is not forwarded (D-14).",
+                "pointers": []
+              }
+            ],
+            "guarantees_missing": [],
+            "blocking_reasons": [],
+            "required_authoritative_calls": [
+              {
+                "call": "refine_proposals",
+                "target": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                "why": "The seller commits terms and places the inventory hold."
+              }
+            ],
+            "dispatched": false,
+            "pre_dispatch_result": null,
+            "projection": {
+              "adcp_version": "3.2",
+              "adcp_major_version": 3,
+              "idempotency_key": "nfa-op-adcp:d129f69fb21d5c9a6ee51efe32c41cdae3970404cc4fe89a",
+              "refinements": [
+                {
+                  "proposal_id": "prop_51a963f396e5417a",
+                  "action": "finalize"
+                }
+              ]
+            },
+            "projection_label": "executable"
+          },
+          "post_conditions": [
+            {
+              "id": "finalize.terms_unchanged",
+              "pointer": "/terms_digest",
+              "expected": "equal to the source draft's terms_digest",
+              "why": "Finalize never reprices (D-03); a different digest is a connector fault."
+            },
+            {
+              "id": "finalize.inventory_hold",
+              "pointer": "/proposal_status",
+              "expected": "committed",
+              "why": "In 3.2 a committed successor is an inventory hold until expires_at (N-04)."
+            }
+          ],
+          "source_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+          "post_condition_failures": [],
+          "at": "2026-10-27T20:54:53.545Z",
+          "principal": "pairing-buyer",
+          "command": "finalize",
+          "status": "CONFIRMED"
+        },
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "nofluff-sandbox-connector@0.1.0",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_b5bf07304b6f460c",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_51a963f396e5417a",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "committed",
+              "reason": null
+            },
+            {
+              "rule": "8.b / 43 / 49.e",
+              "pointer": "/expires_at",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "2026-10-28T20:54:53Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "bridge-pairing.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prod_dyn_commerce_ig99tk",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 18,
+              "reason": null
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/budget",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 36,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/impressions",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 2000,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 36,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/line_items/0/ext/nfa_op_adcp",
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            },
+            {
+              "id": "hold.inventory",
+              "description": "A 3.2 committed proposal is an inventory hold; the hold expiry is the seller's.",
+              "pointers": [
+                "/line_items/0/hold_status"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "nofluff-sandbox/bridge-pairing-4149e993",
+              "seller_id": "reg:nofluffadvisory-sandbox",
+              "seller_name": "No Fluff Advisory sandbox seller",
+              "version": 2,
+              "type": "custom",
+              "status": "published",
+              "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "brief_ref": "bridge:brief/sandbox-pair"
+            },
+            "line_items": [
+              {
+                "line_item_id": "prop_b5bf07304b6f460c/purchase/0",
+                "status": "published",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 18,
+                    "currency": "USD",
+                    "price_valid_until": "2026-10-28T20:54:53Z"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 36,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00Z",
+                  "flight_end": "2026-11-15T23:59:59Z",
+                  "idempotency_key": "bridge-pairing-4149e993"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                    "id": "prop_b5bf07304b6f460c",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "nofluffadvisory-com"
+                ],
+                "formats": [
+                  "display/300x250",
+                  "display/728x90"
+                ],
+                "hold_status": {
+                  "hold_available": true,
+                  "hold_scope": "proposal",
+                  "state": "held",
+                  "hold_expires_at": "2026-10-28T20:54:53Z"
+                },
+                "ext": {
+                  "nfa_op_adcp": {
+                    "purchase_budget": 36,
+                    "impressions": 2000,
+                    "impressions_rounding": "floor(budget x 1000 / cpm)",
+                    "delivery_type": "non_guaranteed"
+                  }
+                }
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "committed",
+                "pricing_option_id": "cpm_usd_fixed",
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "version_basis": "observed parent depth (minimum)"
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/bridge/v1/proposals/bp_8da84c6095c989d1/commands",
+      "status": 200,
+      "body": {
+        "bridge_proposal_id": "bp_8da84c6095c989d1",
+        "revision": 4,
+        "state": "accepted",
+        "operation": {
+          "operation_id": "op_ab489a236f27b54c",
+          "bridge_proposal_id": "bp_8da84c6095c989d1",
+          "tool": "accept_proposal",
+          "dispatched": true,
+          "evidence": "fixture",
+          "request": {
+            "adcp_version": "3.2",
+            "adcp_major_version": 3,
+            "idempotency_key": "nfa-op-adcp:fa016c093931822af5f43abcbac7db1f7ee50e915c689d1b",
+            "account": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "operator": "bridge-pairing.example"
+            },
+            "proposal_id": "prop_b5bf07304b6f460c",
+            "proposal_terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+          },
+          "response": {
+            "status": "completed",
+            "media_buy_id": "mb_6df15c9e1c00",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "revision": 1,
+            "media_buy_status": "pending_creatives",
+            "confirmed_at": null,
+            "accepted_proposal": {
+              "proposal_id": "prop_b5bf07304b6f460c",
+              "proposal_kind": "new_media_buy",
+              "parent_proposal_id": "prop_51a963f396e5417a",
+              "media_buy_id": "mb_6df15c9e1c00",
+              "proposal_status": "accepted",
+              "accepted_at": "2026-10-27T20:54:54Z",
+              "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+              "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "commercial_terms": {
+                "brand": {
+                  "domain": "bridge-pairing.example"
+                },
+                "purchases": [
+                  {
+                    "product_id": "prod_dyn_commerce_ig99tk",
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing": {
+                      "pricing_option_id": "cpm_usd_fixed",
+                      "pricing_model": "cpm",
+                      "currency": "USD",
+                      "fixed_price": 18
+                    },
+                    "budget": 36,
+                    "impressions": 2000,
+                    "start_time": "2026-11-02T00:00:00Z",
+                    "end_time": "2026-11-15T23:59:59Z"
+                  }
+                ],
+                "start_time": "2026-11-02T00:00:00Z",
+                "end_time": "2026-11-15T23:59:59Z",
+                "total_budget": {
+                  "amount": 36,
+                  "currency": "USD"
+                }
+              },
+              "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+            },
+            "purchase_bindings": [
+              {
+                "purchase_index": 0,
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "package_id": "pk_4e80161b1222"
+              }
+            ],
+            "available_actions": []
+          },
+          "report": {
+            "report_version": "0.1.0",
+            "decision": "supported",
+            "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+            "profile_version": "0.1",
+            "mapping_version": "0.2.0-phase0",
+            "direction": "op_to_adcp",
+            "operation": "accept_proposal",
+            "evidence": "fixture",
+            "source_commit": null,
+            "connector_revision": "nofluff-sandbox-connector@0.1.0",
+            "source_artifact_id": null,
+            "source_hash": null,
+            "source": null,
+            "field_mappings": [],
+            "declared_extensions": [],
+            "guarantees_preserved": [
+              {
+                "id": "terms.digest",
+                "description": "The stored committed digest is sent unchanged.",
+                "pointers": [
+                  "/terms_digest"
+                ]
+              }
+            ],
+            "guarantees_missing": [],
+            "blocking_reasons": [],
+            "required_authoritative_calls": [
+              {
+                "call": "accept_proposal",
+                "target": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                "why": "The seller executes the media buy; acceptance is reported only from its response."
+              }
+            ],
+            "dispatched": false,
+            "pre_dispatch_result": null,
+            "projection": {
+              "adcp_version": "3.2",
+              "adcp_major_version": 3,
+              "idempotency_key": "nfa-op-adcp:fa016c093931822af5f43abcbac7db1f7ee50e915c689d1b",
+              "account": {
+                "brand": {
+                  "domain": "bridge-pairing.example"
+                },
+                "operator": "bridge-pairing.example"
+              },
+              "proposal_id": "prop_b5bf07304b6f460c",
+              "proposal_terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+            },
+            "projection_label": "executable"
+          },
+          "post_conditions": [
+            {
+              "id": "accept.same_terms",
+              "pointer": "/accepted_proposal/terms_digest",
+              "expected": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+              "why": "The accepted snapshot must carry the committed terms unchanged."
+            }
+          ],
+          "source_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+          "post_condition_failures": [],
+          "at": "2026-10-27T20:54:53.746Z",
+          "principal": "pairing-buyer",
+          "command": "accept",
+          "status": "CONFIRMED"
+        },
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "nofluff-sandbox-connector@0.1.0",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_b5bf07304b6f460c",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_51a963f396e5417a",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/media_buy_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "mb_6df15c9e1c00",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "accepted",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/accepted_at",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-10-27T20:54:54Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "bridge-pairing.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prod_dyn_commerce_ig99tk",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 18,
+              "reason": null
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/budget",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 36,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/impressions",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 2000,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 36,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/line_items/0/ext/nfa_op_adcp",
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "nofluff-sandbox/bridge-pairing-4149e993",
+              "seller_id": "reg:nofluffadvisory-sandbox",
+              "seller_name": "No Fluff Advisory sandbox seller",
+              "version": 2,
+              "type": "custom",
+              "status": "agreed",
+              "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "brief_ref": "bridge:brief/sandbox-pair"
+            },
+            "line_items": [
+              {
+                "line_item_id": "prop_b5bf07304b6f460c/purchase/0",
+                "status": "agreed",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 18,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 36,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00Z",
+                  "flight_end": "2026-11-15T23:59:59Z",
+                  "idempotency_key": "bridge-pairing-4149e993"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                    "id": "prop_b5bf07304b6f460c",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "nofluffadvisory-com"
+                ],
+                "formats": [
+                  "display/300x250",
+                  "display/728x90"
+                ],
+                "hold_status": {
+                  "state": "converted"
+                },
+                "ext": {
+                  "nfa_op_adcp": {
+                    "purchase_budget": 36,
+                    "impressions": 2000,
+                    "impressions_rounding": "floor(budget x 1000 / cpm)",
+                    "delivery_type": "non_guaranteed"
+                  }
+                }
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "accepted",
+                "pricing_option_id": "cpm_usd_fixed",
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "version_basis": "observed parent depth (minimum)",
+                "acceptance_evidence": {
+                  "media_buy_id": "mb_6df15c9e1c00",
+                  "accepted_at": "2026-10-27T20:54:54Z"
+                }
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/bridge/v1/proposals/bp_8da84c6095c989d1",
+      "status": 200,
+      "body": {
+        "bridge_proposal_id": "bp_8da84c6095c989d1",
+        "principal": "pairing-buyer",
+        "artifact_id": "sha256:6ff9c463a3334346f95ced8a44ee0c7c3aeec87f26918a361f862087d1b4700a",
+        "seller_id": "reg:nofluffadvisory-sandbox",
+        "revision": 4,
+        "snapshots": [
+          {
+            "proposal_id": "prop_9b0a45ea6d5440e5",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "draft",
+            "expires_at": "2026-10-28T20:54:53Z",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills. Seller defaults, not stated by the buyer: flight is the seller default (next calendar month, UTC); total budget is the seller default (the cost of 1,000 impressions at this CPM; the product declares no minimum spend).",
+            "commercial_terms": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "prod_dyn_commerce_ig99tk",
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing": {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  },
+                  "budget": 18,
+                  "impressions": 1000,
+                  "start_time": "2026-11-01T00:00:00Z",
+                  "end_time": "2026-11-30T23:59:59Z"
+                }
+              ],
+              "start_time": "2026-11-01T00:00:00Z",
+              "end_time": "2026-11-30T23:59:59Z",
+              "total_budget": {
+                "amount": 18,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:FzjLjNVGITOhLqxzhBiA4LDxypW9MIr_tsL0v-D3zW4"
+          },
+          {
+            "proposal_id": "prop_51a963f396e5417a",
+            "proposal_kind": "new_media_buy",
+            "parent_proposal_id": "prop_9b0a45ea6d5440e5",
+            "proposal_status": "draft",
+            "expires_at": "2026-10-28T20:54:53Z",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "prod_dyn_commerce_ig99tk",
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing": {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  },
+                  "budget": 36,
+                  "impressions": 2000,
+                  "start_time": "2026-11-02T00:00:00Z",
+                  "end_time": "2026-11-15T23:59:59Z"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00Z",
+              "end_time": "2026-11-15T23:59:59Z",
+              "total_budget": {
+                "amount": 36,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+          },
+          {
+            "proposal_id": "prop_b5bf07304b6f460c",
+            "proposal_kind": "new_media_buy",
+            "parent_proposal_id": "prop_51a963f396e5417a",
+            "proposal_status": "committed",
+            "expires_at": "2026-10-28T20:54:53Z",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "prod_dyn_commerce_ig99tk",
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing": {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  },
+                  "budget": 36,
+                  "impressions": 2000,
+                  "start_time": "2026-11-02T00:00:00Z",
+                  "end_time": "2026-11-15T23:59:59Z"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00Z",
+              "end_time": "2026-11-15T23:59:59Z",
+              "total_budget": {
+                "amount": 36,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+          },
+          {
+            "proposal_id": "prop_b5bf07304b6f460c",
+            "proposal_kind": "new_media_buy",
+            "parent_proposal_id": "prop_51a963f396e5417a",
+            "media_buy_id": "mb_6df15c9e1c00",
+            "proposal_status": "accepted",
+            "accepted_at": "2026-10-27T20:54:54Z",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "prod_dyn_commerce_ig99tk",
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing": {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  },
+                  "budget": 36,
+                  "impressions": 2000,
+                  "start_time": "2026-11-02T00:00:00Z",
+                  "end_time": "2026-11-15T23:59:59Z"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00Z",
+              "end_time": "2026-11-15T23:59:59Z",
+              "total_budget": {
+                "amount": 36,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+          }
+        ],
+        "current_proposal_id": "prop_b5bf07304b6f460c",
+        "state": "accepted",
+        "operations": [
+          "op_ccc364ebae8f816c",
+          "op_c7cfc40dd5869229",
+          "op_a94a582e7a52a882",
+          "op_ab489a236f27b54c"
+        ],
+        "intent": [
+          {
+            "id": "revise.total_budget",
+            "pointer": "/commercial_terms/total_budget",
+            "expected": {
+              "amount": 36,
+              "currency": "USD"
+            },
+            "why": "The successor's total budget must equal the commitment."
+          },
+          {
+            "id": "revise.flight_exact",
+            "pointer": "/commercial_terms/purchases/0",
+            "expected": {
+              "start_time": "2026-11-02T00:00:00Z",
+              "end_time": "2026-11-15T23:59:59Z"
+            },
+            "why": "3.2.7 flight constraints are bounds; the client's flight is exact, so the successor's purchase must match it exactly."
+          },
+          {
+            "id": "revise.single_fixed_cpm",
+            "pointer": "/commercial_terms/purchases",
+            "expected": "exactly one purchase with fixed-price CPM",
+            "why": "The v0.1 executable subset (D-13)."
+          },
+          {
+            "id": "intent.terms",
+            "pointer": "/commercial_terms/purchases/0",
+            "expected": {
+              "product_id": "prod_dyn_commerce_ig99tk",
+              "pricing_option_id": "cpm_usd_fixed",
+              "fixed_price": 18,
+              "currency": "USD",
+              "format_option_refs": [
+                {
+                  "agent_url": "https://sell.nofluffadvisory.com",
+                  "id": "display_300x250"
+                },
+                {
+                  "agent_url": "https://sell.nofluffadvisory.com",
+                  "id": "display_728x90"
+                }
+              ],
+              "formats_by_product": true
+            },
+            "why": "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot."
+          }
+        ],
+        "brief": "Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.",
+        "view": {
+          "report_version": "0.1.0",
+          "decision": "supported_with_declared_extension",
+          "profile_id": "nfa-op-adcp/fixed-cpm-v0.1",
+          "profile_version": "0.1",
+          "mapping_version": "0.2.0-phase0",
+          "direction": "adcp_to_op",
+          "operation": "inspect",
+          "evidence": "fixture",
+          "source_commit": null,
+          "connector_revision": "nofluff-sandbox-connector@0.1.0",
+          "source_artifact_id": null,
+          "source_hash": null,
+          "source": null,
+          "field_mappings": [
+            {
+              "rule": "1",
+              "pointer": "/proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_b5bf07304b6f460c",
+              "reason": null
+            },
+            {
+              "rule": "5",
+              "pointer": "/proposal_kind",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "new_media_buy",
+              "reason": null
+            },
+            {
+              "rule": "2",
+              "pointer": "/parent_proposal_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prop_51a963f396e5417a",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/media_buy_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "mb_6df15c9e1c00",
+              "reason": null
+            },
+            {
+              "rule": "6",
+              "pointer": "/proposal_status",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "accepted",
+              "reason": null
+            },
+            {
+              "rule": "D-07",
+              "pointer": "/accepted_at",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-10-27T20:54:54Z",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/name",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+              "reason": null
+            },
+            {
+              "rule": "11",
+              "pointer": "/description",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "reason": null
+            },
+            {
+              "rule": "D-06",
+              "pointer": "/commercial_terms/brand/domain",
+              "classification": "unsupported",
+              "verdict": "lost",
+              "value": "bridge-pairing.example",
+              "reason": "AdCP requires a brand; OpenProposal has no brand field, so it is lost in the OP view."
+            },
+            {
+              "rule": "19",
+              "pointer": "/commercial_terms/purchases/0/product_id",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "prod_dyn_commerce_ig99tk",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "38.b",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_option_id",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "cpm_usd_fixed",
+              "reason": null
+            },
+            {
+              "rule": "39",
+              "pointer": "/commercial_terms/purchases/0/pricing/pricing_model",
+              "classification": "derived_by_profile",
+              "verdict": "mapped",
+              "value": "cpm",
+              "reason": null
+            },
+            {
+              "rule": "44",
+              "pointer": "/commercial_terms/purchases/0/pricing/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "41",
+              "pointer": "/commercial_terms/purchases/0/pricing/fixed_price",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 18,
+              "reason": null
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/budget",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 36,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "D-52",
+              "pointer": "/commercial_terms/purchases/0/impressions",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": 2000,
+              "reason": "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped."
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/purchases/0/start_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/purchases/0/end_time",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.d",
+              "pointer": "/commercial_terms/start_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-02T00:00:00Z",
+              "reason": null
+            },
+            {
+              "rule": "48.e",
+              "pointer": "/commercial_terms/end_time",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "2026-11-15T23:59:59Z",
+              "reason": null
+            },
+            {
+              "rule": "48.b",
+              "pointer": "/commercial_terms/total_budget/amount",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": 36,
+              "reason": null
+            },
+            {
+              "rule": "48.c",
+              "pointer": "/commercial_terms/total_budget/currency",
+              "classification": "exact",
+              "verdict": "mapped",
+              "value": "USD",
+              "reason": null
+            },
+            {
+              "rule": "N-01",
+              "pointer": "/terms_digest",
+              "classification": "extension",
+              "verdict": "extension",
+              "value": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+              "reason": null
+            }
+          ],
+          "declared_extensions": [
+            "/line_items/0/ext/nfa_op_adcp",
+            "/ext/nfa_op_adcp"
+          ],
+          "guarantees_preserved": [
+            {
+              "id": "terms.digest",
+              "description": "The stated terms_digest matches the commercial terms (RFC 8785).",
+              "pointers": []
+            },
+            {
+              "id": "price.fixed_cpm",
+              "description": "The fixed price is the agreed rate, exactly.",
+              "pointers": [
+                "/line_items/0/pricing/0/agreed_rate"
+              ]
+            },
+            {
+              "id": "flight.exact",
+              "description": "The purchase's own flight is the line item's flight.",
+              "pointers": [
+                "/line_items/0/commitment/flight_start",
+                "/line_items/0/commitment/flight_end"
+              ]
+            }
+          ],
+          "guarantees_missing": [
+            {
+              "id": "identity.brand",
+              "description": "OpenProposal has no brand field; the AdCP brand is not represented.",
+              "pointers": [
+                "/commercial_terms/brand"
+              ]
+            },
+            {
+              "id": "option_space",
+              "description": "A single AdCP snapshot does not define a seller-approved option space; terms are bare values.",
+              "pointers": []
+            }
+          ],
+          "blocking_reasons": [],
+          "required_authoritative_calls": [],
+          "dispatched": false,
+          "pre_dispatch_result": null,
+          "projection": {
+            "proposal": {
+              "proposal_id": "nofluff-sandbox/bridge-pairing-4149e993",
+              "seller_id": "reg:nofluffadvisory-sandbox",
+              "seller_name": "No Fluff Advisory sandbox seller",
+              "version": 2,
+              "type": "custom",
+              "status": "agreed",
+              "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "brief_ref": "bridge:brief/sandbox-pair"
+            },
+            "line_items": [
+              {
+                "line_item_id": "prop_b5bf07304b6f460c/purchase/0",
+                "status": "agreed",
+                "channel": "display",
+                "pricing": [
+                  {
+                    "cost_method": "CPM",
+                    "agreed_rate": 18,
+                    "currency": "USD"
+                  }
+                ],
+                "commitment": {
+                  "basis": "spend",
+                  "amount": 36,
+                  "currency": "USD",
+                  "flight_start": "2026-11-02T00:00:00Z",
+                  "flight_end": "2026-11-15T23:59:59Z",
+                  "idempotency_key": "bridge-pairing-4149e993"
+                },
+                "external_references": [
+                  {
+                    "system": "adcp",
+                    "namespace": "https://sandbox.sell.nofluffadvisory.com/mcp",
+                    "id": "prop_b5bf07304b6f460c",
+                    "role": "proposal"
+                  }
+                ],
+                "transaction_mechanism": [
+                  "DIRECT_IO"
+                ],
+                "visibility": "named",
+                "properties": [
+                  "nofluffadvisory-com"
+                ],
+                "formats": [
+                  "display/300x250",
+                  "display/728x90"
+                ],
+                "hold_status": {
+                  "state": "converted"
+                },
+                "ext": {
+                  "nfa_op_adcp": {
+                    "purchase_budget": 36,
+                    "impressions": 2000,
+                    "impressions_rounding": "floor(budget x 1000 / cpm)",
+                    "delivery_type": "non_guaranteed"
+                  }
+                }
+              }
+            ],
+            "ext": {
+              "nfa_op_adcp": {
+                "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+                "source_protocol": "adcp/3.2",
+                "adcp_status": "accepted",
+                "pricing_option_id": "cpm_usd_fixed",
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "version_basis": "observed parent depth (minimum)",
+                "acceptance_evidence": {
+                  "media_buy_id": "mb_6df15c9e1c00",
+                  "accepted_at": "2026-10-27T20:54:54Z"
+                }
+              }
+            }
+          },
+          "projection_label": "executable"
+        }
+      }
+    }
+  ],
+  "seller_wire": [
+    {
+      "tool": "get_adcp_capabilities",
+      "request": {
+        "adcp_version": "3.2"
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "supported_versions": [
+          "3.1",
+          "3.2"
+        ],
+        "adcp": {
+          "major_versions": [
+            3
+          ],
+          "supported_versions": [
+            "3.1",
+            "3.2"
+          ],
+          "idempotency": {
+            "supported": true,
+            "replay_ttl_seconds": 604800
+          }
+        },
+        "request_signing": {
+          "supported": false,
+          "required_for": [],
+          "warn_for": [],
+          "supported_for": []
+        },
+        "webhook_signing": {
+          "supported": false,
+          "legacy_hmac_fallback": false
+        },
+        "identity": {
+          "per_principal_key_isolation": false
+        },
+        "creative": {
+          "has_creative_library": true
+        },
+        "media_buy": {
+          "provider": "No Fluff Advisory — publisher direct",
+          "discovery_modes": [
+            "catalog",
+            "brief"
+          ],
+          "buying_modes": [
+            "brief",
+            "wholesale"
+          ],
+          "supports_proposals": true,
+          "lifecycle_tools": [
+            "request_proposals",
+            "refine_proposals",
+            "accept_proposal",
+            "decline_proposals"
+          ],
+          "proposal_refinement": {
+            "supported_dimensions": [
+              "total_budget",
+              "flight"
+            ]
+          },
+          "pricing_models": [
+            "cpm"
+          ],
+          "currencies": [
+            "USD"
+          ],
+          "delivery_types": [
+            "non_guaranteed"
+          ],
+          "activation_mode": "human_gated",
+          "governance_aware": false,
+          "creative_approval_mode": "require_human",
+          "creative": {
+            "types": [
+              "display"
+            ],
+            "submission": "image_url + click_url + alt_text",
+            "human_review": "always"
+          }
+        },
+        "supported_protocols": [
+          "media_buy"
+        ],
+        "compliance_testing": {
+          "scenarios": [
+            "force_creative_status",
+            "simulate_delivery",
+            "simulate_budget_spend",
+            "force_account_status",
+            "force_media_buy_status"
+          ]
+        },
+        "account": {
+          "require_operator_auth": false,
+          "supported_billing": [
+            "operator"
+          ],
+          "supported_account_currency_modes": [
+            "per_media_buy"
+          ],
+          "sandbox": true
+        },
+        "ext": {
+          "governance": {
+            "mode": "enforce",
+            "human_review": {
+              "creatives": "always",
+              "media_buys_above_usd": 0
+            }
+          },
+          "agent": {
+            "name": "nofluffadvisory-sales-agent",
+            "url": "https://sell.nofluffadvisory.com",
+            "publisher_domain": "nofluffadvisory.com",
+            "adagents_json": "https://nofluffadvisory.com/.well-known/adagents.json",
+            "documentation": "https://nofluffadvisory.com/adcp-buyers-guide/"
+          },
+          "tools": [
+            "get_adcp_capabilities",
+            "list_creative_formats",
+            "get_products",
+            "create_media_buy",
+            "update_media_buy",
+            "sync_creatives",
+            "list_creatives",
+            "get_media_buys",
+            "get_media_buy_delivery",
+            "report_usage",
+            "list_accounts",
+            "sync_accounts",
+            "comply_test_controller",
+            "request_proposals",
+            "refine_proposals",
+            "accept_proposal",
+            "decline_proposals"
+          ],
+          "creative_policy": {
+            "accepted": "image_url + click_url + alt_text against declared formats",
+            "rejected": "HTML/JS creatives, tags, trackers",
+            "image_probe": "live: fetched once at sync and stored (GET; PNG/JPEG/WebP by its bytes, exactly the pixel size the format takes, max 300KB), and the stored copy is what is reviewed and served; sandbox: HEAD probe (content-type png/jpeg/webp, max 300KB)"
+          },
+          "synaptic": {
+            "catalog": "https://sell.nofluffadvisory.com/synaptic/catalog",
+            "definition": "Session-scoped, cookieless audiences derived from reader trajectory across essays. 20 segments, deterministic generation, no persistent identifiers.",
+            "targeting": "create_media_buy packages[].targeting.segment_ids"
+          },
+          "curation": {
+            "mode": "dynamic_hybrid_v1",
+            "how": "get_products with a brief composes a purchasable product from synaptic segments — lexical keyword matching fused with semantic similarity against the corpus embeddings via reciprocal-rank fusion (deterministic id — same brief, same product); packages inherit the composed targeting. Falls back to lexical-only (dynamic_lexical_v1) if the semantic pass has nothing to contribute for a given brief."
+          },
+          "phase": {
+            "current": "phase-4-curation",
+            "not_yet_available": [],
+            "plan": "https://github.com/EvgenyAndroid — docs/adcp-publisher-stack/PLAN.md"
+          }
+        }
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "request_proposals",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-pair-probe-4149e993",
+        "brief": "Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.",
+        "brand": {
+          "domain": "bridge-pairing.example"
+        }
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "outcome": "proposed",
+        "proposals": [
+          {
+            "proposal_id": "prop_38ea6c590a0747b9",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "draft",
+            "expires_at": "2026-10-28T20:54:50Z",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills. Seller defaults, not stated by the buyer: flight is the seller default (next calendar month, UTC); total budget is the seller default (the cost of 1,000 impressions at this CPM; the product declares no minimum spend).",
+            "commercial_terms": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "prod_dyn_commerce_ig99tk",
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing": {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  },
+                  "budget": 18,
+                  "impressions": 1000,
+                  "start_time": "2026-11-01T00:00:00Z",
+                  "end_time": "2026-11-30T23:59:59Z"
+                }
+              ],
+              "start_time": "2026-11-01T00:00:00Z",
+              "end_time": "2026-11-30T23:59:59Z",
+              "total_budget": {
+                "amount": 18,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:FzjLjNVGITOhLqxzhBiA4LDxypW9MIr_tsL0v-D3zW4"
+          }
+        ],
+        "products": [
+          {
+            "product_id": "prod_dyn_commerce_ig99tk",
+            "name": "Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "delivery_type": "non_guaranteed",
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "currency": "USD",
+                "fixed_price": 18
+              }
+            ]
+          }
+        ]
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "get_products",
+      "request": {
+        "adcp_version": "3.2",
+        "brief": "Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only."
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "cache_scope": "public",
+        "products": [
+          {
+            "product_id": "prod_dyn_commerce_ig99tk",
+            "name": "Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Dynamically curated for the brief \"Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.\" — 55 essays across 3 synaptic segment(s).",
+            "kind": "dynamic",
+            "brief": "Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.",
+            "delivery_type": "non_guaranteed",
+            "format_ids": [
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_300x250"
+              },
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_728x90"
+              }
+            ],
+            "format_options": [
+              {
+                "format_option_id": "display_300x250",
+                "format_kind": "image",
+                "params": {
+                  "width": 300,
+                  "height": 250,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_300x250"
+                  }
+                ]
+              },
+              {
+                "format_option_id": "display_728x90",
+                "format_kind": "image",
+                "params": {
+                  "width": 728,
+                  "height": 90,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_728x90"
+                  }
+                ]
+              }
+            ],
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "rate": 18,
+                "fixed_price": 18,
+                "currency": "USD"
+              }
+            ],
+            "publisher_properties": [
+              {
+                "publisher_domain": "nofluffadvisory.com",
+                "selection_type": "all"
+              }
+            ],
+            "reporting_capabilities": {
+              "available_reporting_frequencies": [
+                "hourly",
+                "daily"
+              ],
+              "expected_delay_minutes": 5,
+              "timezone": "UTC",
+              "supports_webhooks": false,
+              "available_metrics": [
+                "impressions",
+                "spend",
+                "clicks"
+              ],
+              "date_range_support": "date_range",
+              "measurement_windows": [
+                {
+                  "window_id": "live",
+                  "duration_days": 0
+                },
+                {
+                  "window_id": "c7",
+                  "duration_days": 7
+                },
+                {
+                  "window_id": "final",
+                  "duration_days": 30
+                }
+              ]
+            },
+            "segment_ids": [
+              "syn_commerce",
+              "syn_agentic_buying",
+              "syn_identity"
+            ],
+            "essay_slugs": [
+              "adcp-the-open-standard-for-agentic-advertising",
+              "adcp-vs-aamp",
+              "agentic-advertising-protocols-a-unified-map-of-whats-next",
+              "ai-agents-in-ads-need-a-common-language",
+              "blending-freytag-s-pyramid-and-plutchik-s-wheel-with-mcp-and-agentic-ai",
+              "business-outcomes-isnt-a-number",
+              "data-clean-rooms-and-zero-party-data-powerful-solutions-for-a-cookie-less-future",
+              "debunking-cross-device-myth",
+              "do-we-still-need-standards",
+              "embeddings-the-next-frontier-in-advertising",
+              "four-article-series-the-agentic-transformation-of-digital-advertising",
+              "guide-how-i-d-build-a-delta-air-lines-campaign-for-possible-in-miami",
+              "how-story-emotion-and-archetypes-shape-the-future-of-contextual-advertising",
+              "how-web3-nft-and-blockchain-will-shape-the-future-of-digital-marketing",
+              "is-2024-the-year-of-the-federated-learning-ie-year-of-mobile-ml",
+              "is-apple-harvesting-adtech-data",
+              "marketing-is-dead-long-live-the-marketing",
+              "mcp-a2a-omg-the-new-abcs-of-advertising-ai",
+              "measurement-for-agentic-commerce",
+              "measurement-on-the-browsers-terms",
+              "meta-trends-2024-tl-dr",
+              "negotiating-the-nouns",
+              "nobody-sells-an-outcome",
+              "notes-from-the-implementer-seat",
+              "one-event-three-machines",
+              "part-2-the-death-of-the-quarterly-campaign-planning-cycle",
+              "part-3-the-100-millisecond-battlefield-where-ai-makes-or-breaks-campaigns",
+              "part-4-why-your-campaign-reports-are-already-obsolete",
+              "post-agentic-marketing",
+              "post-agentic-marketing-part-2",
+              "post-agentic-marketing-part-3",
+              "post-agentic-marketing-part-4",
+              "recommendation-or-decision",
+              "signal-containerization-agentic-advertising",
+              "sixteen-fridays",
+              "stop-reading-about-the-agentic-future",
+              "the-agentic-cdp-two-industries-one-table",
+              "the-answerer-of-record",
+              "the-evidence-premium",
+              "the-first-ai-native-fraud",
+              "the-future-of-addressability-100b",
+              "the-great-repackaging",
+              "the-intelligence-economy",
+              "the-layer-that-didnt-ship",
+              "the-loop-closed-inside-the-wall",
+              "the-mandate-finished-last",
+              "the-missing-link-in-ad-tech-how-ucp-adcp-are-finally-unifying-the-alphabet-soup",
+              "the-record-is-not-the-relationship",
+              "the-risk-residue",
+              "the-shelf-you-can-restock",
+              "the-standard-that-clears-the-deal",
+              "what-agents-cant-manufacture",
+              "where-the-surplus-settles",
+              "which-metric-breaks-first",
+              "who-owns-the-agents-decision"
+            ],
+            "estimated_exposures": {
+              "period": "month",
+              "impressions": 575,
+              "basis": "Estimate from GA4 2026-07 snapshot: real pageviews where measured, 4/mo floor for long-tail essays, 1 impression/view assumed (below-fold lazy slots). Measured serve beacons take over via /synaptic/catalog measured_28d."
+            },
+            "curation": {
+              "resolution": "hybrid_v1",
+              "matched": [
+                {
+                  "segment_id": "syn_commerce",
+                  "score": 0.01639344262295082,
+                  "lexical_rank": 0,
+                  "semantic_rank": null
+                },
+                {
+                  "segment_id": "syn_agentic_buying",
+                  "score": 0.01639344262295082,
+                  "lexical_rank": null,
+                  "semantic_rank": 0
+                },
+                {
+                  "segment_id": "syn_identity",
+                  "score": 0.016129032258064516,
+                  "lexical_rank": null,
+                  "semantic_rank": 1
+                }
+              ],
+              "concept_bridge": {
+                "fired": false,
+                "reason": "not_requested"
+              },
+              "composed_by": "sales agent, deterministic per request — same brief and corpus state resolve to the same product; semantic signal via ask-evgeny embeddings (@cf/baai/bge-m3) fused with lexical keyword matching via reciprocal-rank fusion"
+            },
+            "last_updated": "2026-10-27"
+          },
+          {
+            "product_id": "prod_agentic_standards",
+            "name": "Agentic Advertising & Standards cluster",
+            "description": "Essays on AdCP, AAMP, agentic buying/selling, protocol governance and standards strategy — the highest-intent cluster for ad-tech vendor and standards-adjacent brands.",
+            "kind": "static",
+            "delivery_type": "non_guaranteed",
+            "format_ids": [
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_300x250"
+              },
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_728x90"
+              }
+            ],
+            "format_options": [
+              {
+                "format_option_id": "display_300x250",
+                "format_kind": "image",
+                "params": {
+                  "width": 300,
+                  "height": 250,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_300x250"
+                  }
+                ]
+              },
+              {
+                "format_option_id": "display_728x90",
+                "format_kind": "image",
+                "params": {
+                  "width": 728,
+                  "height": 90,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_728x90"
+                  }
+                ]
+              }
+            ],
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "rate": 18,
+                "fixed_price": 18,
+                "currency": "USD"
+              }
+            ],
+            "estimated_exposures": {
+              "period": "month",
+              "impressions": 400,
+              "basis": "GA4 2026-07 snapshot: 2,709 pageviews/mo site-wide; essay pages ~40% of views; 2 slots per essay page. Estimates rounded down."
+            },
+            "publisher_properties": [
+              {
+                "publisher_domain": "nofluffadvisory.com",
+                "selection_type": "all",
+                "section": "/writing/",
+                "topic": "agentic"
+              }
+            ],
+            "reporting_capabilities": {
+              "available_reporting_frequencies": [
+                "hourly",
+                "daily"
+              ],
+              "expected_delay_minutes": 5,
+              "timezone": "UTC",
+              "supports_webhooks": false,
+              "available_metrics": [
+                "impressions",
+                "spend",
+                "clicks"
+              ],
+              "date_range_support": "date_range",
+              "measurement_windows": [
+                {
+                  "window_id": "live",
+                  "duration_days": 0
+                },
+                {
+                  "window_id": "c7",
+                  "duration_days": 7
+                },
+                {
+                  "window_id": "final",
+                  "duration_days": 30
+                }
+              ]
+            },
+            "segment_ids": [
+              "syn_agentic_standards",
+              "syn_agentic_buying",
+              "syn_agent_governance"
+            ],
+            "last_updated": "2026-08-04"
+          },
+          {
+            "product_id": "prod_data_collab",
+            "name": "Data Collaboration & CDP cluster",
+            "description": "Essays and playbook pages on clean rooms, composable/agentic CDPs, identity, and multicloud data orchestration — readers evaluating enterprise data architecture.",
+            "kind": "static",
+            "delivery_type": "non_guaranteed",
+            "format_ids": [
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_300x250"
+              },
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_728x90"
+              }
+            ],
+            "format_options": [
+              {
+                "format_option_id": "display_300x250",
+                "format_kind": "image",
+                "params": {
+                  "width": 300,
+                  "height": 250,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_300x250"
+                  }
+                ]
+              },
+              {
+                "format_option_id": "display_728x90",
+                "format_kind": "image",
+                "params": {
+                  "width": 728,
+                  "height": 90,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_728x90"
+                  }
+                ]
+              }
+            ],
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "rate": 18,
+                "fixed_price": 18,
+                "currency": "USD"
+              }
+            ],
+            "estimated_exposures": {
+              "period": "month",
+              "impressions": 300,
+              "basis": "GA4 2026-07 snapshot: 2,709 pageviews/mo site-wide; essay pages ~40% of views; 2 slots per essay page. Estimates rounded down."
+            },
+            "publisher_properties": [
+              {
+                "publisher_domain": "nofluffadvisory.com",
+                "selection_type": "all",
+                "section": "/writing/",
+                "topic": "data-collaboration"
+              }
+            ],
+            "reporting_capabilities": {
+              "available_reporting_frequencies": [
+                "hourly",
+                "daily"
+              ],
+              "expected_delay_minutes": 5,
+              "timezone": "UTC",
+              "supports_webhooks": false,
+              "available_metrics": [
+                "impressions",
+                "spend",
+                "clicks"
+              ],
+              "date_range_support": "date_range",
+              "measurement_windows": [
+                {
+                  "window_id": "live",
+                  "duration_days": 0
+                },
+                {
+                  "window_id": "c7",
+                  "duration_days": 7
+                },
+                {
+                  "window_id": "final",
+                  "duration_days": 30
+                }
+              ]
+            },
+            "segment_ids": [
+              "syn_cdp_architecture",
+              "syn_clean_rooms",
+              "syn_first_party_data"
+            ],
+            "last_updated": "2026-08-04"
+          },
+          {
+            "product_id": "prod_ros_essays",
+            "name": "Run of Essays — display",
+            "description": "All essay pages on nofluffadvisory.com (94 essays: AdTech, MarTech, data collaboration, agentic advertising, AI). Mid-essay unit + related-essays unit. Readership skews senior ad-tech / data practitioners.",
+            "kind": "static",
+            "delivery_type": "non_guaranteed",
+            "format_ids": [
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_300x250"
+              },
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_728x90"
+              }
+            ],
+            "format_options": [
+              {
+                "format_option_id": "display_300x250",
+                "format_kind": "image",
+                "params": {
+                  "width": 300,
+                  "height": 250,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_300x250"
+                  }
+                ]
+              },
+              {
+                "format_option_id": "display_728x90",
+                "format_kind": "image",
+                "params": {
+                  "width": 728,
+                  "height": 90,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_728x90"
+                  }
+                ]
+              }
+            ],
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "rate": 10,
+                "fixed_price": 10,
+                "currency": "USD"
+              }
+            ],
+            "estimated_exposures": {
+              "period": "month",
+              "impressions": 2000,
+              "basis": "GA4 2026-07 snapshot: 2,709 pageviews/mo site-wide; essay pages ~40% of views; 2 slots per essay page. Estimates rounded down."
+            },
+            "publisher_properties": [
+              {
+                "publisher_domain": "nofluffadvisory.com",
+                "selection_type": "all",
+                "section": "/writing/"
+              }
+            ],
+            "reporting_capabilities": {
+              "available_reporting_frequencies": [
+                "hourly",
+                "daily"
+              ],
+              "expected_delay_minutes": 5,
+              "timezone": "UTC",
+              "supports_webhooks": false,
+              "available_metrics": [
+                "impressions",
+                "spend",
+                "clicks"
+              ],
+              "date_range_support": "date_range",
+              "measurement_windows": [
+                {
+                  "window_id": "live",
+                  "duration_days": 0
+                },
+                {
+                  "window_id": "c7",
+                  "duration_days": 7
+                },
+                {
+                  "window_id": "final",
+                  "duration_days": 30
+                }
+              ]
+            },
+            "last_updated": "2026-08-04"
+          },
+          {
+            "product_id": "prod_interop_test",
+            "name": "Interop test — display ($1 CPM)",
+            "description": "Token-priced SKU for AdCP interop testing: exercise create_media_buy → sync_creatives → serve → get_media_buy_delivery end to end against real inventory without a real budget. Same essay-page slots as Run of Essays. Not a commercial rate — see prod_ros_essays for the rate card.",
+            "kind": "static",
+            "delivery_type": "non_guaranteed",
+            "format_ids": [
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_300x250"
+              },
+              {
+                "agent_url": "https://sell.nofluffadvisory.com",
+                "id": "display_728x90"
+              }
+            ],
+            "format_options": [
+              {
+                "format_option_id": "display_300x250",
+                "format_kind": "image",
+                "params": {
+                  "width": 300,
+                  "height": 250,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_300x250"
+                  }
+                ]
+              },
+              {
+                "format_option_id": "display_728x90",
+                "format_kind": "image",
+                "params": {
+                  "width": 728,
+                  "height": 90,
+                  "slots": [
+                    {
+                      "asset_group_id": "image_main",
+                      "asset_type": "image",
+                      "required": true
+                    },
+                    {
+                      "asset_group_id": "landing_page_url",
+                      "asset_type": "url",
+                      "required": true
+                    }
+                  ]
+                },
+                "v1_format_ref": [
+                  {
+                    "agent_url": "https://sell.nofluffadvisory.com",
+                    "id": "display_728x90"
+                  }
+                ]
+              }
+            ],
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "rate": 1,
+                "fixed_price": 1,
+                "currency": "USD"
+              }
+            ],
+            "estimated_exposures": {
+              "period": "month",
+              "impressions": 200,
+              "basis": "GA4 2026-07 snapshot: 2,709 pageviews/mo site-wide; essay pages ~40% of views; 2 slots per essay page. Estimates rounded down. Interop SKU is capped at 200/mo of that pool so test buys cannot consume sellable inventory."
+            },
+            "publisher_properties": [
+              {
+                "publisher_domain": "nofluffadvisory.com",
+                "selection_type": "all",
+                "section": "/writing/"
+              }
+            ],
+            "reporting_capabilities": {
+              "available_reporting_frequencies": [
+                "hourly",
+                "daily"
+              ],
+              "expected_delay_minutes": 5,
+              "timezone": "UTC",
+              "supports_webhooks": false,
+              "available_metrics": [
+                "impressions",
+                "spend",
+                "clicks"
+              ],
+              "date_range_support": "date_range",
+              "measurement_windows": [
+                {
+                  "window_id": "live",
+                  "duration_days": 0
+                },
+                {
+                  "window_id": "c7",
+                  "duration_days": 7
+                },
+                {
+                  "window_id": "final",
+                  "duration_days": 30
+                }
+              ]
+            },
+            "last_updated": "2026-08-06"
+          }
+        ],
+        "curation": "dynamic_hybrid_v1",
+        "curation_note": "Composed prod_dyn_commerce_ig99tk from syn_commerce, syn_agentic_buying, syn_identity — purchasable via create_media_buy; packages inherit the product's essay/segment targeting unless overridden."
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "request_proposals",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:fb71dfdd9f66534d615e0488acc106a30810d2bee6b1a024",
+        "brief": "Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.",
+        "brand": {
+          "domain": "bridge-pairing.example"
+        }
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "outcome": "proposed",
+        "proposals": [
+          {
+            "proposal_id": "prop_9b0a45ea6d5440e5",
+            "proposal_kind": "new_media_buy",
+            "proposal_status": "draft",
+            "expires_at": "2026-10-28T20:54:53Z",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills. Seller defaults, not stated by the buyer: flight is the seller default (next calendar month, UTC); total budget is the seller default (the cost of 1,000 impressions at this CPM; the product declares no minimum spend).",
+            "commercial_terms": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "prod_dyn_commerce_ig99tk",
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing": {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  },
+                  "budget": 18,
+                  "impressions": 1000,
+                  "start_time": "2026-11-01T00:00:00Z",
+                  "end_time": "2026-11-30T23:59:59Z"
+                }
+              ],
+              "start_time": "2026-11-01T00:00:00Z",
+              "end_time": "2026-11-30T23:59:59Z",
+              "total_budget": {
+                "amount": 18,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:FzjLjNVGITOhLqxzhBiA4LDxypW9MIr_tsL0v-D3zW4"
+          }
+        ],
+        "products": [
+          {
+            "product_id": "prod_dyn_commerce_ig99tk",
+            "name": "Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "delivery_type": "non_guaranteed",
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "currency": "USD",
+                "fixed_price": 18
+              }
+            ]
+          }
+        ]
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "refine_proposals",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:d72428150ffde07e0a08cd1e5fd28e63623085262b32a240",
+        "refinements": [
+          {
+            "proposal_id": "prop_9b0a45ea6d5440e5",
+            "action": "revise",
+            "constraints": {
+              "total_budget": {
+                "min": 36,
+                "max": 36,
+                "currency": "USD"
+              },
+              "flight": {
+                "start_no_later_than": "2026-11-02T00:00:00Z",
+                "end_no_earlier_than": "2026-11-15T23:59:59Z"
+              }
+            }
+          }
+        ]
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "results": [
+          {
+            "source_proposal_id": "prop_9b0a45ea6d5440e5",
+            "outcome": "revised",
+            "proposals": [
+              {
+                "proposal_id": "prop_51a963f396e5417a",
+                "proposal_kind": "new_media_buy",
+                "parent_proposal_id": "prop_9b0a45ea6d5440e5",
+                "proposal_status": "draft",
+                "expires_at": "2026-10-28T20:54:53Z",
+                "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+                "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+                "commercial_terms": {
+                  "brand": {
+                    "domain": "bridge-pairing.example"
+                  },
+                  "purchases": [
+                    {
+                      "product_id": "prod_dyn_commerce_ig99tk",
+                      "pricing_option_id": "cpm_usd_fixed",
+                      "pricing": {
+                        "pricing_option_id": "cpm_usd_fixed",
+                        "pricing_model": "cpm",
+                        "currency": "USD",
+                        "fixed_price": 18
+                      },
+                      "budget": 36,
+                      "impressions": 2000,
+                      "start_time": "2026-11-02T00:00:00Z",
+                      "end_time": "2026-11-15T23:59:59Z"
+                    }
+                  ],
+                  "start_time": "2026-11-02T00:00:00Z",
+                  "end_time": "2026-11-15T23:59:59Z",
+                  "total_budget": {
+                    "amount": 36,
+                    "currency": "USD"
+                  }
+                },
+                "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+              }
+            ]
+          }
+        ],
+        "products": [
+          {
+            "product_id": "prod_dyn_commerce_ig99tk",
+            "name": "Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "delivery_type": "non_guaranteed",
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "currency": "USD",
+                "fixed_price": 18
+              }
+            ]
+          }
+        ]
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "refine_proposals",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:d129f69fb21d5c9a6ee51efe32c41cdae3970404cc4fe89a",
+        "refinements": [
+          {
+            "proposal_id": "prop_51a963f396e5417a",
+            "action": "finalize"
+          }
+        ]
+      },
+      "response": {
+        "adcp_version": "3.2",
+        "status": "completed",
+        "results": [
+          {
+            "source_proposal_id": "prop_51a963f396e5417a",
+            "outcome": "finalized",
+            "proposal": {
+              "proposal_id": "prop_b5bf07304b6f460c",
+              "proposal_kind": "new_media_buy",
+              "parent_proposal_id": "prop_51a963f396e5417a",
+              "proposal_status": "committed",
+              "expires_at": "2026-10-28T20:54:53Z",
+              "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+              "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+              "commercial_terms": {
+                "brand": {
+                  "domain": "bridge-pairing.example"
+                },
+                "purchases": [
+                  {
+                    "product_id": "prod_dyn_commerce_ig99tk",
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing": {
+                      "pricing_option_id": "cpm_usd_fixed",
+                      "pricing_model": "cpm",
+                      "currency": "USD",
+                      "fixed_price": 18
+                    },
+                    "budget": 36,
+                    "impressions": 2000,
+                    "start_time": "2026-11-02T00:00:00Z",
+                    "end_time": "2026-11-15T23:59:59Z"
+                  }
+                ],
+                "start_time": "2026-11-02T00:00:00Z",
+                "end_time": "2026-11-15T23:59:59Z",
+                "total_budget": {
+                  "amount": 36,
+                  "currency": "USD"
+                }
+              },
+              "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+            }
+          }
+        ],
+        "products": [
+          {
+            "product_id": "prod_dyn_commerce_ig99tk",
+            "name": "Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "delivery_type": "non_guaranteed",
+            "pricing_options": [
+              {
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing_model": "cpm",
+                "currency": "USD",
+                "fixed_price": 18
+              }
+            ]
+          }
+        ]
+      },
+      "response_schema_valid": true
+    },
+    {
+      "tool": "accept_proposal",
+      "request": {
+        "adcp_version": "3.2",
+        "adcp_major_version": 3,
+        "idempotency_key": "nfa-op-adcp:fa016c093931822af5f43abcbac7db1f7ee50e915c689d1b",
+        "account": {
+          "brand": {
+            "domain": "bridge-pairing.example"
+          },
+          "operator": "bridge-pairing.example"
+        },
+        "proposal_id": "prop_b5bf07304b6f460c",
+        "proposal_terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+      },
+      "response": {
+        "status": "completed",
+        "media_buy_id": "mb_6df15c9e1c00",
+        "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+        "revision": 1,
+        "media_buy_status": "pending_creatives",
+        "confirmed_at": null,
+        "accepted_proposal": {
+          "proposal_id": "prop_b5bf07304b6f460c",
+          "proposal_kind": "new_media_buy",
+          "parent_proposal_id": "prop_51a963f396e5417a",
+          "media_buy_id": "mb_6df15c9e1c00",
+          "proposal_status": "accepted",
+          "accepted_at": "2026-10-27T20:54:54Z",
+          "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+          "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+          "commercial_terms": {
+            "brand": {
+              "domain": "bridge-pairing.example"
+            },
+            "purchases": [
+              {
+                "product_id": "prod_dyn_commerce_ig99tk",
+                "pricing_option_id": "cpm_usd_fixed",
+                "pricing": {
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing_model": "cpm",
+                  "currency": "USD",
+                  "fixed_price": 18
+                },
+                "budget": 36,
+                "impressions": 2000,
+                "start_time": "2026-11-02T00:00:00Z",
+                "end_time": "2026-11-15T23:59:59Z"
+              }
+            ],
+            "start_time": "2026-11-02T00:00:00Z",
+            "end_time": "2026-11-15T23:59:59Z",
+            "total_budget": {
+              "amount": 36,
+              "currency": "USD"
+            }
+          },
+          "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+        },
+        "purchase_bindings": [
+          {
+            "purchase_index": 0,
+            "product_id": "prod_dyn_commerce_ig99tk",
+            "package_id": "pk_4e80161b1222"
+          }
+        ],
+        "available_actions": []
+      },
+      "response_schema_valid": true
+    }
+  ],
+  "read_back": {
+    "request": {
+      "media_buy_ids": [
+        "mb_6df15c9e1c00"
+      ]
+    },
+    "response": {
+      "adcp_version": "3.2",
+      "status": "completed",
+      "media_buys": [
+        {
+          "media_buy_id": "mb_6df15c9e1c00",
+          "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+          "buyer_ref": null,
+          "confirmed_at": null,
+          "revision": 1,
+          "media_buy_status": "pending_creatives",
+          "budget": 36,
+          "total_budget": 36,
+          "currency": "USD",
+          "cpm": 18,
+          "start_date": "2026-11-02",
+          "end_date": "2026-11-15",
+          "account": {
+            "brand": {
+              "domain": "bridge-pairing.example"
+            },
+            "operator": "bridge-pairing.example",
+            "sandbox": true,
+            "account_id": "acct_5e5d3a47",
+            "name": "bridge-pairing.example",
+            "status": "active"
+          },
+          "sandbox": true,
+          "packages": [
+            {
+              "package_id": "pk_4e80161b1222",
+              "product_id": "prod_dyn_commerce_ig99tk",
+              "buyer_ref": "purchase-0",
+              "pricing_option_id": "cpm_usd_fixed",
+              "budget": 36,
+              "targeting": {
+                "essay_slugs": [
+                  "adcp-the-open-standard-for-agentic-advertising",
+                  "adcp-vs-aamp",
+                  "agentic-advertising-protocols-a-unified-map-of-whats-next",
+                  "ai-agents-in-ads-need-a-common-language",
+                  "blending-freytag-s-pyramid-and-plutchik-s-wheel-with-mcp-and-agentic-ai",
+                  "business-outcomes-isnt-a-number",
+                  "data-clean-rooms-and-zero-party-data-powerful-solutions-for-a-cookie-less-future",
+                  "debunking-cross-device-myth",
+                  "do-we-still-need-standards",
+                  "embeddings-the-next-frontier-in-advertising",
+                  "four-article-series-the-agentic-transformation-of-digital-advertising",
+                  "guide-how-i-d-build-a-delta-air-lines-campaign-for-possible-in-miami",
+                  "how-story-emotion-and-archetypes-shape-the-future-of-contextual-advertising",
+                  "how-web3-nft-and-blockchain-will-shape-the-future-of-digital-marketing",
+                  "is-2024-the-year-of-the-federated-learning-ie-year-of-mobile-ml",
+                  "is-apple-harvesting-adtech-data",
+                  "marketing-is-dead-long-live-the-marketing",
+                  "mcp-a2a-omg-the-new-abcs-of-advertising-ai",
+                  "measurement-for-agentic-commerce",
+                  "measurement-on-the-browsers-terms",
+                  "meta-trends-2024-tl-dr",
+                  "negotiating-the-nouns",
+                  "nobody-sells-an-outcome",
+                  "notes-from-the-implementer-seat",
+                  "one-event-three-machines",
+                  "part-2-the-death-of-the-quarterly-campaign-planning-cycle",
+                  "part-3-the-100-millisecond-battlefield-where-ai-makes-or-breaks-campaigns",
+                  "part-4-why-your-campaign-reports-are-already-obsolete",
+                  "post-agentic-marketing",
+                  "post-agentic-marketing-part-2",
+                  "post-agentic-marketing-part-3",
+                  "post-agentic-marketing-part-4",
+                  "recommendation-or-decision",
+                  "signal-containerization-agentic-advertising",
+                  "sixteen-fridays",
+                  "stop-reading-about-the-agentic-future",
+                  "the-agentic-cdp-two-industries-one-table",
+                  "the-answerer-of-record",
+                  "the-evidence-premium",
+                  "the-first-ai-native-fraud",
+                  "the-future-of-addressability-100b",
+                  "the-great-repackaging",
+                  "the-intelligence-economy",
+                  "the-layer-that-didnt-ship",
+                  "the-loop-closed-inside-the-wall",
+                  "the-mandate-finished-last",
+                  "the-missing-link-in-ad-tech-how-ucp-adcp-are-finally-unifying-the-alphabet-soup",
+                  "the-record-is-not-the-relationship",
+                  "the-risk-residue",
+                  "the-shelf-you-can-restock",
+                  "the-standard-that-clears-the-deal",
+                  "what-agents-cant-manufacture",
+                  "where-the-surplus-settles",
+                  "which-metric-breaks-first",
+                  "who-owns-the-agents-decision"
+                ],
+                "segment_ids": [
+                  "syn_commerce",
+                  "syn_agentic_buying",
+                  "syn_identity"
+                ]
+              }
+            }
+          ],
+          "health": "ok",
+          "impairments": [],
+          "governance": {
+            "machine_gate": "pass",
+            "policy_flags": [],
+            "human_review": {
+              "status": "pending",
+              "floor_usd": 0
+            }
+          },
+          "status": "pending_creatives",
+          "valid_actions": [
+            "pause",
+            "cancel"
+          ],
+          "accepted_proposal_id": "prop_b5bf07304b6f460c",
+          "accepted_proposal_terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs",
+          "accepted_proposal": {
+            "proposal_id": "prop_b5bf07304b6f460c",
+            "proposal_kind": "new_media_buy",
+            "parent_proposal_id": "prop_51a963f396e5417a",
+            "media_buy_id": "mb_6df15c9e1c00",
+            "proposal_status": "accepted",
+            "accepted_at": "2026-10-27T20:54:54Z",
+            "name": "Sandbox proposal: Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists",
+            "description": "Sandbox proposal for Curated: Commerce & retail media + Agentic buying & automation + Identity & addressability strategists. Nothing in this environment delivers or bills.",
+            "commercial_terms": {
+              "brand": {
+                "domain": "bridge-pairing.example"
+              },
+              "purchases": [
+                {
+                  "product_id": "prod_dyn_commerce_ig99tk",
+                  "pricing_option_id": "cpm_usd_fixed",
+                  "pricing": {
+                    "pricing_option_id": "cpm_usd_fixed",
+                    "pricing_model": "cpm",
+                    "currency": "USD",
+                    "fixed_price": 18
+                  },
+                  "budget": 36,
+                  "impressions": 2000,
+                  "start_time": "2026-11-02T00:00:00Z",
+                  "end_time": "2026-11-15T23:59:59Z"
+                }
+              ],
+              "start_time": "2026-11-02T00:00:00Z",
+              "end_time": "2026-11-15T23:59:59Z",
+              "total_budget": {
+                "amount": 36,
+                "currency": "USD"
+              }
+            },
+            "terms_digest": "sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs"
+          }
+        }
+      ],
+      "pagination": {
+        "has_more": false,
+        "total_count": 1
+      }
+    },
+    "schema_issues": [
+      {
+        "pointer": "/media_buys/0/available_actions",
+        "keyword": "required",
+        "message": "must have required property 'available_actions'"
+      },
+      {
+        "pointer": "/media_buys/0",
+        "keyword": "if",
+        "message": "must match \"then\" schema"
+      }
+    ]
+  }
+}

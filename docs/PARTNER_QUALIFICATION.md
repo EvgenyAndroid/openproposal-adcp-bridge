@@ -51,6 +51,10 @@ Read-only, against the owner's own AdCP sales agent at `https://sell.nofluffadvi
 
 The agent serves AdCP 3.1 media-buy tools (`get_products`, `create_media_buy` and others); 3.2 sits behind its `SERVE_ADCP_3_2` flag, which is off in production. The bridge's Direction B transacts only through the 3.2 proposal lifecycle, so this agent cannot be a Direction B counterparty until it serves those tools. It is also a live site with real inventory, so sandbox mode is not run against it. The owner's signals agent (`adcp.signal-stack.io`) speaks the AdCP signals protocol, which the bridge does not use. It is not a counterparty for any bridge direction.
 
+## Live pairing run (27 October 2026)
+
+On the owner's instruction, `scripts/sandbox-pair.ts` ran the bridge's Direction B against the owner's sandbox seller (`https://sandbox.sell.nofluffadvisory.com/mcp`, sandbox only, `demo-*` key), with the connector opted in to `budget_and_impressions` (D-52). It booked sandbox media buy `mb_6df15c9e1c00`. Every term check passed: budget, floor-rounded impressions, exact flight, CPM, digest, schema validity of every lifecycle response, and the read-back of the buy. One seller finding: `get_media_buys` at 3.2 omits the required `available_actions`, so a strict client refuses it. Evidence: owner sandbox, independently implemented, not a third-party partner. Transcript: `docs/transcripts/sandbox-live.json`.
+
 ## Buyer side
 
 A buyer partner uses the private Bridge API (`/bridge/v1/*`, D-28) against a bridge instance we run. The Bridge API is a project interface, not an IAB or AdCP endpoint. Their qualification is the Direction B flow in `tests/wire/direction-b.test.ts` and `tests/wire/durability.test.ts`, run with their client. A buyer on the IAB buyer-agent SDK can take part unchanged through the Phase 4 IAB REST facade, PG deals only (D-37).
