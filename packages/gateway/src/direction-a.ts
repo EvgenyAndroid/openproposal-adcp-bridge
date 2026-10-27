@@ -44,6 +44,8 @@ export class OpBackedSeller {
   private readonly policy = new Policy(manifest);
   private readonly recs = new Map<string, Rec>();
   private readonly replay = new Map<string, { fingerprint: string; response: AdcpBody }>();
+  /** R8-08: draft id -> its latest committed successor, whose unexpired hold blocks a fresh-key finalize. */
+  private readonly successors = new Map<string, string>();
   private seq = 0;
   readonly effects: { kind: string; id: string; at: string }[] = [];
 
@@ -135,12 +137,24 @@ export class OpBackedSeller {
     // exact replay still returns its original result (R2-11).
     return this.idempotent(call, acct.account.account_id, args, () => {
       if (src.declined) return adcpError("INVALID_STATE", `Proposal ${String(r.proposal_id)} was declined.`, "terminal");
-      const result = r.action === "finalize" ? this.finalize(src) : this.revise(src, (r.constraints ?? {}) as AdcpBody, call.principal);
+      if (r.action === "finalize") {
+        // R8-08: a new key never mints a second hold while the committed successor's hold is unexpired (refine_proposals.mdx).
+        const held = this.successors.get(String(src.adcp.proposal_id));
+        const prior = held === undefined ? undefined : this.recs.get(held);
+        if (prior?.hold && !prior.declined && Date.parse(prior.hold.expires_at) > Date.parse(this.cfg.now())) return adcpError("INVALID_STATE", `Proposal ${String(r.proposal_id)} already has an unexpired committed successor ${held}.`, "correctable");
+      } else {
+        // R8-07: amendments and cancellations of an accepted proposal are out of scope (U-16); refused before any draft.
+        if (r.change_kind === "cancellation" || src.media_buy_id || src.adcp.proposal_status === "accepted") return adcpError("UNSUPPORTED_FEATURE", "This bridge does not amend or cancel accepted proposals (U-16).", "correctable", { field: r.change_kind === undefined ? "refinements[0].proposal_id" : "refinements[0].change_kind" });
+        // R8-09: every typed field outside the declared dimensions is refused before mutation, never silently dropped.
+        const unsupported = ["product_changes", "alternatives", "criteria", "remove_media_buy_frequency_cap"].find((f) => r[f] !== undefined);
+        if (unsupported) return adcpError("UNSUPPORTED_FEATURE", `This bridge does not support ${unsupported} in refinements.`, "correctable", { field: `refinements[0].${unsupported}` });
+      }
+      const result = r.action === "finalize" ? this.finalize(src) : this.revise(src, (r.constraints ?? {}) as AdcpBody, call.principal, r.ask !== undefined);
       return { adcp_version: ADCP_WIRE_VERSION, status: "completed", results: [result], products: [] };
     });
   };
 
-  private revise(src: Rec, constraints: AdcpBody, principal: string): AdcpBody {
+  private revise(src: Rec, constraints: AdcpBody, principal: string, ask: boolean): AdcpBody {
     const sourceId = String(src.adcp.proposal_id);
     const unknown = Object.keys(constraints).filter((k) => !SUPPORTED_DIMENSIONS.includes(k));
     if (unknown.length) return { source_proposal_id: sourceId, outcome: "unable", reason_code: "unsupported_dimension", reason: `Unsupported constraint: ${unknown.join(", ")}.`, unsatisfied_constraints: unknown };
@@ -162,6 +176,8 @@ export class OpBackedSeller {
       const keys = [...new Set(report.blocking_reasons.map((b) => CONSTRAINT_OF[b.rule]).filter((k): k is string => Boolean(k)))];
       return { source_proposal_id: sourceId, outcome: "unable", reason_code: "constraint_unsatisfiable", reason: [...new Set(report.blocking_reasons.map((b) => b.code))].join(", "), unsatisfied_constraints: keys.length ? keys : Object.keys(constraints) };
     }
+    // R8-09: the free-text ask is not interpreted; the typed constraints hold, so the honest outcome is partial.
+    if (ask) return { source_proposal_id: sourceId, outcome: "partial", reason_code: "uninterpreted", reason: "The free-text ask was not interpreted; only the typed constraints were applied.", proposals: [rec.adcp] };
     return { source_proposal_id: sourceId, outcome: "revised", proposals: [rec.adcp] };
   }
 
@@ -175,6 +191,7 @@ export class OpBackedSeller {
     const hold: HoldReceipt = { hold_id: `fixture-hold-${this.seq}`, owner: src.owner, scope: "proposal", expires_at: plus(this.cfg.now(), HOLD_TTL_MS), acknowledged_at: this.cfg.now(), simulated: true };
     const committed: AdcpBody = { ...structuredClone(src.adcp), proposal_id: id, parent_proposal_id: sourceId, proposal_status: "committed", expires_at: hold.expires_at };
     this.recs.set(id, { ...src, adcp: committed, hold });
+    this.successors.set(sourceId, id);
     this.effects.push({ kind: "simulated_inventory_hold", id, at: this.cfg.now() });
     return { source_proposal_id: sourceId, outcome: "finalized", proposal: committed };
   }

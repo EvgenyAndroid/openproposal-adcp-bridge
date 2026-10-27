@@ -43,6 +43,11 @@ const err = (status: number, error: string, message: string, unsupported: { capa
 const unsupported = (capability: string, path: string, reason: string) => err(400, "unsupported_capability", reason, [{ capability, path, reason }]);
 const WIRE = { adcp_version: "3.2", adcp_major_version: 3 };
 const UNSETTLED = ["DISPATCH_PENDING", "DISPATCHED", "OUTCOME_UNKNOWN", "RECONCILING", "MANUAL_REVIEW_REQUIRED"];
+/**
+ * R8-10: a buyer_identity that reveals anything. The facade cannot verify one against the key's configured account and
+ * brand (the only identity the seller sees), so it is refused, never ignored; an empty or all-null object reveals nothing.
+ */
+const revealsIdentity = (v: unknown): boolean => typeof v === "object" && v !== null && Object.values(v).some((x) => x !== null && x !== undefined);
 
 function readJson(req: IncomingMessage, limit = 256 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -118,7 +123,13 @@ export class IabFacade {
 
   private productList(url: string): Reply {
     const q = new URL(url, "http://local").searchParams;
-    const limit = Math.min(500, Math.max(1, Number(q.get("limit") ?? 100) || 100)), offset = Math.max(0, Number(q.get("offset") ?? 0) || 0);
+    // R8-14: decimal integers within the pinned ProductListRequest bounds, else a typed 400 (never echoed fractions or null).
+    const page = (name: string, dflt: number, max: number): number | undefined => {
+      const raw = q.get(name);
+      return raw === null ? dflt : /^\d+$/.test(raw) && Number(raw) <= max ? Number(raw) : undefined;
+    };
+    const limit = page("limit", 100, 500), offset = page("offset", 0, Number.MAX_SAFE_INTEGER);
+    if (limit === undefined || limit < 1 || offset === undefined) return err(400, "validation", "limit must be an integer from 1 to 500 and offset a non-negative integer.");
     const all = this.cfg.products.map((p) => ({
       product_id: p.product_id, seller_organization_id: this.cfg.seller.organization_id, name: p.name, ...(p.description ? { description: p.description } : {}),
       delivery_type: p.delivery_type === "guaranteed" ? "Guaranteed" : "PMP", pricing_model: "cpm", pricing_type: "fixed",
@@ -182,6 +193,7 @@ export class IabFacade {
     for (const f of ["linear_tv", "audience_plan", "rate_card_id", "consent_context"]) {
       if (body[f] !== undefined && body[f] !== null) return unsupported(f, `$.${f}`, `${f} has no AdCP 3.2 counterpart the facade can enforce`);
     }
+    if (revealsIdentity(body.buyer_identity)) return unsupported("buyer_identity", "$.buyer_identity", "buyer_identity cannot be verified against this API key's configured account and brand, and prices are not tiered by identity; send it null or empty.");
     if (body.target_cpm && body.target_cpm.currency !== undefined && body.target_cpm.currency !== "USD") return unsupported("currency", "$.target_cpm.currency", "Only USD is offered.");
     if (!Number.isSafeInteger(body.impressions) || body.impressions <= 0) return err(400, "validation", "impressions is required for PG deals");
     const dates = /^\d{4}-\d{2}-\d{2}$/;
@@ -286,6 +298,9 @@ export class IabFacade {
     for (const f of ["audience_plan", "consent_context"]) {
       if (body[f] !== undefined && body[f] !== null) return unsupported(f, `$.${f}`, `${f} has no AdCP 3.2 counterpart the facade can enforce`);
     }
+    // R8-10: every quote was priced for no buyer identity (quotes revealing one are refused), so a booking that reveals
+    // one is inconsistent with it (deals.py: consistent with the quoted identity). Refused before any effect.
+    if (revealsIdentity(body.buyer_identity)) return unsupported("buyer_identity", "$.buyer_identity", "buyer_identity must be consistent with the identity the quote was priced for; quotes carry none and the facade cannot verify one, so send it null or empty.");
     const { scope, fingerprint, claim } = await this.claim("deal", who.principal, body);
     if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
     if (claim.kind === "replay") return { status: claim.status, body: claim.body };
@@ -313,7 +328,9 @@ export class IabFacade {
     if (iab.booking_scope && iab.booking_scope !== scope) return err(409, "contention", "Another booking of this quote is in progress.");
     if (!iab.booking_scope) {
       if (rec.state === "draft" && Date.parse(this.cfg.now()) >= Date.parse(String(iab.quote.quote.expires_at))) return err(410, "quote_expired", "The quote has expired; request a new quote.");
-      if (!(await this.cfg.store.replaceProposal({ ...rec, ext: { iab: { ...iab, booking_scope: scope, notes: body.notes ?? null } } }, rec.revision))) return err(503, "contention", "The quote changed concurrently; retry.");
+      // R8-11: only an absent booking scope can be claimed, atomically; a key that loses gets the typed 409 (D-38).
+      const owner = await this.cfg.store.mergeExtIfAbsent(rec.bridge_proposal_id, "iab", "booking_scope", { booking_scope: scope, notes: body.notes ?? null });
+      if (owner !== scope) return err(409, "contention", "Another booking of this quote is in progress.");
       rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
     }
     if (rec.pending_operation) {
@@ -361,8 +378,8 @@ export class IabFacade {
       },
       x_nfa_op_adcp: { media_buy_id: mediaBuy, terms_digest: q.terms_digest, adcp_proposal_id: (rec.snapshots.at(-1) as Record<string, any>).proposal_id, evidence: "fixture" },
     };
-    await this.cfg.store.replaceProposal({ ...rec, ext: { iab: { ...(rec.ext?.iab as object), deal } } }, rec.revision);
-    return { status: 200, body: deal };
+    // R8-11: materialized once; POST, replay and GET all return the one persisted deal, never an unpersisted copy.
+    return { status: 200, body: await this.cfg.store.mergeExtIfAbsent(rec.bridge_proposal_id, "iab", "deal", { deal }) };
   }
 
   private async readDeal(principal: string, dealId: string): Promise<Reply> {

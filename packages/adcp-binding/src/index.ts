@@ -158,6 +158,17 @@ export interface WireEntry {
   request: AdcpBody;
   response: AdcpBody;
   response_schema_valid: boolean;
+  /** The MCP envelope's isError marker, kept as evidence (R8-05). */
+  mcp_is_error?: boolean;
+}
+
+/**
+ * Keep the transport's underlying cause: undici reports only "fetch failed" and hides the socket error in `cause`.
+ * Diagnostics for the intermittent local flake (D-53), for setup and tools/list as well as tool calls.
+ */
+function withCause(phase: string, e: unknown): Error {
+  const c = (e as { cause?: { code?: string; message?: string } }).cause;
+  return new Error(`${phase}: ${(e as Error).message}${c ? ` (cause: ${c.code ?? ""}${c.code && c.message ? " " : ""}${c.message ?? ""})` : ""}`, { cause: e });
 }
 
 /** A response that fails the pinned 3.2.7 schema. Recorded in the transcript, never returned as data (R2-01). */
@@ -190,13 +201,21 @@ export class AdcpClient {
   async connect(): Promise<this> {
     const transport = new StreamableHTTPClientTransport(new URL(this.url), { requestInit: { headers: { authorization: `Bearer ${this.token}` } } });
     this.client = new Client({ name: "nfa-op-adcp-bridge", version: "0.1.0" });
-    await this.client.connect(transport);
+    try {
+      await this.client.connect(transport);
+    } catch (e) {
+      throw withCause("connect", e);
+    }
     return this;
   }
 
   async tools(): Promise<string[]> {
     if (!this.client) throw new Error("not connected");
-    return (await this.client.listTools()).tools.map((t) => t.name).sort();
+    try {
+      return (await this.client.listTools()).tools.map((t) => t.name).sort();
+    } catch (e) {
+      throw withCause("tools/list", e);
+    }
   }
 
   async call(tool: string, args: AdcpBody): Promise<AdcpBody> {
@@ -210,15 +229,22 @@ export class AdcpClient {
     try {
       res = await this.client.callTool({ name: tool, arguments: args });
     } catch (e) {
-      // Keep the transport's underlying cause: undici reports only "fetch failed" and hides the socket error in
-      // `cause`. Diagnostics for the intermittent local flake (D-53).
-      const c = (e as { cause?: { code?: string; message?: string } }).cause;
-      throw new Error(`${tool}: ${(e as Error).message}${c ? ` (cause: ${c.code ?? ""}${c.code && c.message ? " " : ""}${c.message ?? ""})` : ""}`, { cause: e });
+      throw withCause(tool, e);
     }
     const body = (res.structuredContent ?? {}) as AdcpBody;
     const isError = body.status === "failed" && "adcp_error" in body;
-    const valid = ids ? validationIssues(this.schemas.validator(isError ? ENVELOPE : ids.response), body).length === 0 : false;
-    this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid });
+    const envelopeError = res.isError === true;
+    // R8-05: the MCP error marker is read before success extraction. An error envelope must carry a typed AdCP
+    // error, and a typed error must be marked; a contradictory pair is not a valid answer either way.
+    let valid = envelopeError === isError && (ids ? validationIssues(this.schemas.validator(isError ? ENVELOPE : ids.response), body).length === 0 : false);
+    // R8-01: a polled terminal result is validated against the originating task's own response schema.
+    if (valid && tool === "get_task_status" && body.result !== undefined) {
+      const resultIds = TOOL_SCHEMAS[String(body.task_type)];
+      const result = body.result as AdcpBody;
+      const resultIsError = result.status === "failed" && "adcp_error" in result;
+      valid = !!resultIds && validationIssues(this.schemas.validator(resultIsError ? ENVELOPE : resultIds.response), result).length === 0;
+    }
+    this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid, ...(envelopeError ? { mcp_is_error: true } : {}) });
     if (this.strict && !valid) throw new InvalidResponseError(`${tool} response fails the AdCP 3.2.7 schema; it is not acted on`);
     return body;
   }

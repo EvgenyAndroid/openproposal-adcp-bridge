@@ -72,6 +72,10 @@ export class FixtureSeller {
   private readonly cfg: FixtureSellerConfig;
   private readonly proposals = new Map<string, Proposal>();
   private readonly declined = new Map<string, { reason?: string; detail?: string }>();
+  /** F-01: proposal id -> the account it was issued to; acceptance and decline are owner-only. */
+  private readonly owners = new Map<string, string>();
+  /** R8-08: draft id -> its latest committed successor, whose unexpired hold blocks a fresh-key finalize. */
+  private readonly successors = new Map<string, string>();
   private readonly mediaBuys = new Map<string, AdcpBody>();
   private readonly replay = new Map<string, { fingerprint: string; response: AdcpBody }>();
   /** Keys past the declared replay window: a resend is refused with IDEMPOTENCY_EXPIRED, never re-executed. */
@@ -117,7 +121,7 @@ export class FixtureSeller {
     return this.cfg.accounts[ctx.principal];
   }
 
-  private draft(brand: AdcpBody, budget: number, flight: { start_time: string; end_time: string }, parent?: string, impressions?: number): Proposal {
+  private draft(owner: string, brand: AdcpBody, budget: number, flight: { start_time: string; end_time: string }, parent?: string, impressions?: number): Proposal {
     const terms = {
       brand,
       purchases: [{
@@ -146,6 +150,7 @@ export class FixtureSeller {
       terms_digest: termsDigest(terms),
     };
     this.proposals.set(p.proposal_id, p);
+    this.owners.set(p.proposal_id, owner);
     this.effects.push({ kind: "proposal_created", id: p.proposal_id, at: this.cfg.now() });
     return p;
   }
@@ -170,7 +175,7 @@ export class FixtureSeller {
       adcp_version: ADCP_WIRE_VERSION,
       status: "completed",
       outcome: "proposed",
-      proposals: [this.draft(brand, DEFAULT_BUDGET, DEFAULT_FLIGHT)],
+      proposals: [this.draft(acct.account_id, brand, DEFAULT_BUDGET, DEFAULT_FLIGHT)],
       products: [{ product_id: PRODUCT.product_id, name: "News display (synthetic)", description: "Synthetic display product of the bridge's fixture seller." }],
     }));
   };
@@ -183,9 +188,16 @@ export class FixtureSeller {
       const src = this.proposals.get(String(r.proposal_id));
       if (!src) return adcpError("PROPOSAL_NOT_FOUND", `Unknown proposal ${String(r.proposal_id)}.`, "correctable");
       if (src.commercial_terms.brand.domain !== acct.brand_domain) return adcpError("PERMISSION_DENIED", "Proposal belongs to another account.", "terminal");
-      if (this.declined.has(src.proposal_id)) return adcpError("INVALID_STATE", `Proposal ${src.proposal_id} was declined.`, "terminal");
     }
     return this.idempotent(ctx, acct.account_id, args, () => {
+      // F-02: state checks run only for a new execution, so an exact replay still returns its original result.
+      for (const r of refinements) {
+        const src = this.proposals.get(String(r.proposal_id))!;
+        if (this.declined.has(src.proposal_id)) return adcpError("INVALID_STATE", `Proposal ${src.proposal_id} was declined.`, "terminal");
+        // R8-08: a new key never mints a second hold while the committed successor's hold is unexpired (refine_proposals.mdx).
+        const held = r.action === "finalize" ? this.proposals.get(this.successors.get(src.proposal_id) ?? "") : undefined;
+        if (held && !this.declined.has(held.proposal_id) && t(held.expires_at) > t(this.cfg.now())) return adcpError("INVALID_STATE", `Proposal ${src.proposal_id} already has an unexpired committed successor ${held.proposal_id}.`, "correctable");
+      }
       const results = refinements.map((r) => {
         const src = this.proposals.get(String(r.proposal_id))!;
         return r.action === "finalize" ? this.finalize(src) : this.revise(src, (r.constraints ?? {}) as AdcpBody);
@@ -222,7 +234,7 @@ export class FixtureSeller {
     if (unsatisfied.length) {
       return { source_proposal_id: src.proposal_id, outcome: "unable", reason_code: "constraint_unsatisfiable", reason: "The synthetic product cannot meet these constraints.", unsatisfied_constraints: unsatisfied };
     }
-    return { source_proposal_id: src.proposal_id, outcome: "revised", proposals: [this.draft(src.commercial_terms.brand, budget, flight, src.proposal_id, impressions)] };
+    return { source_proposal_id: src.proposal_id, outcome: "revised", proposals: [this.draft(this.owners.get(src.proposal_id)!, src.commercial_terms.brand, budget, flight, src.proposal_id, impressions)] };
   }
 
   private finalize(src: Proposal): AdcpBody {
@@ -241,6 +253,8 @@ export class FixtureSeller {
       expires_at: plus(this.cfg.now(), HOLD_TTL_MS),
     };
     this.proposals.set(committed.proposal_id, committed);
+    this.owners.set(committed.proposal_id, this.owners.get(src.proposal_id)!);
+    this.successors.set(src.proposal_id, committed.proposal_id);
     this.effects.push({ kind: "simulated_inventory_hold", id: committed.proposal_id, at: this.cfg.now() });
     return { source_proposal_id: src.proposal_id, outcome: "finalized", proposal: committed };
   }
@@ -251,7 +265,7 @@ export class FixtureSeller {
     if (!acct || accountId !== acct.account_id) return adcpError("PERMISSION_DENIED", "This agent may not accept for that account.", "terminal");
     return this.idempotent(ctx, acct.account_id, args, () => {
       const p = this.proposals.get(String(args.proposal_id));
-      if (!p) return adcpError("PROPOSAL_NOT_FOUND", `Unknown proposal ${String(args.proposal_id)}.`, "correctable");
+      if (!p || this.owners.get(p.proposal_id) !== acct.account_id) return adcpError("PROPOSAL_NOT_FOUND", `Unknown proposal ${String(args.proposal_id)}.`, "correctable"); // F-01
       if (this.declined.has(p.proposal_id)) return adcpError("INVALID_STATE", `Proposal ${p.proposal_id} was declined.`, "terminal");
       if (p.proposal_status !== "committed") return adcpError("PROPOSAL_NOT_COMMITTED", "Finalize the proposal before accepting it.", "correctable");
       if (t(p.expires_at) <= t(this.cfg.now())) return adcpError("PROPOSAL_EXPIRED", "The hold has lapsed; request and finalize a fresh proposal.", "correctable");
@@ -290,7 +304,7 @@ export class FixtureSeller {
     return this.idempotent(ctx, acct.account_id, args, () => ({
       results: (args.declines as AdcpBody[]).map((d) => {
         const p = this.proposals.get(String(d.proposal_id));
-        if (!p) return { proposal_id: String(d.proposal_id), outcome: "unable", reason: "Unknown proposal." };
+        if (!p || this.owners.get(p.proposal_id) !== acct.account_id) return { proposal_id: String(d.proposal_id), outcome: "unable", reason: "Unknown proposal." }; // F-01
         if (p.proposal_status === "accepted") return { proposal_id: p.proposal_id, outcome: "unable", reason: "The proposal was already executed." };
         // N-09: terminal; a repeat decline keeps the first reason and detail.
         if (!this.declined.has(p.proposal_id)) this.declined.set(p.proposal_id, { reason: d.reason as string | undefined, detail: d.detail as string | undefined });
@@ -306,7 +320,7 @@ export class FixtureSeller {
     const done = task.polls >= (this.cfg.polls_until_complete ?? 1);
     return {
       task_id: String(args.task_id), task_type: task.task_type, protocol: "media-buy", status: done ? "completed" : "working",
-      created_at: task.created_at, updated_at: this.cfg.now(), ...(done ? { completed_at: this.cfg.now(), result: task.result } : {}),
+      created_at: task.created_at, updated_at: this.cfg.now(), ...(done ? { completed_at: this.cfg.now(), ...(args.include_result === true ? { result: task.result } : {}) } : {}),
     };
   };
 

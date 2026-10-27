@@ -88,6 +88,8 @@ export function profileInvariants(terms: Record<string, unknown>): { rule: strin
   const purchases = asArray(terms.purchases);
   if (purchases.length !== 1) out.push({ rule: "S4", pointer: "/commercial_terms/purchases", reason: `Exactly one purchase is executable; got ${purchases.length}.` });
   const pricing = asRecord(asRecord(purchases[0])?.pricing) ?? {};
+  // R8-03: commercial-terms.json pricing_integrity; the purchase and its pricing name the same option.
+  if ("pricing_option_id" in pricing && pricing.pricing_option_id !== asRecord(purchases[0])?.pricing_option_id) out.push({ rule: "pricing_integrity", pointer: "/commercial_terms/purchases/0/pricing/pricing_option_id", reason: "The purchase's pricing_option_id differs from its pricing's pricing_option_id." });
   if (pricing.pricing_model !== "cpm" || !("fixed_price" in pricing)) out.push({ rule: "39", pointer: "/commercial_terms/purchases/0/pricing", reason: "Only fixed-price CPM is executable." });
   else if (typeof pricing.fixed_price !== "number" || !(pricing.fixed_price > 0)) out.push({ rule: "41", pointer: "/commercial_terms/purchases/0/pricing/fixed_price", reason: "The fixed CPM must be a positive number." });
   const tb = asRecord(terms.total_budget);

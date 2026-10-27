@@ -33,6 +33,31 @@ The test suites and gate tests are fixture and upstream_local evidence. The live
 
 **Load flake: mitigated, cause not proven.** Under heavy machine load, some full runs failed crash-recovery and inspector tests: one recovery took 137 s and ended `OUTCOME_UNKNOWN`, and one setup hit a transport `fetch failed`. Each affected file passed alone; the reviewer's serial inspector run also passed. Mitigation (D-53): `npm test` now runs the PGlite suites one at a time after the parallel pass, and an unknown outcome records `elapsed_ms` and `timeout_ms`. The timeout and the explicit timeout tests are unchanged. **This did not remove the flake.** The first two-pass run (27 October) still hit a bare `fetch failed` twice: in Direction A, a light suite, and in the inspector's setup. Neither was a timeout. A keep-alive race (server idle close against client reuse) was tested directly and not reproduced (0 of 60 boundary-timed calls failed). The MCP client now keeps the transport's underlying cause in its error, so the next recurrence names the socket error. Cause: unknown.
 
+## Full review of c4ad0e6 (27 October 2026)
+
+The first whole-codebase review (not a targeted re-check) found 14 findings (two P1, ten P2, two P3), two fixture gaps and one numeric robustness observation. All are fixed, each with a regression test that fails on the reviewed behaviour. The reviewer's probes were references only: many assert the reviewed bug. Evidence is fixture and local; no live run was repeated, and the owner-sandbox transcript is not claimed to exercise these fixes.
+
+| ID | Finding | Fix | Regression tests |
+|---|---|---|---|
+| R8-01 (P1) | An async acceptance could settle `CONFIRMED` from a completed poll without its result, a result that failed its schema, or an answer for another task | The poll asks for `include_result` in the account scope; the client validates the result against the originating tool's schema; task id and type must match; a confirmation without evidence is never a success | `tests/wire/r8-core.test.ts` |
+| R8-02 (P1) | A snapshot for another advertiser, with an honest digest, passed revise, finalize and accept | The authenticated brand is recorded as intent (`intent.brand`) and checked on every snapshot, including the opening draft and recovered results | `r8-core` |
+| R8-03 | The schemas' cross-field verifier constraints were not enforced | Acceptance binding (outer and nested media buy id, purchase-binding bijection), read-back binding (compact id and digest), and pricing-option identity in the profile invariants | `r8-core` |
+| R8-04 | Failed, rejected and canceled tasks never settled | Failed and rejected settle as rejected; canceled and refused lookups go to manual review; only a lost or transient lookup keeps polling | `r8-core` |
+| R8-05 | The strict client ignored MCP `isError` | A contradictory envelope is invalid; the marker is kept in the transcript | `r8-core` |
+| R8-06 | MemoryStore could restore a pending proposal after a confirmed recovery | `settle` checks and writes in one synchronous section; a terminal operation is never overwritten | `r8-core`, both stores |
+| R8-07 | Direction A turned a cancellation of an accepted proposal into a new purchase | Amending or cancelling an accepted source is refused before a draft is minted (U-16) | `tests/wire/r8-direction-a.test.ts` |
+| R8-08 | A draft could be finalized twice with fresh keys | `INVALID_STATE` while the committed successor's hold is unexpired; exact replay unchanged; also in the fixture | `r8-direction-a` |
+| R8-09 | Unsupported refinement fields were dropped and reported as revised | `product_changes`, `alternatives`, `criteria` and frequency-cap removal are refused; an uninterpreted ask with typed constraints is `partial` | `r8-direction-a` |
+| R8-10 | IAB quote and booking accepted any buyer identity | A revealed buyer identity is refused before any effect (no verifiable mapping exists) | `tests/wire/r8-iab.test.ts` |
+| R8-11 | IAB booking ownership and deal materialization were not exclusive | A conditional `mergeExtIfAbsent` store operation: one owner, one persisted deal returned everywhere | `r8-iab`, both stores |
+| R8-12 | Qualification kept mutating after an invalid lifecycle response | Each next call is gated on the previous response; the run stops and keeps the evidence | `tests/wire/r8-qualify.test.ts` |
+| R8-13 (P3) | Operator resolution and its replay replies were separate writes | One transaction; a resolved operation always replays `409 bridge.resolved_by_operator` to buyer keys | `r8-core`, PgStore restart |
+| R8-14 (P3) | Invalid IAB pagination produced invalid 200s | Finite integer bounds; typed 400 | `r8-iab` |
+| F-01, F-02 | Fixture ownership on accept/decline; declined-source check outside replay | Enforced; moved inside the replay boundary | `r8-direction-a` |
+| Numeric | Huge decimal exponents expanded into BigInt before bounding | Coefficient, exponent and scale bounded before allocation; typed refusal | `tests/core/r8-decimal.test.ts` |
+
+D-52 stays opt-in per connector (the reviewer's recommendation). Before a second seller shape, the budget-and-impressions acceptance should be split from the absent-format fallback and the effective connector configuration recorded with each negotiation; that is not done yet. Setup and `tools/list` failures now carry the transport cause too, for the load flake, whose cause is still unknown.
+
 ## Final-sweep review closure (580d250 → local fixes, 27 October 2026)
 
 | ID | Finding | Result | Regression tests |

@@ -91,6 +91,11 @@ export interface Store {
    * the pending operation the caller read (R2-03). False if another change won.
    */
   replaceProposal(p: BridgeProposalRecord, expectedRevision: number): Promise<boolean>;
+  /**
+   * R8-11: atomically merges `fields` into ext[ns] only while ext[ns][guard] is absent (or null); revision, pending slot
+   * and every other field are untouched. Returns the stored ext[ns][guard] afterwards (the winner's), undefined if no record.
+   */
+  mergeExtIfAbsent(id: string, ns: string, guard: string, fields: Record<string, unknown>): Promise<unknown>;
   /** Writes an operation. A settled (terminal) operation is never overwritten by a non-settled state (R3-03). */
   putOperation(o: OperationRecord): Promise<void>;
   getOperation(id: string): Promise<OperationRecord | undefined>;
@@ -115,7 +120,8 @@ export interface Store {
    * every idempotency claim linked to the operation. The proposal must still be at `expectedRevision` and owned by
    * this operation (its pending slot holds op.operation_id), so a late answer can never overwrite a newer owner.
    */
-  settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }): Promise<boolean>;
+  /** `own`: also complete this caller's own idempotency claim in the same transaction (R8-13, operator resolution). */
+  settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }, own?: { scope: string; status: number; body: unknown }): Promise<boolean>;
   openOutbox(): Promise<OutboxRow[]>;
   recordConnectorRevision(revision: string, capabilities: unknown, at: string): Promise<void>;
   close(): Promise<void>;
@@ -144,6 +150,13 @@ export class MemoryStore implements Store {
     if (!cur || cur.revision !== expectedRevision || cur.pending_operation !== p.pending_operation) return false;
     this.proposals.set(p.bridge_proposal_id, clone(p));
     return true;
+  }
+  async mergeExtIfAbsent(id: string, ns: string, guard: string, fields: Record<string, unknown>) {
+    const cur = this.proposals.get(id);
+    if (!cur) return undefined;
+    const n = ((cur.ext ??= {})[ns] ??= {}) as Record<string, unknown>;
+    if (n[guard] === undefined || n[guard] === null) Object.assign(n, clone(fields));
+    return clone(n[guard]);
   }
   async putOperation(o: OperationRecord) {
     const cur = this.operations.get(o.operation_id);
@@ -191,15 +204,21 @@ export class MemoryStore implements Store {
     r.attempts += 1;
     return true;
   }
-  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }) {
+  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }, own?: { scope: string; status: number; body: unknown }) {
+    // R8-06: the checks and every write in one synchronous section, with no await between them, so a concurrent
+    // settlement cannot pass the same check and then restore its stale proposal.
     if (proposal && expectedRevision !== null) {
       const cur = this.proposals.get(proposal.bridge_proposal_id);
       if (!cur || cur.revision !== expectedRevision || cur.pending_operation !== op.operation_id) return false;
     }
-    await this.putOperation(op);
+    const prior = this.operations.get(op.operation_id);
+    if (prior && TERMINAL.includes(prior.status) && prior.status !== op.status) return false;
+    this.operations.set(op.operation_id, clone(op));
     if (outboxId) { const r = this.outbox.get(outboxId); if (r) r.state = "done"; }
     if (proposal) this.proposals.set(proposal.bridge_proposal_id, clone(proposal));
-    if (reply) await this.completeIdempotencyForOperation(op.operation_id, reply.status, reply.body);
+    if (reply) for (const e of this.idem.values()) if (e.operation_id === op.operation_id && e.status === 0) { e.status = reply.status; e.body = clone(reply.body); }
+    const mine = own ? this.idem.get(own.scope) : undefined;
+    if (mine && own && mine.status === 0) { mine.status = own.status; mine.body = clone(own.body); }
     return true;
   }
   async openOutbox() { return [...this.outbox.values()].filter((r) => r.state !== "done").map(clone); }
@@ -285,6 +304,17 @@ export class PgStore implements Store {
     return this.cas(this.db, p, expectedRevision, p.pending_operation);
   }
 
+  async mergeExtIfAbsent(id: string, ns: string, guard: string, fields: Record<string, unknown>) {
+    return this.db.transaction(async (tx) => {
+      await tx.query(
+        `update proposals set record = jsonb_set(record, '{ext}', coalesce(record->'ext', '{}'::jsonb) || jsonb_build_object($3::text, coalesce(record->'ext'->($3::text), '{}'::jsonb) || $4::jsonb))
+           where tenant_id=$1 and bridge_proposal_id=$2 and coalesce(record->'ext'->($3::text)->($5::text), 'null'::jsonb) = 'null'::jsonb`,
+        [this.tenant, id, ns, JSON.stringify(fields), guard]);
+      const r = await tx.query<{ v: unknown }>(`select record->'ext'->($3::text)->($4::text) as v from proposals where tenant_id=$1 and bridge_proposal_id=$2`, [this.tenant, id, ns, guard]);
+      return r.rows[0]?.v ?? undefined;
+    });
+  }
+
   private async upsertOperation(q: Q, o: OperationRecord) {
     await q.query(
       `insert into operations values ($1,$2,$3,$4,$5,$6) on conflict (tenant_id, operation_id) do update set status=excluded.status, record=excluded.record
@@ -354,7 +384,7 @@ export class PgStore implements Store {
     return (r.affectedRows ?? 0) === 1;
   }
 
-  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }) {
+  async settle(op: OperationRecord, outboxId: string | null, proposal: BridgeProposalRecord | null, expectedRevision: number | null, reply?: { status: number; body: unknown }, own?: { scope: string; status: number; body: unknown }) {
     try {
       return await this.db.transaction(async (tx) => {
         if (proposal && expectedRevision !== null && !(await this.cas(tx, proposal, expectedRevision, op.operation_id))) throw new Error("cas");
@@ -363,6 +393,7 @@ export class PgStore implements Store {
         if (reply) {
           await tx.query(`update idempotency set status=$1, body=$2 where tenant_id=$3 and operation_id=$4 and status=0`, [reply.status, reply.body, this.tenant, op.operation_id]);
         }
+        if (own) await tx.query(`update idempotency set status=$1, body=$2 where tenant_id=$3 and scope=$4 and status=0`, [own.status, own.body, this.tenant, own.scope]);
         return true;
       });
     } catch (e) {

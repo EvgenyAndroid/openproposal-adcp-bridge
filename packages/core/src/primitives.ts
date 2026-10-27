@@ -10,11 +10,17 @@ export interface Dec {
 }
 
 const DEC = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
+// R8 numeric robustness: bounds checked before any BigInt is built. Every IEEE-754 double (up to 1.8e308, down to 4.9e-324,
+// 17 significant digits) fits with room to spare; anything larger is refused, never expanded.
+const MAX_DIGITS = 400, MAX_EXP = 400, MAX_SCALE = MAX_DIGITS + MAX_EXP;
 
 export function parseDec(text: string): Dec {
   const m = DEC.exec(text);
   if (!m) throw new Error(`not a decimal literal: ${text}`);
   const [, sign = "", whole = "", frac = "", exp = "0"] = m;
+  if (whole.length + frac.length > MAX_DIGITS || exp.length > 6 || Math.abs(Number(exp)) > MAX_EXP) {
+    throw new RangeError(`decimal ${text.slice(0, 40)}${text.length > 40 ? "..." : ""} is outside the supported magnitude (at most ${MAX_DIGITS} digits, exponent within ±${MAX_EXP})`);
+  }
   let coef = BigInt(sign + whole + frac);
   let scale = frac.length - Number(exp);
   if (scale < 0) {
@@ -33,6 +39,8 @@ export function dec(text: string): Dec {
 }
 
 function aligned(a: Dec, b: Dec): [bigint, bigint] {
+  // R8 numeric robustness: a Dec not built by parseDec could carry any scale; the padding below is bounded either way.
+  for (const d of [a, b]) if (!Number.isInteger(d.scale) || d.scale < 0 || d.scale > MAX_SCALE) throw new RangeError(`decimal scale ${d.scale} is outside the supported range`);
   const s = Math.max(a.scale, b.scale);
   return [a.coef * 10n ** BigInt(s - a.scale), b.coef * 10n ** BigInt(s - b.scale)];
 }

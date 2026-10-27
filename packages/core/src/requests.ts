@@ -232,6 +232,11 @@ export function intentTerms(proposal: Record<string, unknown>): Record<string, u
   return { product_id: p.product_id, pricing_option_id: p.pricing_option_id, fixed_price: pricing.fixed_price, currency: pricing.currency, format_option_refs: p.format_option_refs ?? [] };
 }
 
+/** R8-02: the authenticated advertiser binds every snapshot; a digest only proves the terms hash, not whose they are. */
+export function brandCondition(brand: unknown): PostCondition {
+  return { id: "intent.brand", pointer: "/commercial_terms/brand", expected: brand, why: "The authenticated principal's brand binds every snapshot the seller returns." };
+}
+
 export function checkSuccessor(successor: Record<string, unknown>, conditions: PostCondition[], sourceDigest?: string): string[] {
   // The snapshot is the proposal itself, or the accepted proposal inside an accept_proposal response.
   const snapshot = asRecord(successor.accepted_proposal) ?? successor;
@@ -245,6 +250,11 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
   for (const c of conditions) {
     const exp = c.expected as Record<string, unknown>;
     switch (c.id) {
+      case "intent.brand": {
+        const got = asRecord(terms.brand) ?? {};
+        if (got.domain !== exp.domain || ("brand_id" in exp && got.brand_id !== exp.brand_id)) failed.push(c.id);
+        break;
+      }
       case "revise.total_budget": {
         const tb = asRecord(terms.total_budget) ?? {};
         if (tb.amount !== exp.amount || tb.currency !== exp.currency) failed.push(c.id);

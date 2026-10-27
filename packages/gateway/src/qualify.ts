@@ -29,6 +29,9 @@ export interface QualifyOptions {
 export interface QualifyCheck { id: string; pass: boolean; rule: string; detail: string }
 export interface QualifyReport { mode: QualifyOptions["mode"]; checks: QualifyCheck[]; passed: boolean; calls: number; schema_valid_calls: number }
 
+/** R8-12: the client configuration the CLI qualifies with: lenient, so an invalid response is recorded as evidence. */
+export const QUALIFY_CLIENT_OPTIONS = { strict: false } as const;
+
 const LIFECYCLE = ["request_proposals", "refine_proposals", "accept_proposal", "decline_proposals"];
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -64,7 +67,7 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
 
   // R3-04: the lifecycle changes state on the seller's side; it runs only when every read-only check passed.
   if (opts.mode === "sandbox") {
-    if (checks.every((c) => c.pass)) await lifecycleChecks(client, opts, check, key, wire);
+    if (checks.every((c) => c.pass)) await lifecycleChecks(client, opts, check, key, wire).catch((e) => { if (e !== STOP) throw e; });
     else check("lifecycle.not_run", false, "R3-04: no lifecycle after a failed prerequisite", `skipped: ${checks.filter((c) => !c.pass).map((c) => c.id).join(", ")}`);
   }
   const valid = client.transcript.filter((e) => e.response_schema_valid).length;
@@ -72,10 +75,28 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
   return { mode: opts.mode, checks, passed: checks.every((c) => c.pass), calls: client.transcript.length, schema_valid_calls: valid };
 }
 
+const STOP = Symbol("qualify.stop");
+
 async function lifecycleChecks(
-  client: QualifyClient, opts: QualifyOptions, check: (id: string, pass: boolean, rule: string, detail: string) => boolean,
+  qc: QualifyClient, opts: QualifyOptions, check: (id: string, pass: boolean, rule: string, detail: string) => boolean,
   key: (s: string) => string, wire: Record<string, unknown>,
 ) {
+  // R8-12: the lenient client returns invalid responses as data. Each one is kept in the transcript as evidence and
+  // ends the run on the spot: no later call (above all, nothing that changes state) is made on top of it.
+  const client = {
+    async call(tool: string, args: AdcpBody): Promise<AdcpBody> {
+      const body = await qc.call(tool, args);
+      const entry = qc.transcript.at(-1);
+      const fault = entry?.tool !== tool ? "no transcript entry for this call"
+        : entry.response_schema_valid !== true ? "fails the pinned 3.2.7 response schema"
+        : typeof body !== "object" || body === null || Array.isArray(body) ? "is not an object" : undefined;
+      if (fault) {
+        check("wire.lifecycle_response_valid", false, "R8-12: no further call after an invalid lifecycle response", `${tool} response ${fault}; run stopped, nothing further sent (state from this call, if any, is left for the partner)`);
+        throw STOP;
+      }
+      return body;
+    },
+  };
   const v4 = await client.call("request_proposals", { ...wire, adcp_major_version: 4, idempotency_key: key("v4"), brief: opts.brief, brand: opts.brand });
   // R3-04: a seller that executed the major-4 request may have created a draft; stop before anything further.
   if (!check("version.unsupported_major", (v4.adcp_error as any)?.code === "VERSION_UNSUPPORTED", "N-11", `answer to a major-4 request: ${String((v4.adcp_error as any)?.code ?? v4.status)}`)) return;
@@ -137,7 +158,8 @@ async function lifecycleChecks(
     if (acc.status === "submitted" && typeof acc.task_id === "string") {
       let task: AdcpBody = {};
       for (let i = 0; i < (opts.max_task_polls ?? 5) && task.status !== "completed" && task.status !== "failed"; i++) {
-        task = await client.call("get_task_status", { task_id: acc.task_id });
+        // R8-01: include_result defaults to false in 3.2; without it a completed task may carry no result to check.
+        task = await client.call("get_task_status", { task_id: acc.task_id, include_result: true });
       }
       if (task.status !== "completed") {
         check("lifecycle.accept", false, "accept_proposal.mdx; get_task_status", `task ${String(acc.task_id)} ended ${String(task.status ?? "unresolved")}`);

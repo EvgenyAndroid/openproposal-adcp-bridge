@@ -9,10 +9,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import {
-  buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, compatibilityReport, intentTerms,
+  acceptanceBindingIssues, brandCondition, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, readBackBindingIssues, codeFor, compatibilityReport, intentTerms,
   evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
-import { InvalidRequestError } from "@nfa-op-adcp/adcp-binding";
+import { InvalidRequestError, InvalidResponseError } from "@nfa-op-adcp/adcp-binding";
 import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { TERMINAL, type BridgeProposalRecord, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
 
@@ -28,6 +28,9 @@ export interface Principal { role?: Role; account?: { account_id: string }; bran
 /** FAULT INJECTION for local tests only: the process dies at this point in the dispatch path. */
 export type CrashPoint = "before_intent" | "before_dispatch" | "after_dispatch" | "after_remote_effect" | "after_settle";
 export class SimulatedCrash extends Error {}
+/** What a buyer key linked to an operator-resolved operation replays (R8-13). */
+const resolvedReply = (opId: string) => ({ status: 409, body: { error: { code: "bridge.resolved_by_operator", message: "An operator resolved this operation.", operation_id: opId } } });
+
 /** Another command owns the proposal, or changed it, between our read and our write (R2-03). Nothing was dispatched. */
 export class ConcurrentChange extends Error {}
 
@@ -218,7 +221,7 @@ export class BridgeApi {
       if (req.method === "POST" && path === "/bridge/v1/operator/recover") return send(need("operator") ?? { status: 200, body: await this.recover() });
       if (req.method === "POST" && (m = /^\/bridge\/v1\/operator\/operations\/([^/]+)\/resolve$/.exec(path))) {
         const id = m[1]!;
-        return send(need("operator") ?? (await this.idempotent(principal, req, path, body, () => this.resolve(principal, id, body))));
+        return send(need("operator") ?? (await this.idempotent(principal, req, path, body, (scope) => this.resolve(principal, id, body, scope))));
       }
       return send(err(404, "bridge.not_found", "No such route."));
     } catch (e) {
@@ -282,6 +285,8 @@ export class BridgeApi {
     } catch (e) {
       // The client refused the request against the 3.2.7 schema before sending: a definite refusal, not an unknown.
       if (e instanceof InvalidRequestError) return { status: "REJECTED_PRE_DISPATCH", response: { request_error: e.message } };
+      // The seller answered, but not validly: still unknown for a mutation; a task poll escalates it (R8-01).
+      if (e instanceof InvalidResponseError) return { status: "OUTCOME_UNKNOWN", response: { invalid_response: e.message, elapsed_ms: Date.now() - started, timeout_ms: ms } };
       // elapsed_ms: diagnostics for the load flake, so a timeout can be told apart from a transport failure.
       return { status: "OUTCOME_UNKNOWN", response: { transport_error: (e as Error).message, elapsed_ms: Date.now() - started, timeout_ms: ms } };
     } finally {
@@ -295,6 +300,8 @@ export class BridgeApi {
     let failures: string[] = [];
     let next: Record<string, unknown> | undefined;
     let nextState = state;
+    // R8-01: a confirmation without its evidence is never a success. A possible commitment stays uncertain.
+    if (status === "CONFIRMED" && !response) return { final: (command === "request" || command === "revise" ? "SUCCESSOR_REJECTED" : "MANUAL_REVIEW_REQUIRED") as OperationStatus, failures: ["evidence.missing"], next, nextState };
     if (status === "CONFIRMED" && response) {
       const result = (response.results as Record<string, any>[] | undefined)?.[0];
       if (command === "request") {
@@ -310,7 +317,10 @@ export class BridgeApi {
         if (result?.outcome === "declined") nextState = "declined"; else final = "REJECTED_BY_UPSTREAM";
       }
       if (final === "CONFIRMED" && command !== "decline") {
-        failures = command === "request" ? [] : checkSuccessor(command === "accept" ? response : (next ?? {}), post, sourceDigest ?? undefined);
+        // R8-02: an opening draft is held to the authenticated brand too; the later steps carry every condition.
+        failures = checkSuccessor(command === "accept" ? response : (next ?? {}), command === "request" ? post.filter((c) => c.id === "intent.brand") : post, sourceDigest ?? undefined);
+        // R8-03: the schemas' cross-field verifier constraints, on the response before anything is normalized.
+        if (command === "accept") failures.push(...acceptanceBindingIssues(response));
         // R2-01: identity and profile, not just the post-conditions. A stated digest is checked against its terms.
         const source = command === "accept" ? request?.proposal_id : (request?.refinements as Record<string, unknown>[] | undefined)?.[0]?.proposal_id;
         if (next && command === "accept" && next.proposal_id !== source) failures.push("identity.accepted_proposal");
@@ -341,6 +351,7 @@ export class BridgeApi {
 
   /** The reply each ingress promises for a settled operation, so a replay after recovery matches a live answer. */
   private async ingressReply(rec: BridgeProposalRecord, op: OperationRecord): Promise<Reply> {
+    if (op.status === "RESOLVED_BY_OPERATOR") return resolvedReply(op.operation_id);
     const snapshot = rec.snapshots.at(-1);
     if (op.command === "request" && op.status === "CONFIRMED" && snapshot) {
       return { status: 201, body: { bridge_proposal_id: rec.bridge_proposal_id, revision: rec.revision, operation_id: op.operation_id, adcp_proposal_id: snapshot.proposal_id, view: await this.view(rec, snapshot, rec.principal) } };
@@ -377,7 +388,8 @@ export class BridgeApi {
     // R2-02: the client's commitment, as the exact checks any snapshot must pass before finalize or accept. It is the
     // same set of post-conditions a revise would carry, derived once from the verified artifact and kept on the record.
     const intentBuild = buildRefineProposals(w, { source_proposal_id: "intent", action: "revise" }, ctx, this.command(principal, `${clientKey}:intent`));
-    const intent = intentBuild.request ? [...intentBuild.post_conditions, policy.terms!] : undefined;
+    const brand = brandCondition(ctx.buyer?.brand);
+    const intent = intentBuild.request ? [...intentBuild.post_conditions, policy.terms!, brand] : undefined;
     // The record exists before dispatch, so recovery has somewhere to land the seller's draft.
     const rec: BridgeProposalRecord = { bridge_proposal_id: newId("bp"), principal, artifact_id: stored.artifact.artifact_id, seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ...(intent ? { intent } : {}), ...(body.brief ? { brief: String(body.brief) } : {}) };
     await this.cfg.store.insertProposal(rec);
@@ -390,9 +402,12 @@ export class BridgeApi {
    * revision); the row marked sent; the seller called; the outcome settled in one transaction.
    */
   private async dispatchDurably(rec: BridgeProposalRecord, command: string, tool: string, build: RequestBuild, sourceDigest: string | null, scope: string | null, allow: string[] = []): Promise<OperationRecord> {
+    // R8-02: the brand recorded at creation binds every step, including recovered outcomes.
+    const brand = rec.intent?.find((c) => c.id === "intent.brand") ?? (command === "request" ? brandCondition((build.request as Record<string, unknown> | null)?.brand) : undefined);
+    const post = brand && !build.post_conditions.some((c) => c.id === "intent.brand") ? [...build.post_conditions, brand] : build.post_conditions;
     const op = this.newOp({
       bridge_proposal_id: rec.bridge_proposal_id, principal: rec.principal, command, tool, status: "DISPATCH_PENDING",
-      request: build.request, report: build.report, post_conditions: build.post_conditions, source_digest: sourceDigest,
+      request: build.request, report: build.report, post_conditions: post, source_digest: sourceDigest,
       ...(allow.length ? { profile_allow: allow } : {}),
     });
     const row: OutboxRow = { outbox_id: newId("ob"), operation_id: op.operation_id, tool, request: build.request!, state: "pending", attempts: 0 };
@@ -523,11 +538,29 @@ export class BridgeApi {
     const op = (await this.cfg.store.getOperation(opId))!;
     const outboxId = (await this.cfg.store.openOutbox()).find((r) => r.operation_id === opId)?.outbox_id ?? null;
     if (op.task_id) {
-      const r = await this.send("get_task_status", { task_id: op.task_id });
+      // R8-01: ask for the terminal result (include_result defaults to false) in the operation's account scope; the
+      // client validates that result against the originating tool's response schema.
+      const account = this.cfg.principals[op.principal]?.account;
+      const r = await this.send("get_task_status", { task_id: op.task_id, include_result: true, ...(account ? { account } : {}) });
       const t = r.response ?? {};
-      if (r.status === "CONFIRMED" && t.status === "completed") return this.finish(op, outboxId, "CONFIRMED", t.result as Record<string, unknown>, { strategy: "get_task_status", result: "completed" });
-      if (r.status === "CONFIRMED" && t.status === "failed") return this.finish(op, outboxId, "REJECTED_BY_UPSTREAM", t, { strategy: "get_task_status", result: "failed" });
-      return this.finish(op, outboxId, "RECONCILING", { ...op.response, task_id: op.task_id }, { strategy: "get_task_status", result: String(t.status ?? r.status) });
+      const trail = (result: string) => ({ strategy: "get_task_status", result });
+      const polling = { ...op.response, task_id: op.task_id };
+      // R8-04: a failed lookup proves nothing about the task. A transient one is retried; anything else escalates.
+      // (A poll reporting a failed task is a successful lookup: `send` reads its status "failed" as a rejection.)
+      if (r.status !== "CONFIRMED" && !(r.status === "REJECTED_BY_UPSTREAM" && !t.adcp_error && t.task_id)) {
+        if (t.invalid_response) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("the task status answer fails the 3.2.7 schema"));
+        const e = (t.adcp_error ?? {}) as Record<string, unknown>;
+        if (r.status === "OUTCOME_UNKNOWN" || e.recovery === "transient") return this.finish(op, outboxId, "RECONCILING", polling, trail(`lookup ${r.status}; still polling`));
+        return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`lookup refused (${String(e.code)}); the task's outcome is undetermined`));
+      }
+      if (t.task_id !== op.task_id || t.task_type !== op.tool) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`the poll answered for ${String(t.task_type)} task ${String(t.task_id)}, not ${String(op.tool)} task ${op.task_id}`));
+      if (t.status === "completed") {
+        if (!t.result || typeof t.result !== "object") return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("completed without its terminal result"));
+        return this.finish(op, outboxId, "CONFIRMED", t.result as Record<string, unknown>, trail("completed"));
+      }
+      if (t.status === "failed" || t.status === "rejected") return this.finish(op, outboxId, "REJECTED_BY_UPSTREAM", t, trail(String(t.status)));
+      if (t.status === "canceled") return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("canceled; whether any effect happened first is not proven"));
+      return this.finish(op, outboxId, "RECONCILING", polling, trail(String(t.status)));
     }
     if (!op.request || !op.tool) throw new Error(`operation ${opId} has no stored request`);
     // security.mdx: past the declared replay window a resend may be treated as new, so check the natural key instead.
@@ -555,12 +588,14 @@ export class BridgeApi {
       const look = await this.findAcceptedBuys(String(op.request?.proposal_id));
       const buys = look.buys;
       // Uniqueness is only known after the whole listing was read; an unfinished scan never confirms (D-54).
-      if (look.status === "CONFIRMED" && look.complete && buys.length === 1) {
+      // R8-03: the compact fields must agree with the nested accepted snapshot before it is evidence of anything.
+      const inconsistent = buys.flatMap((b) => readBackBindingIssues(b));
+      if (look.status === "CONFIRMED" && look.complete && buys.length === 1 && !inconsistent.length) {
         const b = buys[0]!;
         const evidence = { status: b.status, media_buy_id: b.media_buy_id, revision: b.revision, confirmed_at: b.confirmed_at, accepted_proposal: b.accepted_proposal, packages: b.packages };
         return this.finish(op, outboxId, "CONFIRMED", evidence, { strategy: "get_media_buys", result: `${why}; accepted as ${String(b.media_buy_id)}` });
       }
-      return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${why}; ${buys.length} matching media buys${look.complete ? "" : ` in an incomplete listing (${look.incomplete})`}; absence does not prove failure` });
+      return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${why}; ${buys.length} matching media buys${look.complete ? "" : ` in an incomplete listing (${look.incomplete})`}${inconsistent.length ? `; inconsistent read-back (${[...new Set(inconsistent)].join(", ")})` : ""}; absence does not prove failure` });
     }
     return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", lastAnswer, { strategy: pastWindow ? "none" : "exact_replay", result: `${why}; AdCP 3.2 has no read-back for ${op.command}` });
   }
@@ -656,7 +691,7 @@ export class BridgeApi {
   }
 
   /** Operator decision on an operation under manual review, with the evidence it rests on. */
-  private async resolve(principal: string, opId: string, body: Record<string, any>): Promise<Reply> {
+  private async resolve(principal: string, opId: string, body: Record<string, any>, scope: string): Promise<Reply> {
     const op = await this.cfg.store.getOperation(opId);
     if (!op) return err(404, "bridge.not_found", "No such operation.");
     if (op.status !== "MANUAL_REVIEW_REQUIRED") return err(409, "bridge.not_in_review", `Operation ${opId} is ${op.status}.`);
@@ -669,9 +704,10 @@ export class BridgeApi {
     delete updated.pending_operation;
     // The decision is recorded; without a seller snapshot the proposal state does not advance.
     const resolved: OperationRecord = { ...op, status: "RESOLVED_BY_OPERATOR", reconciliation: [...(op.reconciliation ?? []), { at: this.cfg.now(), strategy: `operator:${principal}`, result: `${String(body.outcome)}: ${String(body.evidence)}` }] };
-    if (!(await this.cfg.store.settle(resolved, outboxId, updated, rec.revision))) throw new Error("The proposal changed concurrently.");
-    await this.cfg.store.completeIdempotencyForOperation(opId, 409, { error: { code: "bridge.resolved_by_operator", message: "An operator resolved this operation.", operation_id: opId } });
-    return { status: 200, body: { operation: resolved, proposal_state: updated.state, note: "Recorded. The proposal does not advance without a seller snapshot." } };
+    // R8-13: the decision, the buyer keys' replies and the operator key's own reply in one transaction.
+    const reply = { status: 200, body: { operation: resolved, proposal_state: updated.state, note: "Recorded. The proposal does not advance without a seller snapshot." } };
+    if (!(await this.cfg.store.settle(resolved, outboxId, updated, rec.revision, resolvedReply(opId), { scope, ...reply }))) throw new Error("The proposal changed concurrently.");
+    return reply;
   }
 
   private async readProposal(principal: string, role: Role, id: string): Promise<Reply> {
