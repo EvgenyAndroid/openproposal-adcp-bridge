@@ -10,7 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import {
   buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, compatibilityReport, intentTerms,
-  evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
+  evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
 import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { TERMINAL, type BridgeProposalRecord, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
@@ -269,6 +269,7 @@ export class BridgeApi {
   /** Call the seller with a bounded wait. A timeout or transport failure is an unknown outcome, never a rejection (D-15). */
   private async send(tool: string, request: Record<string, unknown>): Promise<{ status: OperationStatus; response: Record<string, unknown> | null }> {
     const ms = this.cfg.dispatch_timeout_ms ?? 10_000;
+    const started = Date.now();
     let timer: NodeJS.Timeout | undefined;
     try {
       const response = await Promise.race([
@@ -278,7 +279,8 @@ export class BridgeApi {
       if (response.status === "submitted" && response.task_id) return { status: "RECONCILING", response };
       return { status: response.status === "failed" ? "REJECTED_BY_UPSTREAM" : "CONFIRMED", response };
     } catch (e) {
-      return { status: "OUTCOME_UNKNOWN", response: { transport_error: (e as Error).message } };
+      // elapsed_ms: diagnostics for the load flake, so a timeout can be told apart from a transport failure.
+      return { status: "OUTCOME_UNKNOWN", response: { transport_error: (e as Error).message, elapsed_ms: Date.now() - started, timeout_ms: ms } };
     } finally {
       clearTimeout(timer);
     }
@@ -310,7 +312,7 @@ export class BridgeApi {
         const source = command === "accept" ? request?.proposal_id : (request?.refinements as Record<string, unknown>[] | undefined)?.[0]?.proposal_id;
         if (next && command === "accept" && next.proposal_id !== source) failures.push("identity.accepted_proposal");
         if (next && (command === "revise" || command === "finalize") && next.parent_proposal_id !== source) failures.push("identity.parent_proposal");
-        if (next) failures.push(...termsProfileIssues(next, allow).map((i) => `profile.${i.rule}:${i.pointer}`));
+        if (next) failures.push(...termsProfileIssues(next, [...allow, ...sellerTermsAllow(this.cfg.context)]).map((i) => `profile.${i.rule}:${i.pointer}`));
         failures = [...new Set(failures)];
         // A draft carries no commitment, so a bad one is simply refused. A bad committed or accepted snapshot may
         // still mean the seller holds inventory or booked a buy: that is uncertain, never "not applied" (R2-01).
@@ -330,7 +332,8 @@ export class BridgeApi {
       const report = compatibilityReport(ev, { ctx, source: { proposal: (w.proposal ?? {}) as Record<string, unknown>, line_item: (w.line_items?.[0] ?? {}) as Record<string, unknown> } });
       return { refusal: { ...report, dispatched: false, pre_dispatch_result: "PRE_MUTATION_UNSUPPORTED", projection: null, projection_label: null } };
     }
-    return { terms: { id: "intent.terms", pointer: "/commercial_terms/purchases/0", expected: intentTerms(ev.projection), why: "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot." } };
+    const expected = { ...intentTerms(ev.projection), ...(sellerTermsAllow(this.cfg.context).length ? { formats_by_product: true } : {}) };
+    return { terms: { id: "intent.terms", pointer: "/commercial_terms/purchases/0", expected, why: "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot." } };
   }
 
   /** The reply each ingress promises for a settled operation, so a replay after recovery matches a live answer. */
@@ -488,7 +491,7 @@ export class BridgeApi {
     // R2-02: finalize and accept are commitment boundaries. The seller's current snapshot must already satisfy the
     // client's recorded commitment (and the profile); skipping revise is fine only when it does.
     if (build.request && (body.command === "finalize" || body.command === "accept")) {
-      const failures = rec.intent ? [...checkSuccessor(current, rec.intent), ...termsProfileIssues(current).map((i) => `profile.${i.rule}:${i.pointer}`)] : ["intent.unrecorded"];
+      const failures = rec.intent ? [...checkSuccessor(current, rec.intent), ...termsProfileIssues(current, sellerTermsAllow(this.cfg.context)).map((i) => `profile.${i.rule}:${i.pointer}`)] : ["intent.unrecorded"];
       if (failures.length) {
         const coded = codeFor("intent.not_met");
         build = { ...build, request: null, report: {

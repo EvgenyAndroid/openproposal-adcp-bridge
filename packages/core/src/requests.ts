@@ -266,9 +266,14 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
         if (acc.terms_digest !== c.expected || !honest(acc)) failed.push(c.id);
         break;
       }
-      case "intent.terms":
-        if (jcs(intentTerms(snapshot)) !== jcs(c.expected)) failed.push(c.id);
+      case "intent.terms": {
+        // D-52: with formats_by_product the connector's verified product enforces formats, so they are not compared.
+        const exp = { ...(c.expected as Record<string, unknown>) };
+        const got = intentTerms(snapshot);
+        if (exp.formats_by_product === true) { delete exp.formats_by_product; delete exp.format_option_refs; delete got.format_option_refs; }
+        if (jcs(got) !== jcs(exp)) failed.push(c.id);
         break;
+      }
       case "iab.same_product":
         if (purchases.length !== 1 || purchases[0]?.product_id !== c.expected) failed.push(c.id);
         break;

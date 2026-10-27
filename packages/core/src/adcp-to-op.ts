@@ -50,6 +50,38 @@ export function outsideProfile(pointer: string): boolean {
   return s[4] === "pricing" && s.length >= 6 && !PRICING_KEYS.has(s[5]!);
 }
 
+/** D-52: the purchase terms a `budget_and_impressions` connector accepts in addition to the spend-only profile. */
+export const BUDGET_AND_IMPRESSIONS = ["/commercial_terms/purchases/0/budget", "/commercial_terms/purchases/0/impressions"];
+export const sellerTermsAllow = (ctx: Pick<BridgeContext, "seller_terms"> | undefined): string[] => (ctx?.seller_terms === "budget_and_impressions" ? BUDGET_AND_IMPRESSIONS : []);
+
+/** Exact decimal string -> integer cents (no binary-float arithmetic); undefined unless at most two decimals. */
+function cents(n: unknown): bigint | undefined {
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0) return undefined;
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(n));
+  return m ? BigInt(m[1]!) * 100n + BigInt((m[2] ?? "").padEnd(2, "0")) : undefined;
+}
+
+/**
+ * D-52 invariants of the opted-in shape: purchase budget equals the total budget, and impressions are exactly
+ * floor(budget x 1000 / CPM), the seller's rounding. Anything else is a different contract and blocks.
+ */
+export function budgetImpressionsIssues(terms: Record<string, unknown>): { rule: string; pointer: string; reason: string }[] {
+  const out: { rule: string; pointer: string; reason: string }[] = [];
+  const p = asRecord(asArray(terms.purchases)[0]) ?? {};
+  const total = asRecord(terms.total_budget) ?? {};
+  const budget = cents(p.budget), amount = cents(total.amount), cpm = cents(asRecord(p.pricing)?.fixed_price);
+  if (budget === undefined || budget !== amount) out.push({ rule: "D-52", pointer: "/commercial_terms/purchases/0/budget", reason: `Purchase budget ${String(p.budget)} must equal the total budget ${String(total.amount)} exactly.` });
+  if (budget !== undefined && cpm !== undefined && cpm > 0n) {
+    const expected = (budget * 1000n) / cpm;
+    if (typeof p.impressions !== "number" || BigInt(Math.trunc(p.impressions)) !== expected || !Number.isInteger(p.impressions)) {
+      out.push({ rule: "D-52", pointer: "/commercial_terms/purchases/0/impressions", reason: `Impressions ${String(p.impressions)} are not floor(budget x 1000 / CPM) = ${expected}.` });
+    }
+  } else if ("impressions" in p) {
+    out.push({ rule: "D-52", pointer: "/commercial_terms/purchases/0/impressions", reason: "Impressions cannot be checked without an exact budget and CPM." });
+  }
+  return out;
+}
+
 /** Spend-only, single-currency, one fixed-CPM purchase: the money invariants of the profile (R2-07). */
 export function profileInvariants(terms: Record<string, unknown>): { rule: string; pointer: string; reason: string }[] {
   const out: { rule: string; pointer: string; reason: string }[] = [];
@@ -77,7 +109,9 @@ export function termsProfileIssues(p: Record<string, unknown>, allow: string[] =
       out.push({ rule: "adcp-only", pointer, reason: "Binding AdCP term with no v0.1 OpenProposal mapping." });
     }
   }
-  return [...out, ...profileInvariants(asRecord(p.commercial_terms) ?? {})];
+  const terms = asRecord(p.commercial_terms) ?? {};
+  const optedIn = BUDGET_AND_IMPRESSIONS.every((x) => allow.includes(x));
+  return [...out, ...profileInvariants(terms), ...(optedIn ? budgetImpressionsIssues(terms) : [])];
 }
 
 /** Every field the OpenProposal view must carry before it can be called complete (profile requiredness, D-04). */
@@ -142,7 +176,12 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
   const recomputed = termsDigest(proposal.commercial_terms);
   const digestOk = stated === recomputed;
   if (!digestOk) block("N-01", "/terms_digest", `Stated ${String(stated)} but JCS recomputes ${recomputed}.`);
+  const allowed = sellerTermsAllow(ctx);
   for (const [pointer, value] of leaves(proposal)) {
+    if (allowed.includes(pointer)) {
+      fields.push({ rule: "D-52", pointer, classification: "extension", verdict: "extension", value: plain(value), reason: "Seller purchase term carried under the connector's budget_and_impressions opt-in; verified, never dropped." });
+      continue;
+    }
     if (ADCP_BLOCKING.some((b) => under(pointer, b)) || outsideProfile(pointer)) {
       fields.push({ rule: "adcp-only", pointer, classification: "unsupported", verdict: "blocked", value: plain(value), reason: "Binding AdCP term with no v0.1 OpenProposal mapping." });
       block("adcp-only", pointer, "Binding AdCP term with no v0.1 OpenProposal mapping.");
@@ -159,6 +198,7 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
   const terms = asRecord(proposal.commercial_terms) ?? {};
   const purchases = asArray(terms.purchases);
   for (const i of profileInvariants(terms)) block(i.rule, i.pointer, i.reason);
+  if (allowed.length) for (const i of budgetImpressionsIssues(terms)) block(i.rule, i.pointer, i.reason);
   const status = String(proposal.proposal_status);
   if (proposal.proposal_kind !== "new_media_buy") block("U-16", "/proposal_kind", "Amendments and cancellations are unsupported.");
   const pur = asRecord(purchases[0]) ?? {};
@@ -223,7 +263,9 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
     const refs = asArray(pur.format_option_refs);
     const fmtIds = Object.entries(ctx.format_map ?? {}).filter(([, v]) => refs.some((r) => jcs(r) === jcs(v))).map(([k]) => k).sort();
     if (fmtIds.length !== refs.length) block("26", "/commercial_terms/purchases/0/format_option_refs", "A format option ref has no configured OP format id.");
-    if (JSON.stringify([...(enforced.formats ?? [])].sort()) !== JSON.stringify(fmtIds)) {
+    // D-52: an opted-in seller names no per-purchase formats; the connector's verified product enforces them instead.
+    const formatsByProduct = allowed.length > 0 && !("format_option_refs" in pur);
+    if (!formatsByProduct && JSON.stringify([...(enforced.formats ?? [])].sort()) !== JSON.stringify(fmtIds)) {
       block("26", "/commercial_terms/purchases/0/format_option_refs", "Purchase formats differ from what the configured product enforces.");
     }
     for (const k of COMPOSITION) if (enforced[k]) line[k] = [...enforced[k]].sort(); // bare seller-set value, never an invented option space
@@ -237,6 +279,10 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
     line.hold_status = { state: "converted" };
   }
   if (opStatus === undefined) delete line.status;
+  if (allowed.length && ("budget" in pur || "impressions" in pur)) {
+    // D-52 declared extension: the seller's quantity terms, its rounding and the product's delivery type, verbatim.
+    line.ext = { nfa_op_adcp: { purchase_budget: pur.budget, impressions: pur.impressions, impressions_rounding: "floor(budget x 1000 / cpm)", delivery_type: prod?.delivery_type ?? "undeclared" } };
+  }
   const extLi = asRecord(asRecord(pur.ext)?.nfa_op_adcp);
   if (extLi && "line_item_id" in extLi) line.line_item_id = extLi.line_item_id;
   if (rec?.correlation_id) line.correlation_id = rec.correlation_id;

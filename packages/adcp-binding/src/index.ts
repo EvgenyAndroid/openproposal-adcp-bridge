@@ -197,7 +197,15 @@ export class AdcpClient {
 
   async call(tool: string, args: AdcpBody): Promise<AdcpBody> {
     if (!this.client) throw new Error("not connected");
-    const res = await this.client.callTool({ name: tool, arguments: args });
+    let res;
+    try {
+      res = await this.client.callTool({ name: tool, arguments: args });
+    } catch (e) {
+      // Keep the transport's underlying cause: undici reports only "fetch failed" and hides the socket error in
+      // `cause`. Diagnostics for the intermittent local flake (D-53).
+      const c = (e as { cause?: { code?: string; message?: string } }).cause;
+      throw new Error(`${tool}: ${(e as Error).message}${c ? ` (cause: ${c.code ?? ""}${c.code && c.message ? " " : ""}${c.message ?? ""})` : ""}`, { cause: e });
+    }
     const body = (res.structuredContent ?? {}) as AdcpBody;
     const ids = TOOL_SCHEMAS[tool];
     const isError = body.status === "failed" && "adcp_error" in body;

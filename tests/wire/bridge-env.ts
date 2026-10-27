@@ -44,7 +44,7 @@ export class FaultyClient implements SellerClient {
   }
 }
 
-export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durable?: boolean; timeoutMs?: number; wrapStore?: (s: Store) => Store } = {}) {
+export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durable?: boolean; timeoutMs?: number; wrapStore?: (s: Store) => Store; sellerTerms?: "spend_only" | "budget_and_impressions" } = {}) {
   const sellerToken = randomUUID(), buyer = randomUUID(), sellerRole = randomUUID(), operator = randomUUID();
   const clock = { now: CTX.evaluated_at };
   const seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy: "exact", accounts: { "bridge-gateway": { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } }, ...sellerCfg });
@@ -66,7 +66,8 @@ export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: 
     context: {
       connector_revision: "fixture-native-connector@0.2.0 (synthetic)",
       identity_map: { [SELLER_ID]: { adcp_endpoint: sellerSrv.url, seller_name: "Fixture Native Seller (synthetic)" } },
-      product_catalog: { native_news_display: { pricing_option_id: "native_cpm_usd", channel: "display", enforces: { properties: ["fixture-native-news"], formats: ["display/300x250"] } } },
+      product_catalog: { native_news_display: { pricing_option_id: "native_cpm_usd", channel: "display", ...(opts.sellerTerms === "budget_and_impressions" ? { delivery_type: "non_guaranteed" as const } : {}), enforces: { properties: ["fixture-native-news"], formats: ["display/300x250"] } } },
+      ...(opts.sellerTerms ? { seller_terms: opts.sellerTerms } : {}),
       format_map: CTX.format_map,
       seller_capabilities: { adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true, replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds },
     },

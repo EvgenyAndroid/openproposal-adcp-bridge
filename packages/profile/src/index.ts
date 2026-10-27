@@ -69,6 +69,8 @@ export interface Wrapper {
 export interface Product {
   pricing_option_id: string;
   channel: string;
+  /** The seller's declared delivery type for this product (connector-verified). Carried, never relabelled. */
+  delivery_type?: "guaranteed" | "non_guaranteed";
   /** Every composition/targeting term this product delivers exactly (D-12). */
   enforces: Record<string, string[]>;
 }
@@ -88,6 +90,12 @@ export interface BridgeContext {
   session?: { adcp_version: string };
   /** Revision of the connector configuration that produced this context (reported, never trusted from artifacts). */
   connector_revision?: string;
+  /**
+   * Connector opt-in (D-52): `budget_and_impressions` accepts a seller whose single purchase also carries `budget`
+   * (equal to the total budget) and `impressions` (floor(budget x 1000 / CPM)), as the owner's sandbox seller emits.
+   * Both are preserved and verified at every commitment boundary. Absent: the spend-only profile, which refuses them.
+   */
+  seller_terms?: "spend_only" | "budget_and_impressions";
   /** The seller's declared capabilities (from get_adcp_capabilities), as verified by the connector. */
   seller_capabilities?: {
     adcp_version: string;

@@ -30,7 +30,16 @@ export interface FixtureSellerConfig {
    * contracted impression volume"). Off by default.
    */
   impressions_dimension?: boolean;
+  /**
+   * Mirror the owner's sandbox seller (sandbox.sell.nofluffadvisory.com, proposals.js buildTerms): every purchase
+   * carries `budget` equal to the total budget and `impressions` = floor(budget x 1000 / CPM), and no per-purchase
+   * format_option_refs (formats are the product's). Off by default.
+   */
+  budget_and_impressions?: boolean;
 }
+
+/** floor(budget x 1000 / cpm) in exact cents, as the owner's sandbox seller rounds (proposals.js buildTerms). */
+const floorImpressions = (budget: number, cpm: number) => Number((BigInt(Math.round(budget * 100)) * 1000n) / BigInt(Math.round(cpm * 100)));
 
 const PRODUCT = {
   product_id: "native_news_display",
@@ -113,10 +122,11 @@ export class FixtureSeller {
         product_id: PRODUCT.product_id,
         pricing_option_id: PRODUCT.pricing_option_id,
         pricing: { pricing_option_id: PRODUCT.pricing_option_id, pricing_model: "cpm", currency: PRODUCT.currency, fixed_price: PRODUCT.fixed_price, min_spend_per_package: PRODUCT.min_spend },
-        format_option_refs: PRODUCT.format_option_refs,
+        ...(this.cfg.budget_and_impressions ? {} : { format_option_refs: PRODUCT.format_option_refs }),
+        ...(this.cfg.budget_and_impressions ? { budget } : {}),
         start_time: flight.start_time,
         end_time: flight.end_time,
-        ...(impressions !== undefined ? { impressions } : {}),
+        ...(impressions !== undefined ? { impressions } : this.cfg.budget_and_impressions ? { impressions: floorImpressions(budget, PRODUCT.fixed_price) } : {}),
       }],
       start_time: flight.start_time,
       end_time: flight.end_time,
