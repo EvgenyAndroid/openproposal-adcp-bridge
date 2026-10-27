@@ -7,8 +7,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 | 0. Source and decisions | Verified pins, source review, decisions, 71-row field policy, feedback draft | No unlabelled invented semantics | Done; owner review fixes applied |
 | 1. Pure profile and core | Private schema, both projections, provenance, exact money, loss reports | Both directions validated; unsupported inputs block | **Done** (gate met 25 October 2026) |
 | 2. Local protocol demo | AdCP MCP gateway, private Bridge API, fixture seller, inspector | Real wire flows both ways; no external spend | **Done** (gate met 25 October 2026; see STATUS.md) |
-| 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | **Done** (gate met 25 October 2026; see STATUS.md) |
-| 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | **Done** (gate met 25 October 2026; see STATUS.md) |
+| 3. Reliable transactions | Durable store (native PostgreSQL or PGlite), idempotency, holds/acceptance, reconciliation, upstream training agent as oracle | Transaction and fault gates pass | **Done** (reopened by the 26 October final sweep; re-met 27 October after fixes R2-01 to R2-04; see STATUS.md) |
+| 4. IAB SDK compatibility (optional) | REST facade/connector pinned to audited primitives | Independent SDK contract tests | **Done** (reopened by the 26 October final sweep; re-met 27 October after fixes R2-05 and R2-06; see STATUS.md) |
 | 5. Partner qualification | One seller and one buyer implementation, bounded sandbox | Jointly reviewed transcripts | **Blocked on the owner** (partner outreach); kit ready in docs/PARTNER_QUALIFICATION.md |
 
 ## Phase 1 breakdown
@@ -53,4 +53,8 @@ Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMP
 
 1. Seller qualification runner and CLI, local fixtures only. **Done** (`scripts/qualify.ts`).
 2. Partner kit: what to ask for, the checks, the outputs. **Done** (`docs/PARTNER_QUALIFICATION.md`).
-3. Partner outreach and a sandbox run. **Blocked on the owner.**
+3. Partner outreach and a sandbox run. **Blocked on the owner**, and held until the final-sweep P1 fixes are accepted.
+
+## Final-sweep review (26 October 2026)
+
+Thirteen findings against 580d250, all fixed locally with regression tests on 27 October (D-40 to D-45, closure table in STATUS.md). Not pushed until the owner agrees.

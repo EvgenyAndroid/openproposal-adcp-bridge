@@ -1,0 +1,10 @@
+{
+  "name": "nfa-op-adcp-oracle",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@adcp/sdk": "14.0.0-rc.53",
+    "zod": "4.6.5",
+    "@modelcontextprotocol/sdk": "1.30.0"
+  }
+}

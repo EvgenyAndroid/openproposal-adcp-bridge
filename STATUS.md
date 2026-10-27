@@ -1,8 +1,32 @@
 # Status
 
-Updated 25 October 2026. **Phases 0 to 4 meet their exit gates.**
-- **Phase 3 (reliable transactions):** the transaction and fault gates pass on a durable store.
-- **Phase 4 (optional IAB SDK compatibility):** the unchanged IAB buyer-agent client quotes and books through the new facade.
+Updated 27 October 2026.
+
+The final-sweep review of commit 580d250 (packaged 26 October) reopened the Phase 3 and 4 gates with eight P1 findings. All 13 findings are now fixed locally, each with regression tests that failed before the fix (see the closure table below). On this local evidence the Phase 3 and 4 gates pass again:
+- **Phase 3 (reliable transactions):** transaction, concurrency and crash gates pass on MemoryStore and a durable PGlite store.
+- **Phase 4 (optional IAB SDK compatibility):** the unchanged IAB buyer-agent client quotes and books PG deals through the facade, backed by a seller-contracted impression volume.
+
+Evidence is fixture and upstream_local only. The fixes are committed locally and not pushed, pending the owner's go-ahead. They have not been re-reviewed by the reviewer.
+
+## Final-sweep review closure (580d250 → local fixes, 27 October 2026)
+
+| ID | Finding | Result | Regression tests |
+|---|---|---|---|
+| R2-01 | Altered terms reached acceptance | **Fixed.** Digest recomputed for every snapshot; identity and profile checked; a bad finalize or accept snapshot goes to manual review (D-40). Strict schema-checking client. | `tests/core/r2.test.ts` R2-01; `tests/wire/r2.test.ts` R2-01 (tampered finalize, tampered acceptance, valid path, schema-invalid response) |
+| R2-02 | Skipping revise booked the wrong terms | **Fixed.** Intent recorded at create and enforced before finalize and accept (D-41). | `tests/wire/r2.test.ts` R2-02 (request→finalize→accept refused with zero seller calls; matching opening offer allowed; unsupported binding term refused) |
+| R2-03 | Concurrent commands created an untracked hold | **Fixed.** Atomic claim of an empty pending slot; ownership-guarded settlement (D-42). | `tests/wire/r2.test.ts` R2-03 on MemoryStore and PgStore (deterministic barrier: revise vs finalize, accept vs decline); facade concurrency in `tests/wire/iab-facade.test.ts` |
+| R2-04 | Crash left a command permanently in flight | **Fixed.** Intent and idempotency link in one transaction, as are settlement and reply. Unlinked claims re-run safely (D-42). | `tests/wire/r2.test.ts` R2-04 (crash before intent, after settlement, recovered create replays 201) plus the existing durability crashes |
+| R2-05 | IAB facade promised guaranteed impressions it did not secure | **Fixed.** PG needs a seller-contracted `purchases[0].impressions`, verified at quote, finalize and accept; otherwise a typed refusal (D-43). | `tests/wire/iab-facade.test.ts` R2-05; unchanged buyer client test |
+| R2-06 | Quote creation could not resume after a crash | **Fixed.** Resumable quote with a deterministic id and per-step keys (D-43). | `tests/wire/iab-facade.test.ts` R2-06 (crash after the request and after the revise; concurrent identical quotes) |
+| R2-07 | Reverse mapping dropped binding terms and mixed currencies | **Fixed.** Allowlist plus money and currency invariants (D-44). | `tests/core/r2.test.ts` R2-07 |
+| R2-08 | Qualification continued to booking after a failed check | **Fixed.** It stops at the first failed prerequisite; `submitted` acceptance is pending until `get_task_status` completes. | `tests/wire/qualify.test.ts` R2-08 |
+| R2-09 | Format equality depended on key order | **Fixed.** JCS comparison (D-44). | `tests/core/r2.test.ts` R2-09 |
+| R2-10 | Inexact money raised an exception | **Fixed.** D-05 blocker, `bridge.money_inexact` (D-44). | `tests/core/r2.test.ts` R2-10 |
+| R2-11 | Direction A checked decline before replay | **Fixed.** Exact replay first; a new key still fails. | `tests/wire/r2.test.ts` R2-11 |
+| R2-12 | Oracle setup not reproducible | **Fixed.** Committed lockfile, `npm ci`, import verification and a marker file; tests fail on an unverified setup (D-45). The reviewer's missing `zod/v3/index.js` was not reproduced here: the pinned `zod@4.6.5` ships it. | Clean reinstall verified; oracle suites 7/7 |
+| R2-13 | Status documents contradicted the code | **Fixed.** STABILITY rule 1 (definition pins are mandatory in 3.3, not a flag), README persistence per direction, this file and PLAN. | n/a |
+
+**Open, not a finding:** an intermittent local `fetch failed` on loopback HTTP during the parallel full run. It was seen in 2 of about 12 full runs on 26 and 27 October, in different tests, and in none of the last 4. The cause is not identified. Each affected test passes alone.
 
 **Phase 5 (partner qualification) is blocked on the owner.** It needs partners and outreach. The qualification kit is ready and has been run against local fixtures only.
 
@@ -23,8 +47,8 @@ Gate (PROPOSAL §12): *independent SDK contract tests; no false production claim
 |---|---|---|
 | Types validated from `iab-agentic-primitives` | Facade requests and responses validated against the v0.5.1 JSON Schemas (2020-12, with formats) | Met |
 | Inspect the buyer client's behaviour, not just OpenAPI | Read `DealsClient`, its mappers and models, and the orchestrator's retry and re-quote paths (G-3, D-37) | Met |
-| Test against the actual upstream client | The unchanged `DealsClient` (buyer-agent 47ac319c) quotes, books, reads back and receives typed refusals through the facade (D-39) | Met; the seller behind the facade is our fixture |
-| Block paths that lose precision, constraints, authority or idempotency | PG, digital and USD only; required impressions and flight, no defaults; unsupported fields refused one by one; sub-micro CPMs and inexact budgets refused; hold placed at booking; `terms_digest` bound to the quote | Met |
+| Test against the actual upstream client | The unchanged `DealsClient` (buyer-agent 47ac319c) quotes, books, reads back and receives typed refusals through the facade (D-39) | Met; the seller behind the facade is our fixture, with a contracted impression volume (D-43) |
+| Block paths that lose precision, constraints, authority or idempotency | PG only with a seller-contracted volume on a guaranteed product (R2-05); digital and USD only; required impressions and flight, no defaults; unsupported fields refused one by one; sub-micro CPMs and inexact budgets refused; hold placed at booking; `terms_digest` and the contracted volume bound to the quote | Met |
 | One effect under retries and crashes | Body-key idempotency; per-step AdCP keys; a booking that crashed after the seller accepted resumes on the buyer's retry with one media buy | Met (fixture) |
 | `DEMO-*` / `PROPOSED` is not booking | The facade returns `booked` only after AdCP `accept_proposal` succeeds and passes its post-condition; no OpenRTB deal id is invented | Met |
 
@@ -68,12 +92,13 @@ Gate (PROPOSAL §12): *transaction and fault gates pass.*
 | Check | Result | Evidence level |
 |---|---|---|
 | `tsc --noEmit` (strict) | clean | n/a |
-| `node --test` | 160 pass, 0 fail, 0 skipped (sources fetched, both oracles set up) | fixture, upstream example, upstream_local |
+| `node --test` | 195 pass, 0 fail, 0 skipped, 0 cancelled (sources fetched, both oracles set up and verified); 3 consecutive clean runs on 27 October | fixture, upstream example, upstream_local |
+| Final-sweep regressions (`tests/core/r2.test.ts`, `tests/wire/r2.test.ts`) | 9 + 15 pass | fixture |
 | Crash and timeout fault tests (`tests/wire/durability.test.ts`) | 12 pass | fixture |
 | Upstream oracle (`tests/oracle/training-agent.test.ts`) | 6 pass | upstream_local |
-| IAB facade (`tests/wire/iab-facade.test.ts`) | 5 pass | fixture |
+| IAB facade (`tests/wire/iab-facade.test.ts`) | 12 pass | fixture |
 | Unchanged IAB buyer client (`tests/oracle/iab-buyer.test.ts`) | 1 pass | upstream client, fixture seller |
-| Qualification runner (`tests/wire/qualify.test.ts`) | 7 pass | fixture |
+| Qualification runner (`tests/wire/qualify.test.ts`) | 11 pass | fixture |
 | Inspector scenarios | 10 run live, every observed check passes | fixture |
 | Source locks | both verify; supplement lock now 25 hash-pinned files | n/a |
 

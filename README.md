@@ -2,7 +2,7 @@
 
 A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0, public-comment draft) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations, with a published compatibility profile.
 
-**Status: private developer preview, Phases 0 to 4 complete; Phase 5 needs partners.** The pure TypeScript core, an AdCP MCP gateway (Direction A), the private Bridge API (Direction B) and a synthetic native seller run on local ports. State is in memory (not durable), there is no live endpoint, and every hold and booking is simulated. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
+**Status: private developer preview. Phases 0 to 4 meet their gates on fixture and upstream-local evidence, after the 26 October final-sweep fixes; Phase 5 needs partners.** The pure TypeScript core, an AdCP MCP gateway (Direction A), the private Bridge API (Direction B), the optional IAB REST facade (Direction C) and a synthetic native seller run on local ports. Direction A's OpenProposal-backed fixture seller keeps its state in memory. Direction B and the IAB facade keep theirs in a durable PGlite store, with an outbox and crash recovery. There is no live endpoint, and every hold and booking is simulated. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
 
 ## What it will do
 

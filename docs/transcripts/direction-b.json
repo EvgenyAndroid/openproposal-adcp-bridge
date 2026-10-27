@@ -492,9 +492,9 @@
       "status": 201,
       "replayed": false,
       "body": {
-        "bridge_proposal_id": "bp_4f2edd186229e1d2",
+        "bridge_proposal_id": "bp_44ec13d33ed28a00",
         "revision": 1,
-        "operation_id": "op_ac79e76cc8808d87",
+        "operation_id": "op_33cd2e3051556f70",
         "adcp_proposal_id": "fx_prop_0001",
         "view": {
           "report_version": "0.1.0",
@@ -771,7 +771,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:61923/mcp",
+                    "namespace": "http://127.0.0.1:56167/mcp",
                     "id": "fx_prop_0001",
                     "role": "proposal"
                   }
@@ -811,24 +811,24 @@
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_4f2edd186229e1d2/commands",
+      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
       "idempotency_key": "demo-b-revise-0000000000000000",
       "status": 200,
       "replayed": false,
       "body": {
-        "bridge_proposal_id": "bp_4f2edd186229e1d2",
+        "bridge_proposal_id": "bp_44ec13d33ed28a00",
         "revision": 2,
         "state": "draft",
         "operation": {
-          "operation_id": "op_524be8b66b1557c6",
-          "bridge_proposal_id": "bp_4f2edd186229e1d2",
+          "operation_id": "op_6ab3e41673af039c",
+          "bridge_proposal_id": "bp_44ec13d33ed28a00",
           "tool": "refine_proposals",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:8d173b1cc92c13368876e218011b6b7b475a7ba2f803fe66",
+            "idempotency_key": "nfa-op-adcp:29890e9ce2a73123f422451d17f36bc18c8c4ec3b94d6697",
             "refinements": [
               {
                 "proposal_id": "fx_prop_0001",
@@ -944,7 +944,7 @@
             "required_authoritative_calls": [
               {
                 "call": "refine_proposals",
-                "target": "http://127.0.0.1:61923/mcp",
+                "target": "http://127.0.0.1:56167/mcp",
                 "why": "The seller authors the revised draft."
               }
             ],
@@ -953,7 +953,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:8d173b1cc92c13368876e218011b6b7b475a7ba2f803fe66",
+              "idempotency_key": "nfa-op-adcp:29890e9ce2a73123f422451d17f36bc18c8c4ec3b94d6697",
               "refinements": [
                 {
                   "proposal_id": "fx_prop_0001",
@@ -1290,7 +1290,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:61923/mcp",
+                    "namespace": "http://127.0.0.1:56167/mcp",
                     "id": "fx_prop_0002",
                     "role": "proposal"
                   }
@@ -1330,24 +1330,24 @@
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_4f2edd186229e1d2/commands",
+      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
       "idempotency_key": "demo-b-finalize-0000000000000000",
       "status": 200,
       "replayed": false,
       "body": {
-        "bridge_proposal_id": "bp_4f2edd186229e1d2",
+        "bridge_proposal_id": "bp_44ec13d33ed28a00",
         "revision": 3,
         "state": "committed",
         "operation": {
-          "operation_id": "op_ed140539f50f9f32",
-          "bridge_proposal_id": "bp_4f2edd186229e1d2",
+          "operation_id": "op_1daffdb008659340",
+          "bridge_proposal_id": "bp_44ec13d33ed28a00",
           "tool": "refine_proposals",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:e070bbf6385b7cf34c63c4c08449ecde0d63745063257d95",
+            "idempotency_key": "nfa-op-adcp:6fa0f78ea30067c9104aaa9853b13df1531025ffd05e913b",
             "refinements": [
               {
                 "proposal_id": "fx_prop_0002",
@@ -1441,7 +1441,7 @@
             "required_authoritative_calls": [
               {
                 "call": "refine_proposals",
-                "target": "http://127.0.0.1:61923/mcp",
+                "target": "http://127.0.0.1:56167/mcp",
                 "why": "The seller commits terms and places the inventory hold."
               }
             ],
@@ -1450,7 +1450,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:e070bbf6385b7cf34c63c4c08449ecde0d63745063257d95",
+              "idempotency_key": "nfa-op-adcp:6fa0f78ea30067c9104aaa9853b13df1531025ffd05e913b",
               "refinements": [
                 {
                   "proposal_id": "fx_prop_0002",
@@ -1771,7 +1771,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:61923/mcp",
+                    "namespace": "http://127.0.0.1:56167/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -1817,24 +1817,24 @@
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_4f2edd186229e1d2/commands",
+      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
       "idempotency_key": "demo-b-accept-0000000000000000",
       "status": 200,
       "replayed": false,
       "body": {
-        "bridge_proposal_id": "bp_4f2edd186229e1d2",
+        "bridge_proposal_id": "bp_44ec13d33ed28a00",
         "revision": 4,
         "state": "accepted",
         "operation": {
-          "operation_id": "op_13b27b69f6632e6d",
-          "bridge_proposal_id": "bp_4f2edd186229e1d2",
+          "operation_id": "op_45bb29ea41e30359",
+          "bridge_proposal_id": "bp_44ec13d33ed28a00",
           "tool": "accept_proposal",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:1490c3d278f87cb6fe49661a526bad717b3192041e3c27b0",
+            "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
             "account": {
               "account_id": "fixture_account_1"
             },
@@ -1929,7 +1929,7 @@
             "required_authoritative_calls": [
               {
                 "call": "accept_proposal",
-                "target": "http://127.0.0.1:61923/mcp",
+                "target": "http://127.0.0.1:56167/mcp",
                 "why": "The seller executes the media buy; acceptance is reported only from its response."
               }
             ],
@@ -1938,7 +1938,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:1490c3d278f87cb6fe49661a526bad717b3192041e3c27b0",
+              "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
               "account": {
                 "account_id": "fixture_account_1"
               },
@@ -2252,7 +2252,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:61923/mcp",
+                    "namespace": "http://127.0.0.1:56167/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -2299,24 +2299,24 @@
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_4f2edd186229e1d2/commands",
+      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
       "idempotency_key": "demo-b-accept-0000000000000000",
       "status": 200,
       "replayed": true,
       "body": {
-        "bridge_proposal_id": "bp_4f2edd186229e1d2",
+        "bridge_proposal_id": "bp_44ec13d33ed28a00",
         "revision": 4,
         "state": "accepted",
         "operation": {
-          "operation_id": "op_13b27b69f6632e6d",
-          "bridge_proposal_id": "bp_4f2edd186229e1d2",
+          "operation_id": "op_45bb29ea41e30359",
+          "bridge_proposal_id": "bp_44ec13d33ed28a00",
           "tool": "accept_proposal",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:1490c3d278f87cb6fe49661a526bad717b3192041e3c27b0",
+            "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
             "account": {
               "account_id": "fixture_account_1"
             },
@@ -2411,7 +2411,7 @@
             "required_authoritative_calls": [
               {
                 "call": "accept_proposal",
-                "target": "http://127.0.0.1:61923/mcp",
+                "target": "http://127.0.0.1:56167/mcp",
                 "why": "The seller executes the media buy; acceptance is reported only from its response."
               }
             ],
@@ -2420,7 +2420,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:1490c3d278f87cb6fe49661a526bad717b3192041e3c27b0",
+              "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
               "account": {
                 "account_id": "fixture_account_1"
               },
@@ -2734,7 +2734,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:61923/mcp",
+                    "namespace": "http://127.0.0.1:56167/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -2781,11 +2781,11 @@
     },
     {
       "method": "GET",
-      "path": "/bridge/v1/proposals/bp_4f2edd186229e1d2",
+      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00",
       "status": 200,
       "replayed": false,
       "body": {
-        "bridge_proposal_id": "bp_4f2edd186229e1d2",
+        "bridge_proposal_id": "bp_44ec13d33ed28a00",
         "principal": "buyer-agent",
         "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
         "seller_id": "reg:fixture-native-seller",
@@ -2963,10 +2963,36 @@
         "current_proposal_id": "fx_prop_0003",
         "state": "accepted",
         "operations": [
-          "op_ac79e76cc8808d87",
-          "op_524be8b66b1557c6",
-          "op_ed140539f50f9f32",
-          "op_13b27b69f6632e6d"
+          "op_33cd2e3051556f70",
+          "op_6ab3e41673af039c",
+          "op_1daffdb008659340",
+          "op_45bb29ea41e30359"
+        ],
+        "intent": [
+          {
+            "id": "revise.total_budget",
+            "pointer": "/commercial_terms/total_budget",
+            "expected": {
+              "amount": 80000,
+              "currency": "USD"
+            },
+            "why": "The successor's total budget must equal the commitment."
+          },
+          {
+            "id": "revise.flight_exact",
+            "pointer": "/commercial_terms/purchases/0",
+            "expected": {
+              "start_time": "2026-11-02T00:00:00-05:00",
+              "end_time": "2026-12-21T23:59:59-05:00"
+            },
+            "why": "3.2.7 flight constraints are bounds; the client's flight is exact, so the successor's purchase must match it exactly."
+          },
+          {
+            "id": "revise.single_fixed_cpm",
+            "pointer": "/commercial_terms/purchases",
+            "expected": "exactly one purchase with fixed-price CPM",
+            "why": "The v0.1 executable subset (D-13)."
+          }
         ],
         "view": {
           "report_version": "0.1.0",
@@ -3258,7 +3284,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:61923/mcp",
+                    "namespace": "http://127.0.0.1:56167/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -3349,7 +3375,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:0f290695ec48df4c95533e61404628dac04e98a708851404",
+        "idempotency_key": "nfa-op-adcp:d7af8d96a30324207590c8f9dceff4bf9385c4e9bc169746",
         "brief": "Business decision-makers, US, Q4 awareness, fixed CPM.",
         "brand": {
           "domain": "fixture-brand.example"
@@ -3417,7 +3443,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:8d173b1cc92c13368876e218011b6b7b475a7ba2f803fe66",
+        "idempotency_key": "nfa-op-adcp:29890e9ce2a73123f422451d17f36bc18c8c4ec3b94d6697",
         "refinements": [
           {
             "proposal_id": "fx_prop_0001",
@@ -3498,7 +3524,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:e070bbf6385b7cf34c63c4c08449ecde0d63745063257d95",
+        "idempotency_key": "nfa-op-adcp:6fa0f78ea30067c9104aaa9853b13df1531025ffd05e913b",
         "refinements": [
           {
             "proposal_id": "fx_prop_0002",
@@ -3566,7 +3592,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:1490c3d278f87cb6fe49661a526bad717b3192041e3c27b0",
+        "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
         "account": {
           "account_id": "fixture_account_1"
         },

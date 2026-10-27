@@ -14,7 +14,9 @@ import os
 import sys
 import types
 
-root, url, product = sys.argv[1], sys.argv[2], sys.argv[3]
+root = sys.argv[1]
+check_only = sys.argv[2] == "--check"
+url, product = (None, None) if check_only else (sys.argv[2], sys.argv[3])
 buyer_src = os.path.join(root, "handoff", "reference_sources", "buyer-agent", "src")
 primitives_src = os.path.join(root, "handoff", "reference_sources", "iab-agentic-primitives", "src")
 sys.path[:0] = [primitives_src, buyer_src]
@@ -25,6 +27,10 @@ for name, sub in [("ad_buyer", ""), ("ad_buyer.clients", "clients"), ("ad_buyer.
 
 from ad_buyer.clients.deals_client import DealsClient, DealsClientError  # noqa: E402
 from ad_buyer.models.deals import DealBookingRequest, QuoteRequest  # noqa: E402
+
+if check_only:
+    print("ok")
+    sys.exit(0)
 
 
 def failure(e: DealsClientError) -> dict:

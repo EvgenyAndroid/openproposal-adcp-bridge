@@ -10,10 +10,12 @@ import { ROOT } from "../core/helpers.ts";
 import { SKIP, setup } from "../wire/iab-env.ts";
 
 const PY = join(ROOT, ".oracle-py", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-const NO_PY = existsSync(PY) ? SKIP : "buyer contract client not set up (python -I scripts/oracle_py_setup.py)";
+// Skipped only when never set up; an unverified setup fails the test (R2-12).
+const NO_PY = existsSync(join(ROOT, ".oracle-py")) ? SKIP : "buyer contract client not set up (python -I scripts/oracle_py_setup.py)";
 
 describe("unchanged IAB buyer-agent DealsClient against the facade", { skip: NO_PY }, () => {
   it("quotes, books, reads back, and gets typed refusals", async () => {
+    assert.ok(existsSync(join(ROOT, ".oracle-py", "VERIFIED.json")), ".oracle-py exists but its setup did not verify; rerun `python -I scripts/oracle_py_setup.py`");
     const env = await setup();
     try {
       const run = spawn(PY, ["-I", join(ROOT, "tests", "oracle", "iab_buyer_driver.py"), ROOT, env.url, "native_news_display"], { env: { ...process.env, NFA_IAB_KEY: env.apiKey } });

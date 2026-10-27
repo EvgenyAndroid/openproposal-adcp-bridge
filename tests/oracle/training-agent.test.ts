@@ -13,7 +13,9 @@ import { FixtureSeller } from "@nfa-op-adcp/fixture-seller";
 import { CTX, NO_ADCP, ROOT, golden, goldenAdcp } from "../core/helpers.ts";
 
 const ORACLE = join(ROOT, ".oracle");
-const NO_ORACLE = existsSync(join(ORACLE, "upstream", "proposal-negotiation-profiles.ts")) ? NO_ADCP : "oracle not set up (node scripts/oracle-setup.ts)";
+// Skipped only when no oracle was set up. A setup that exists but did not verify fails, so a broken install can never
+// be counted as passed or as skipped (R2-12).
+const NO_ORACLE = existsSync(ORACLE) ? NO_ADCP : "oracle not set up (node scripts/oracle-setup.ts)";
 const NOW = new Date(CTX.evaluated_at);
 const CALL = { principal: "gw", tool: "test" };
 const cmd = (id: string): BridgeCommand => ({ command_id: id, principal: "fixture-buyer-agent", provider: "fixture://seller/mcp" });
@@ -25,6 +27,7 @@ describe("upstream_local: AdCP 3.2.7 training-agent policy and @adcp/sdk as an o
   const verify = (request: unknown, response: unknown) => sdk.verifyRefineProposalsResponse(request, response, { now: NOW });
 
   before(async () => {
+    if (!existsSync(join(ORACLE, "VERIFIED.json"))) throw new Error(".oracle exists but its setup did not verify; rerun `node scripts/oracle-setup.ts` and read its error");
     sdk = await import(pathToFileURL(join(ORACLE, "node_modules", "@adcp", "sdk", "dist", "lib", "index.mjs")).href);
     upstream = await import(pathToFileURL(join(ORACLE, "upstream", "proposal-negotiation-profiles.ts")).href);
     seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy: "exact", accounts: { gw: { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } } });

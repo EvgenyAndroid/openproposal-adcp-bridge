@@ -6,6 +6,7 @@ iab-agentic-primitives code itself is read from the hash-verified checkouts unde
 never installed. Run: python -I scripts/oracle_py_setup.py
 """
 
+import json
 import subprocess
 import sys
 import venv
@@ -21,4 +22,10 @@ PINS = [
 venv.EnvBuilder(with_pip=True, clear=True).create(OUT)
 python = OUT / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
 subprocess.run([str(python), "-I", "-m", "pip", "install", "--disable-pip-version-check", "--only-binary", ":all:", "--no-deps", *PINS], check=True)
-print(f"buyer contract client ready: {python}")
+# Verify: the unchanged client and its models load from the pinned checkouts. Only then is the setup marked verified;
+# the contract test fails (not skips) on a setup that exists without this marker (R2-12).
+check = subprocess.run([str(python), "-I", str(ROOT / "tests" / "oracle" / "iab_buyer_driver.py"), str(ROOT), "--check"], capture_output=True, text=True)
+if check.returncode != 0 or check.stdout.strip() != "ok":
+    sys.exit(f"buyer contract client setup FAILED: {(check.stderr or check.stdout).strip()[-2000:]}")
+(OUT / "VERIFIED.json").write_text(json.dumps({"pins": PINS}), encoding="utf-8")
+print(f"buyer contract client ready and verified: {python}")
