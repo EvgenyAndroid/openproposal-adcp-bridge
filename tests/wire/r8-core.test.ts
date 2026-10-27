@@ -257,9 +257,9 @@ describe("R8-06: a stale settlement never restores a pending proposal", { skip: 
 });
 
 describe("R8-13: an operator resolution and its replay replies commit together", { skip: NO_ADCP }, () => {
-  it("PgStore: interrupted right after the resolution commits, both original keys replay their own answers after restart", async () => {
+  for (const durable of [false, true]) it(`${durable ? "PgStore" : "MemoryStore"}: interrupted right after the resolution commits, both original keys replay their own answers${durable ? " after restart" : ""}`, async () => {
     let crashAfterSettle = false;
-    const env = await setup({}, { durable: true, wrapStore: (s) => new Proxy(s, { get(target, p) {
+    const env = await setup({}, { durable, wrapStore: (s) => new Proxy(s, { get(target, p) {
       const value = Reflect.get(target, p);
       if (p === "settle") return async (...args: any[]) => {
         const ok = await value.apply(target, args);
@@ -282,7 +282,7 @@ describe("R8-13: an operator resolution and its replay replies commit together",
       const operatorKey = k("r8-res-operator");
       crashAfterSettle = true;
       assert.equal((await env.call("POST", path, resolution, operatorKey, env.tokens.operator)).status, 500);
-      await env.restart();
+      if (durable) await env.restart(); // a MemoryStore restart would lose everything; it replays in-process
       const operator = await env.call("POST", path, resolution, operatorKey, env.tokens.operator);
       assert.equal(operator.status, 200, JSON.stringify(operator.body));
       assert.equal(operator.body.operation.status, "RESOLVED_BY_OPERATOR");

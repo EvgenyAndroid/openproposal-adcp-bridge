@@ -35,7 +35,7 @@ The test suites and gate tests are fixture and upstream_local evidence. The live
 
 ## Full review of c4ad0e6 (27 October 2026)
 
-The first whole-codebase review (not a targeted re-check) found 14 findings (two P1, ten P2, two P3), two fixture gaps and one numeric robustness observation. All are fixed, each with a regression test that fails on the reviewed behaviour. The reviewer's probes were references only: many assert the reviewed bug. Evidence is fixture and local; no live run was repeated, and the owner-sandbox transcript is not claimed to exercise these fixes.
+The first whole-codebase review (not a targeted re-check) found 14 findings (two P1, ten P2, two P3), two fixture gaps and one numeric robustness observation. All are **implemented, awaiting independent verification**, each with a regression test that fails on the reviewed behaviour. The closure map is `docs/R8_CLOSURE_HANDOFF.md`. The reviewer's probes were references only: many assert the reviewed bug. Evidence is fixture and local; no live run was repeated, and the owner-sandbox transcript is not claimed to exercise these fixes.
 
 | ID | Finding | Fix | Regression tests |
 |---|---|---|---|
@@ -51,7 +51,7 @@ The first whole-codebase review (not a targeted re-check) found 14 findings (two
 | R8-10 | IAB quote and booking accepted any buyer identity | A revealed buyer identity is refused before any effect (no verifiable mapping exists) | `tests/wire/r8-iab.test.ts` |
 | R8-11 | IAB booking ownership and deal materialization were not exclusive | A conditional `mergeExtIfAbsent` store operation: one owner, one persisted deal returned everywhere | `r8-iab`, both stores |
 | R8-12 | Qualification kept mutating after an invalid lifecycle response | Each next call is gated on the previous response; the run stops and keeps the evidence | `tests/wire/r8-qualify.test.ts` |
-| R8-13 (P3) | Operator resolution and its replay replies were separate writes | One transaction; a resolved operation always replays `409 bridge.resolved_by_operator` to buyer keys | `r8-core`, PgStore restart |
+| R8-13 (P3) | Operator resolution and its replay replies were separate writes | One transaction; a resolved operation always replays `409 bridge.resolved_by_operator` to buyer keys | `r8-core`, both stores (PgStore across a restart) |
 | R8-14 (P3) | Invalid IAB pagination produced invalid 200s | Finite integer bounds; typed 400 | `r8-iab` |
 | F-01, F-02 | Fixture ownership on accept/decline; declined-source check outside replay | Enforced; moved inside the replay boundary | `r8-direction-a` |
 | Numeric | Huge decimal exponents expanded into BigInt before bounding | Coefficient, exponent and scale bounded before allocation; typed refusal | `tests/core/r8-decimal.test.ts` |
