@@ -9,11 +9,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import {
-  buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, compatibilityReport,
+  buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, compatibilityReport, intentTerms,
   evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
 import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
-import type { BridgeProposalRecord, OperationRecord, OperationStatus, OutboxRow, PostConditionRecord, Store } from "./store.ts";
+import { TERMINAL, type BridgeProposalRecord, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
 
 /** The connector's view of a seller: an AdCP tool call that returns the typed response body (AdcpClient implements it). */
 export interface SellerClient {
@@ -144,17 +144,36 @@ export class BridgeApi {
     }
     // A new claim, or one with no operation linked: the first attempt died before recording any intent, so nothing was
     // sent. Running again is safe: recordIntent links the claim atomically, so at most one attempt can dispatch (R2-04).
-    const takeover = claim.kind === "in_flight";
     let reply: Reply;
     try {
       reply = await run(scope); // a SimulatedCrash propagates and leaves the claim open, as a real crash would
     } catch (e) {
       if (!(e instanceof ConcurrentChange)) throw e;
-      if (takeover) return err(409, "bridge.idempotency_in_flight", "Another attempt with this key is running; retry later with the same key.");
+      // R3-02: losing a race never lets this attempt speak for the key. If another attempt with the same key owns or
+      // completed it, report that attempt's result; only a key still unlinked records the conflict as its own reply.
+      const observed = await this.observeKey(scope, fingerprint);
+      if (observed) return observed;
       reply = err(409, "bridge.revision_conflict", e.message);
     }
-    if (!reply.pending) await this.cfg.store.completeIdempotency(scope, reply.status, reply.body);
+    if (!reply.pending && !(await this.cfg.store.completeIdempotency(scope, reply.status, reply.body))) {
+      return (await this.observeKey(scope, fingerprint)) ?? reply; // already completed by its winner: that reply stands
+    }
     return reply;
+  }
+
+  /** What a key currently says when another attempt holds or completed it; undefined while it is still unlinked. */
+  private async observeKey(scope: string, fingerprint: string): Promise<(Reply & { replayed?: boolean }) | undefined> {
+    const now = await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now());
+    if (now.kind === "replay") return { status: now.status, body: now.body, replayed: true };
+    if (now.kind !== "in_flight" || !now.operation_id) return undefined;
+    const op = await this.cfg.store.getOperation(now.operation_id);
+    const rec = op?.bridge_proposal_id ? await this.cfg.store.getProposal(op.bridge_proposal_id) : undefined;
+    if (op && rec && TERMINAL.includes(op.status)) {
+      const settled = await this.ingressReply(rec, op);
+      await this.cfg.store.completeIdempotency(scope, settled.status, settled.body);
+      return { status: settled.status, body: settled.body, replayed: true };
+    }
+    return err(409, "bridge.idempotency_in_flight", "Another attempt with this key holds the proposal; retry later with the same key.", { operation_id: now.operation_id });
   }
 
   async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -301,6 +320,19 @@ export class BridgeApi {
     return { final, failures, next, nextState };
   }
 
+  /**
+   * R3-01: the preview's evaluation (evaluateOp under the profile) as the gate for every effectful command. Returns a
+   * pre-dispatch refusal report when the preview would refuse, else the projected purchase terms as binding intent.
+   */
+  private sourcePolicy(w: Wrapper, ctx: BridgeContext): { refusal?: CompatibilityReport; terms?: PostConditionRecord } {
+    const ev = evaluateOp("source policy", w, ctx, this.policy, "fixture");
+    if (ev.decision !== "supported" || !ev.projection) {
+      const report = compatibilityReport(ev, { ctx, source: { proposal: (w.proposal ?? {}) as Record<string, unknown>, line_item: (w.line_items?.[0] ?? {}) as Record<string, unknown> } });
+      return { refusal: { ...report, dispatched: false, pre_dispatch_result: "PRE_MUTATION_UNSUPPORTED", projection: null, projection_label: null } };
+    }
+    return { terms: { id: "intent.terms", pointer: "/commercial_terms/purchases/0", expected: intentTerms(ev.projection), why: "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot." } };
+  }
+
   /** The reply each ingress promises for a settled operation, so a replay after recovery matches a live answer. */
   private async ingressReply(rec: BridgeProposalRecord, op: OperationRecord): Promise<Reply> {
     const snapshot = rec.snapshots.at(-1);
@@ -322,6 +354,14 @@ export class BridgeApi {
     const proposal = (w.proposal ?? {}) as Record<string, unknown>;
     if (proposal.seller_id !== this.cfg.seller.seller_id) return err(422, "bridge.authority_missing", "No connector is configured for this seller_id.");
     const ctx = this.ctx(principal, body.brief && proposal.brief_ref ? { [String(proposal.brief_ref)]: String(body.brief) } : {});
+    // R3-01: the same authoritative source-policy evaluation as the preview. An offer the preview refuses (withdrawn,
+    // legal acceptance required, non-default selections, ...) never reaches the seller.
+    const policy = this.sourcePolicy(w, ctx);
+    if (policy.refusal) {
+      const op = this.newOp({ principal, command: "request", status: "REJECTED_PRE_DISPATCH", report: policy.refusal });
+      await this.cfg.store.putOperation(op);
+      return { status: 422, body: { operation: op } };
+    }
     const build = buildRequestProposals(w, ctx, this.command(principal, clientKey));
     if (!build.request) {
       const op = this.newOp({ principal, command: "request", status: "REJECTED_PRE_DISPATCH", report: build.report });
@@ -331,9 +371,9 @@ export class BridgeApi {
     // R2-02: the client's commitment, as the exact checks any snapshot must pass before finalize or accept. It is the
     // same set of post-conditions a revise would carry, derived once from the verified artifact and kept on the record.
     const intentBuild = buildRefineProposals(w, { source_proposal_id: "intent", action: "revise" }, ctx, this.command(principal, `${clientKey}:intent`));
-    const intent = intentBuild.request ? intentBuild.post_conditions : undefined;
+    const intent = intentBuild.request ? [...intentBuild.post_conditions, policy.terms!] : undefined;
     // The record exists before dispatch, so recovery has somewhere to land the seller's draft.
-    const rec: BridgeProposalRecord = { bridge_proposal_id: newId("bp"), principal, artifact_id: stored.artifact.artifact_id, seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ...(intent ? { intent } : {}) };
+    const rec: BridgeProposalRecord = { bridge_proposal_id: newId("bp"), principal, artifact_id: stored.artifact.artifact_id, seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ...(intent ? { intent } : {}), ...(body.brief ? { brief: String(body.brief) } : {}) };
     await this.cfg.store.insertProposal(rec);
     const op = await this.dispatchDurably(rec, "request", "request_proposals", build, null, scope);
     return this.ingressReply((await this.cfg.store.getProposal(rec.bridge_proposal_id))!, op);
@@ -363,7 +403,11 @@ export class BridgeApi {
 
   /** Mark the row sent, call the seller, settle. Used for a first dispatch and for a row recovered unsent. */
   private async sendRow(op: OperationRecord, row: OutboxRow, trail?: { strategy: string; result: string }): Promise<OperationRecord> {
-    await this.cfg.store.markSent(row.outbox_id);
+    if (!(await this.cfg.store.markSent(row.outbox_id))) {
+      // R3-03: another worker (recovery, or the original request) already owns this send. Stand down and report
+      // whatever it has reached; the outbox row and its reconciliation stay with that worker.
+      return (await this.cfg.store.getOperation(op.operation_id)) ?? op;
+    }
     const sent: OperationRecord = { ...op, status: "DISPATCHED", dispatched: true };
     await this.cfg.store.putOperation(sent);
     this.maybeCrash("after_dispatch");
@@ -396,6 +440,9 @@ export class BridgeApi {
     // terminal, the replay reply of every claim linked to it. No crash can separate them (R2-04).
     const reply = terminal ? await this.ingressReply(updated, settled) : undefined;
     if (!(await this.cfg.store.settle(settled, terminal ? outboxId : null, updated, rec.revision, reply ? { status: reply.status, body: reply.body } : undefined))) {
+      // R3-03: another worker settled this operation first; its settlement stands and nothing regresses.
+      const current = await this.cfg.store.getOperation(op.operation_id);
+      if (current && TERMINAL.includes(current.status)) return current;
       throw new ConcurrentChange(`Operation ${op.operation_id} no longer owns proposal ${rec.bridge_proposal_id}.`);
     }
     this.maybeCrash("after_settle");
@@ -410,12 +457,29 @@ export class BridgeApi {
     if (rec.state === "declined" || rec.state === "accepted") return err(409, "bridge.not_live", `The proposal is ${rec.state}.`);
     const wrapper = (await this.wrapperOf(rec.artifact_id))!;
     const current = rec.snapshots.at(-1)!;
-    const ctx = this.ctx(principal);
+    const proposalRef = String((wrapper.proposal ?? {}).brief_ref ?? "");
+    const ctx = this.ctx(principal, rec.brief && proposalRef ? { [proposalRef]: rec.brief } : {});
+    // R3-01: every commitment step re-runs the source-policy gate (time, state and selections can change the answer).
+    if (body.command !== "decline") {
+      const policy = this.sourcePolicy(wrapper, ctx);
+      if (policy.refusal) {
+        const op = this.newOp({ bridge_proposal_id: id, principal, command: String(body.command), status: "REJECTED_PRE_DISPATCH", report: policy.refusal });
+        await this.cfg.store.putOperation(op);
+        return { status: 422, body: { bridge_proposal_id: id, revision: rec.revision, state: rec.state, operation: op } };
+      }
+    }
     const cmd = this.command(principal, `${id}:${String(body.command)}:${rec.revision}`);
     let build: RequestBuild;
     let tool: string;
     switch (body.command) {
-      case "revise": tool = "refine_proposals"; build = buildRefineProposals(wrapper, { source_proposal_id: rec.current_proposal_id, action: "revise" }, ctx, cmd); break;
+      case "revise": {
+        tool = "refine_proposals";
+        build = buildRefineProposals(wrapper, { source_proposal_id: rec.current_proposal_id, action: "revise" }, ctx, cmd);
+        // The successor must keep every projected term the revise does not change (product, price, formats).
+        const terms = rec.intent?.find((c) => c.id === "intent.terms");
+        if (build.request && terms) build = { ...build, post_conditions: [...build.post_conditions, terms] };
+        break;
+      }
       case "finalize": tool = "refine_proposals"; build = buildRefineProposals(wrapper, { source_proposal_id: rec.current_proposal_id, action: "finalize" }, ctx, cmd); break;
       case "accept": tool = "accept_proposal"; build = buildAcceptProposal(current, ctx, cmd, rec.seller_id); break;
       case "decline": tool = "decline_proposals"; build = buildDeclineProposals(rec.current_proposal_id, String(body.reason ?? ""), body.detail, ctx, cmd, rec.seller_id); break;
@@ -543,8 +607,15 @@ export class BridgeApi {
     for (const row of await this.cfg.store.openOutbox()) {
       const op = await this.cfg.store.getOperation(row.operation_id);
       if (!op || !UNSETTLED.includes(op.status)) continue;
-      const settled = await this.settleOpen(op);
-      recovered.push({ operation_id: settled.operation_id, status: settled.status });
+      try {
+        const settled = await this.settleOpen(op);
+        recovered.push({ operation_id: settled.operation_id, status: settled.status });
+      } catch (e) {
+        // Another worker is settling this row; recovery stays usable for the rest of the queue (R3-03).
+        if (!(e instanceof ConcurrentChange)) throw e;
+        const current = await this.cfg.store.getOperation(op.operation_id);
+        recovered.push({ operation_id: op.operation_id, status: current?.status ?? op.status });
+      }
     }
     return { recovered };
   }

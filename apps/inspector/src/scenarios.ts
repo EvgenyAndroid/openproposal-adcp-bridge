@@ -208,14 +208,13 @@ async function directionBScenarios(): Promise<Scenario[]> {
       ],
     }));
 
-    // Preflight rejection: a date-only flight never reaches the seller.
+    // Preflight rejection: a date-only flight fails the source policy, so not even the request reaches the seller.
     const bad = await env.ingest(CLIENT_YAML.replace('flight_start:    "2026-11-02T00:00:00-05:00"', 'flight_start:    "2026-11-02"'));
-    const c2 = await env.call("POST", "/bridge/v1/proposals", { artifact_id: bad, brief }, key("b7"));
     const before = env.mcp.transcript.length;
-    const refused = await env.call("POST", `/bridge/v1/proposals/${c2.body.bridge_proposal_id}/commands`, { command: "revise", expected_revision: 1 }, key("b8"));
+    const refused = await env.call("POST", "/bridge/v1/proposals", { artifact_id: bad, brief }, key("b7"));
     out.push(base({
       id: "preflight-rejection", title: "Preflight rejection", direction: "B", outcome: "rejected_before_dispatch",
-      shows: "The client's commitment has a date-only flight. The bridge refuses the revise before dispatch with a coded report; the seller is never called.",
+      shows: "The client's commitment has a date-only flight. The bridge applies the same source policy as the preview to every effectful command, so it refuses the proposal before dispatch with a coded report; the seller is never called.",
       source: { label: "Client commitment (date-only flight_start)", value: plain((parseOpYaml(CLIENT_YAML.replace('flight_start:    "2026-11-02T00:00:00-05:00"', 'flight_start:    "2026-11-02"')) as any).line_items[0].commitment) },
       target: { label: "Pre-dispatch report", value: refused.body.operation.report },
       blocking: refused.body.operation.report.blocking_reasons, transcript: slice(), effects: env.seller.effects.slice(),
@@ -223,6 +222,7 @@ async function directionBScenarios(): Promise<Scenario[]> {
         { label: "HTTP 422, REJECTED_PRE_DISPATCH, dispatched: false", pass: refused.status === 422 && refused.body.operation.status === "REJECTED_PRE_DISPATCH" && refused.body.operation.dispatched === false },
         { label: "PRE_MUTATION_UNSUPPORTED (local discriminator)", pass: refused.body.operation.report.pre_dispatch_result === "PRE_MUTATION_UNSUPPORTED" },
         { label: "Zero seller calls for the refused command", pass: env.mcp.transcript.length === before },
+        { label: "Refused under the flight rule (48.d)", pass: refused.body.operation.report.blocking_reasons.some((b: { rule: string }) => b.rule === "48.d") },
       ],
     }));
   } finally {

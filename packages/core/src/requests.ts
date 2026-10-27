@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { PROFILE_ID, manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { codeFor, type CodedReason, type CompatibilityReport, type Guarantee, type AuthoritativeCall } from "./compat.ts";
-import { isInstant, isPositive, money, ms, termsDigest, wireNumber, type Dec } from "./primitives.ts";
+import { isInstant, isPositive, jcs, money, ms, termsDigest, wireNumber, type Dec } from "./primitives.ts";
 import { asArray, asRecord, dedupe, type BlockingReason } from "./report.ts";
 import { validateWrapper } from "./wrapper.ts";
 
@@ -225,6 +225,13 @@ export function buildDeclineProposals(proposalId: string, reason: string, detail
 }
 
 /** Check a seller's successor against the post-conditions from buildRefineProposals. Returns the failed condition ids. */
+/** R3-01: the purchase terms an artifact's projection binds: product, pricing option, CPM, currency and formats. */
+export function intentTerms(proposal: Record<string, unknown>): Record<string, unknown> {
+  const p = asRecord(asArray(asRecord(proposal.commercial_terms)?.purchases)[0]) ?? {};
+  const pricing = asRecord(p.pricing) ?? {};
+  return { product_id: p.product_id, pricing_option_id: p.pricing_option_id, fixed_price: pricing.fixed_price, currency: pricing.currency, format_option_refs: p.format_option_refs ?? [] };
+}
+
 export function checkSuccessor(successor: Record<string, unknown>, conditions: PostCondition[], sourceDigest?: string): string[] {
   // The snapshot is the proposal itself, or the accepted proposal inside an accept_proposal response.
   const snapshot = asRecord(successor.accepted_proposal) ?? successor;
@@ -259,6 +266,9 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
         if (acc.terms_digest !== c.expected || !honest(acc)) failed.push(c.id);
         break;
       }
+      case "intent.terms":
+        if (jcs(intentTerms(snapshot)) !== jcs(c.expected)) failed.push(c.id);
+        break;
       case "iab.same_product":
         if (purchases.length !== 1 || purchases[0]?.product_id !== c.expected) failed.push(c.id);
         break;

@@ -58,12 +58,12 @@
       "status": 201,
       "replayed": false,
       "body": {
-        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
-        "byte_length": 1827
+        "artifact_id": "sha256:eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79",
+        "byte_length": 1841
       },
       "request": {
         "content_type": "application/yaml",
-        "content": "# SYNTHETIC FIXTURE. Bridge profile nfa-op-adcp/fixed-cpm-v0.1, not an upstream example.\n# Shape follows OpenProposal 3.0 draft-1 (44dfaaf6) §4-§5 inside the bridge's private\n# {proposal, line_items[]} wrapper (DECISIONS D-04). Seller, ids and rates are fictional.\nprofile: nfa-op-adcp/fixed-cpm-v0.1\nproposal:\n  proposal_id:  \"fixture-seller/q4-2026-display\"\n  version:      1\n  seller_id:    \"reg:fixture-native-seller\"\n  seller_name:  \"Fixture Seller (synthetic)\"\n  type:         custom\n  status:       published\n  valid_from:   \"2026-10-01T00:00:00Z\"\n  valid_until:  \"2026-11-30T23:59:59Z\"\n  brief_ref:    \"bridge:brief/fixture-0001\"\n  description:  \"Synthetic business-news display line for bridge conformance fixtures.\"\nline_items:\n  - line_item_id: \"fixture-display-300x250\"\n    status:       published\n    channel:      display\n    properties:   { available: [{ id: \"fixture-news\" }], included: [\"fixture-news\"] }\n    formats:      { available: [\"display/300x250\"], included: [\"display/300x250\"] }\n    pricing:\n      - cost_method:       CPM\n        gross_rate:        24.00\n        agreed_rate:       24.00\n        price_valid_until: \"2026-11-15T23:59:59Z\"\n        currency:          USD\n    commitment_bounds: { min_budget: 10000.00, max_budget: 500000.00 }\n    commitment:\n      basis:           spend\n      amount:          80000.00\n      currency:        USD\n      flight_start:    \"2026-11-02T00:00:00-05:00\"\n      flight_end:      \"2026-12-21T23:59:59-05:00\"\n      idempotency_key: \"fixture-buyer-commit-0001-display\"\n    hold_status:   { hold_available: true, hold_duration: \"P7D\", hold_scope: line_item, state: none }\n    min_spend:     10000.00\n    visibility:    named\n    transaction_mechanism: { available: [\"DIRECT_IO\"], included: [\"DIRECT_IO\"] }\n    correlation_id: \"fixture-q4/display\"\nselections: {}\n"
+        "content": "# SYNTHETIC FIXTURE. Bridge profile nfa-op-adcp/fixed-cpm-v0.1, not an upstream example.\n# Shape follows OpenProposal 3.0 draft-1 (44dfaaf6) §4-§5 inside the bridge's private\n# {proposal, line_items[]} wrapper (DECISIONS D-04). Seller, ids and rates are fictional.\nprofile: nfa-op-adcp/fixed-cpm-v0.1\nproposal:\n  proposal_id:  \"fixture-seller/q4-2026-display\"\n  version:      1\n  seller_id:    \"reg:fixture-native-seller\"\n  seller_name:  \"Fixture Seller (synthetic)\"\n  type:         custom\n  status:       published\n  valid_from:   \"2026-10-01T00:00:00Z\"\n  valid_until:  \"2026-11-30T23:59:59Z\"\n  brief_ref:    \"bridge:brief/fixture-0001\"\n  description:  \"Synthetic business-news display line for bridge conformance fixtures.\"\nline_items:\n  - line_item_id: \"fixture-display-300x250\"\n    status:       published\n    channel:      display\n    properties:   { available: [{ id: \"fixture-native-news\" }], included: [\"fixture-native-news\"] }\n    formats:      { available: [\"display/300x250\"], included: [\"display/300x250\"] }\n    pricing:\n      - cost_method:       CPM\n        gross_rate:        22.00\n        agreed_rate:       22.00\n        price_valid_until: \"2026-11-15T23:59:59Z\"\n        currency:          USD\n    commitment_bounds: { min_budget: 10000.00, max_budget: 500000.00 }\n    commitment:\n      basis:           spend\n      amount:          80000.00\n      currency:        USD\n      flight_start:    \"2026-11-02T00:00:00-05:00\"\n      flight_end:      \"2026-12-21T23:59:59-05:00\"\n      idempotency_key: \"fixture-buyer-commit-0001-display\"\n    hold_status:   { hold_available: true, hold_duration: \"P7D\", hold_scope: line_item, state: none }\n    min_spend:     10000.00\n    visibility:    named\n    transaction_mechanism: { available: [\"DIRECT_IO\"], included: [\"DIRECT_IO\"] }\n    correlation_id: \"fixture-q4/display\"\nselections: {}\n"
       }
     },
     {
@@ -82,12 +82,12 @@
         "evidence": "fixture",
         "source_commit": null,
         "connector_revision": "fixture-native-connector@0.1.0 (synthetic)",
-        "source_artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
-        "source_hash": "c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "source_artifact_id": "sha256:eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79",
+        "source_hash": "eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79",
         "source": {
-          "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
-          "sha256": "c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
-          "byte_length": 1827,
+          "artifact_id": "sha256:eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79",
+          "sha256": "eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79",
+          "byte_length": 1841,
           "content_type": "application/yaml",
           "protocol": "openproposal",
           "version": "3.0-draft-1",
@@ -225,11 +225,11 @@
             "value": {
               "available": [
                 {
-                  "id": "fixture-news"
+                  "id": "fixture-native-news"
                 }
               ],
               "included": [
-                "fixture-news"
+                "fixture-native-news"
               ]
             },
             "reason": "Exactly one configured product must enforce the included property set (all of it) and every other present composition term, field for field (D-12). No match blocks; nothing is reduced to its first value. Option space is preserved, not projected."
@@ -274,7 +274,7 @@
             "classification": "unsupported",
             "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
             "verdict": "lost",
-            "value": "24.00",
+            "value": "22.00",
             "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
           },
           {
@@ -283,7 +283,7 @@
             "classification": "derived_by_profile",
             "adcp_target": "/commercial_terms/purchases/0/pricing/fixed_price",
             "verdict": "mapped",
-            "value": "24.00",
+            "value": "22.00",
             "reason": "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."
           },
           {
@@ -466,13 +466,6 @@
             "reason": "No authorized brief text supplied for this reference; the bridge does not dereference brief_ref itself.",
             "code": "bridge.authority_missing",
             "resolution": "Configure the seller identity mapping, the authenticated brand and account, the authorized brief text, and an eligible buyer identity."
-          },
-          {
-            "rule": "19",
-            "pointer": "/line_items/0/properties",
-            "reason": "No configured product enforces exactly {\"properties\":[\"fixture-news\"],\"formats\":[\"display/300x250\"]} on channel `display`; unenforced terms are not dropped (D-12).",
-            "code": "bridge.composition_unenforced",
-            "resolution": "Select the seller's declared default, or configure a product that enforces every composition and targeting term exactly."
           }
         ],
         "required_authoritative_calls": [],
@@ -482,7 +475,7 @@
         "projection_label": null
       },
       "request": {
-        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7"
+        "artifact_id": "sha256:eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79"
       }
     },
     {
@@ -490,11 +483,11 @@
       "path": "/bridge/v1/proposals",
       "idempotency_key": "demo-b-create-0000000000000000",
       "status": 201,
-      "replayed": false,
+      "replayed": true,
       "body": {
-        "bridge_proposal_id": "bp_44ec13d33ed28a00",
+        "bridge_proposal_id": "bp_dc396eaed227b3d6",
         "revision": 1,
-        "operation_id": "op_33cd2e3051556f70",
+        "operation_id": "op_92f18b470cb0a92a",
         "adcp_proposal_id": "fx_prop_0001",
         "view": {
           "report_version": "0.1.0",
@@ -771,7 +764,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:56167/mcp",
+                    "namespace": "http://127.0.0.1:50693/mcp",
                     "id": "fx_prop_0001",
                     "role": "proposal"
                   }
@@ -805,30 +798,30 @@
         }
       },
       "request": {
-        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "artifact_id": "sha256:eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79",
         "brief": "Business decision-makers, US, Q4 awareness, fixed CPM."
       }
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
+      "path": "/bridge/v1/proposals/bp_dc396eaed227b3d6/commands",
       "idempotency_key": "demo-b-revise-0000000000000000",
       "status": 200,
-      "replayed": false,
+      "replayed": true,
       "body": {
-        "bridge_proposal_id": "bp_44ec13d33ed28a00",
+        "bridge_proposal_id": "bp_dc396eaed227b3d6",
         "revision": 2,
         "state": "draft",
         "operation": {
-          "operation_id": "op_6ab3e41673af039c",
-          "bridge_proposal_id": "bp_44ec13d33ed28a00",
+          "operation_id": "op_024dd5d2fc00da96",
+          "bridge_proposal_id": "bp_dc396eaed227b3d6",
           "tool": "refine_proposals",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:29890e9ce2a73123f422451d17f36bc18c8c4ec3b94d6697",
+            "idempotency_key": "nfa-op-adcp:c63bd75bb4b67b171112b340266fc85f706703ce6066e30d",
             "refinements": [
               {
                 "proposal_id": "fx_prop_0001",
@@ -944,7 +937,7 @@
             "required_authoritative_calls": [
               {
                 "call": "refine_proposals",
-                "target": "http://127.0.0.1:56167/mcp",
+                "target": "http://127.0.0.1:50693/mcp",
                 "why": "The seller authors the revised draft."
               }
             ],
@@ -953,7 +946,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:29890e9ce2a73123f422451d17f36bc18c8c4ec3b94d6697",
+              "idempotency_key": "nfa-op-adcp:c63bd75bb4b67b171112b340266fc85f706703ce6066e30d",
               "refinements": [
                 {
                   "proposal_id": "fx_prop_0001",
@@ -998,6 +991,23 @@
               "pointer": "/commercial_terms/purchases",
               "expected": "exactly one purchase with fixed-price CPM",
               "why": "The v0.1 executable subset (D-13)."
+            },
+            {
+              "id": "intent.terms",
+              "pointer": "/commercial_terms/purchases/0",
+              "expected": {
+                "product_id": "native_news_display",
+                "pricing_option_id": "native_cpm_usd",
+                "fixed_price": 22,
+                "currency": "USD",
+                "format_option_refs": [
+                  {
+                    "scope": "product",
+                    "format_option_id": "display_300x250"
+                  }
+                ]
+              },
+              "why": "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot."
             }
           ],
           "source_digest": "sha256:XTNNYK5BCzBaRNU5tJ5leIBPCDArJLWLcuj2XNA9F0c",
@@ -1290,7 +1300,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:56167/mcp",
+                    "namespace": "http://127.0.0.1:50693/mcp",
                     "id": "fx_prop_0002",
                     "role": "proposal"
                   }
@@ -1330,24 +1340,24 @@
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
+      "path": "/bridge/v1/proposals/bp_dc396eaed227b3d6/commands",
       "idempotency_key": "demo-b-finalize-0000000000000000",
       "status": 200,
-      "replayed": false,
+      "replayed": true,
       "body": {
-        "bridge_proposal_id": "bp_44ec13d33ed28a00",
+        "bridge_proposal_id": "bp_dc396eaed227b3d6",
         "revision": 3,
         "state": "committed",
         "operation": {
-          "operation_id": "op_1daffdb008659340",
-          "bridge_proposal_id": "bp_44ec13d33ed28a00",
+          "operation_id": "op_1aafe213759e1085",
+          "bridge_proposal_id": "bp_dc396eaed227b3d6",
           "tool": "refine_proposals",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:6fa0f78ea30067c9104aaa9853b13df1531025ffd05e913b",
+            "idempotency_key": "nfa-op-adcp:6148a8ad337c732ebb6ce8ba4bb765df4e59ee97b62af0c4",
             "refinements": [
               {
                 "proposal_id": "fx_prop_0002",
@@ -1441,7 +1451,7 @@
             "required_authoritative_calls": [
               {
                 "call": "refine_proposals",
-                "target": "http://127.0.0.1:56167/mcp",
+                "target": "http://127.0.0.1:50693/mcp",
                 "why": "The seller commits terms and places the inventory hold."
               }
             ],
@@ -1450,7 +1460,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:6fa0f78ea30067c9104aaa9853b13df1531025ffd05e913b",
+              "idempotency_key": "nfa-op-adcp:6148a8ad337c732ebb6ce8ba4bb765df4e59ee97b62af0c4",
               "refinements": [
                 {
                   "proposal_id": "fx_prop_0002",
@@ -1771,7 +1781,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:56167/mcp",
+                    "namespace": "http://127.0.0.1:50693/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -1817,24 +1827,24 @@
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
+      "path": "/bridge/v1/proposals/bp_dc396eaed227b3d6/commands",
       "idempotency_key": "demo-b-accept-0000000000000000",
       "status": 200,
-      "replayed": false,
+      "replayed": true,
       "body": {
-        "bridge_proposal_id": "bp_44ec13d33ed28a00",
+        "bridge_proposal_id": "bp_dc396eaed227b3d6",
         "revision": 4,
         "state": "accepted",
         "operation": {
-          "operation_id": "op_45bb29ea41e30359",
-          "bridge_proposal_id": "bp_44ec13d33ed28a00",
+          "operation_id": "op_1c2ed5d536df214a",
+          "bridge_proposal_id": "bp_dc396eaed227b3d6",
           "tool": "accept_proposal",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
+            "idempotency_key": "nfa-op-adcp:d63815498ea2bd83e3c25a11475825b801ccdb47f76b2f27",
             "account": {
               "account_id": "fixture_account_1"
             },
@@ -1929,7 +1939,7 @@
             "required_authoritative_calls": [
               {
                 "call": "accept_proposal",
-                "target": "http://127.0.0.1:56167/mcp",
+                "target": "http://127.0.0.1:50693/mcp",
                 "why": "The seller executes the media buy; acceptance is reported only from its response."
               }
             ],
@@ -1938,7 +1948,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
+              "idempotency_key": "nfa-op-adcp:d63815498ea2bd83e3c25a11475825b801ccdb47f76b2f27",
               "account": {
                 "account_id": "fixture_account_1"
               },
@@ -2252,7 +2262,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:56167/mcp",
+                    "namespace": "http://127.0.0.1:50693/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -2299,24 +2309,24 @@
     },
     {
       "method": "POST",
-      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00/commands",
+      "path": "/bridge/v1/proposals/bp_dc396eaed227b3d6/commands",
       "idempotency_key": "demo-b-accept-0000000000000000",
       "status": 200,
       "replayed": true,
       "body": {
-        "bridge_proposal_id": "bp_44ec13d33ed28a00",
+        "bridge_proposal_id": "bp_dc396eaed227b3d6",
         "revision": 4,
         "state": "accepted",
         "operation": {
-          "operation_id": "op_45bb29ea41e30359",
-          "bridge_proposal_id": "bp_44ec13d33ed28a00",
+          "operation_id": "op_1c2ed5d536df214a",
+          "bridge_proposal_id": "bp_dc396eaed227b3d6",
           "tool": "accept_proposal",
           "dispatched": true,
           "evidence": "fixture",
           "request": {
             "adcp_version": "3.2",
             "adcp_major_version": 3,
-            "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
+            "idempotency_key": "nfa-op-adcp:d63815498ea2bd83e3c25a11475825b801ccdb47f76b2f27",
             "account": {
               "account_id": "fixture_account_1"
             },
@@ -2411,7 +2421,7 @@
             "required_authoritative_calls": [
               {
                 "call": "accept_proposal",
-                "target": "http://127.0.0.1:56167/mcp",
+                "target": "http://127.0.0.1:50693/mcp",
                 "why": "The seller executes the media buy; acceptance is reported only from its response."
               }
             ],
@@ -2420,7 +2430,7 @@
             "projection": {
               "adcp_version": "3.2",
               "adcp_major_version": 3,
-              "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
+              "idempotency_key": "nfa-op-adcp:d63815498ea2bd83e3c25a11475825b801ccdb47f76b2f27",
               "account": {
                 "account_id": "fixture_account_1"
               },
@@ -2734,7 +2744,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:56167/mcp",
+                    "namespace": "http://127.0.0.1:50693/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -2781,13 +2791,13 @@
     },
     {
       "method": "GET",
-      "path": "/bridge/v1/proposals/bp_44ec13d33ed28a00",
+      "path": "/bridge/v1/proposals/bp_dc396eaed227b3d6",
       "status": 200,
       "replayed": false,
       "body": {
-        "bridge_proposal_id": "bp_44ec13d33ed28a00",
+        "bridge_proposal_id": "bp_dc396eaed227b3d6",
         "principal": "buyer-agent",
-        "artifact_id": "sha256:c34b166c6e9d8d79b20d1946059f5959b45c6e189ef5f70179768521e20daec7",
+        "artifact_id": "sha256:eff7cbc0b85b44a9adcb925faa70ced035558e93b6318dc8cfbe5e2801313f79",
         "seller_id": "reg:fixture-native-seller",
         "revision": 4,
         "snapshots": [
@@ -2963,10 +2973,10 @@
         "current_proposal_id": "fx_prop_0003",
         "state": "accepted",
         "operations": [
-          "op_33cd2e3051556f70",
-          "op_6ab3e41673af039c",
-          "op_1daffdb008659340",
-          "op_45bb29ea41e30359"
+          "op_92f18b470cb0a92a",
+          "op_024dd5d2fc00da96",
+          "op_1aafe213759e1085",
+          "op_1c2ed5d536df214a"
         ],
         "intent": [
           {
@@ -2992,8 +3002,26 @@
             "pointer": "/commercial_terms/purchases",
             "expected": "exactly one purchase with fixed-price CPM",
             "why": "The v0.1 executable subset (D-13)."
+          },
+          {
+            "id": "intent.terms",
+            "pointer": "/commercial_terms/purchases/0",
+            "expected": {
+              "product_id": "native_news_display",
+              "pricing_option_id": "native_cpm_usd",
+              "fixed_price": 22,
+              "currency": "USD",
+              "format_option_refs": [
+                {
+                  "scope": "product",
+                  "format_option_id": "display_300x250"
+                }
+              ]
+            },
+            "why": "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot."
           }
         ],
+        "brief": "Business decision-makers, US, Q4 awareness, fixed CPM.",
         "view": {
           "report_version": "0.1.0",
           "decision": "supported_with_declared_extension",
@@ -3284,7 +3312,7 @@
                 "external_references": [
                   {
                     "system": "adcp",
-                    "namespace": "http://127.0.0.1:56167/mcp",
+                    "namespace": "http://127.0.0.1:50693/mcp",
                     "id": "fx_prop_0003",
                     "role": "proposal"
                   }
@@ -3375,7 +3403,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:d7af8d96a30324207590c8f9dceff4bf9385c4e9bc169746",
+        "idempotency_key": "nfa-op-adcp:66b9e6d52f97bc27904a810ccbd6380ea0b1ed4252afca5c",
         "brief": "Business decision-makers, US, Q4 awareness, fixed CPM.",
         "brand": {
           "domain": "fixture-brand.example"
@@ -3443,7 +3471,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:29890e9ce2a73123f422451d17f36bc18c8c4ec3b94d6697",
+        "idempotency_key": "nfa-op-adcp:c63bd75bb4b67b171112b340266fc85f706703ce6066e30d",
         "refinements": [
           {
             "proposal_id": "fx_prop_0001",
@@ -3524,7 +3552,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:6fa0f78ea30067c9104aaa9853b13df1531025ffd05e913b",
+        "idempotency_key": "nfa-op-adcp:6148a8ad337c732ebb6ce8ba4bb765df4e59ee97b62af0c4",
         "refinements": [
           {
             "proposal_id": "fx_prop_0002",
@@ -3592,7 +3620,7 @@
       "request": {
         "adcp_version": "3.2",
         "adcp_major_version": 3,
-        "idempotency_key": "nfa-op-adcp:061f90dfc02f2c3bd3d0f3ee311227ef1c5b291b6b638d35",
+        "idempotency_key": "nfa-op-adcp:d63815498ea2bd83e3c25a11475825b801ccdb47f76b2f27",
         "account": {
           "account_id": "fixture_account_1"
         },

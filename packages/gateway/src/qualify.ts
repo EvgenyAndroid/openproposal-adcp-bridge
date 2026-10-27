@@ -62,7 +62,11 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
   const dims: string[] = caps.media_buy?.proposal_refinement?.supported_dimensions ?? [];
   check("capabilities.dimensions", dims.includes("total_budget") && dims.includes("flight"), "D-24", `supported_dimensions ${JSON.stringify(dims)} (total_budget and flight carry the client's commitment)`);
 
-  if (opts.mode === "sandbox") await lifecycleChecks(client, opts, check, key, wire);
+  // R3-04: the lifecycle changes state on the seller's side; it runs only when every read-only check passed.
+  if (opts.mode === "sandbox") {
+    if (checks.every((c) => c.pass)) await lifecycleChecks(client, opts, check, key, wire);
+    else check("lifecycle.not_run", false, "R3-04: no lifecycle after a failed prerequisite", `skipped: ${checks.filter((c) => !c.pass).map((c) => c.id).join(", ")}`);
+  }
   const valid = client.transcript.filter((e) => e.response_schema_valid).length;
   check("wire.schema_valid", valid === client.transcript.length, "3.2.7 response schemas", `${valid} of ${client.transcript.length} responses valid`);
   return { mode: opts.mode, checks, passed: checks.every((c) => c.pass), calls: client.transcript.length, schema_valid_calls: valid };
@@ -73,7 +77,8 @@ async function lifecycleChecks(
   key: (s: string) => string, wire: Record<string, unknown>,
 ) {
   const v4 = await client.call("request_proposals", { ...wire, adcp_major_version: 4, idempotency_key: key("v4"), brief: opts.brief, brand: opts.brand });
-  check("version.unsupported_major", (v4.adcp_error as any)?.code === "VERSION_UNSUPPORTED", "N-11", `answer to a major-4 request: ${String((v4.adcp_error as any)?.code ?? v4.status)}`);
+  // R3-04: a seller that executed the major-4 request may have created a draft; stop before anything further.
+  if (!check("version.unsupported_major", (v4.adcp_error as any)?.code === "VERSION_UNSUPPORTED", "N-11", `answer to a major-4 request: ${String((v4.adcp_error as any)?.code ?? v4.status)}`)) return;
 
   const reqArgs = { ...wire, idempotency_key: key("req"), brief: opts.brief, brand: opts.brand };
   const req = await client.call("request_proposals", reqArgs);
@@ -81,11 +86,17 @@ async function lifecycleChecks(
   if (!check("lifecycle.request", !!draft?.proposal_id && !!draft?.terms_digest, "request_proposals.mdx", draft ? `draft ${draft.proposal_id}` : `no proposal: ${JSON.stringify(req).slice(0, 200)}`)) return;
 
   const replay = await client.call("request_proposals", reqArgs);
-  check("idempotency.replay", replay.replayed === true && JSON.stringify((replay.proposals as any[])?.[0]?.proposal_id) === JSON.stringify(draft.proposal_id), "security.mdx rules 2 and 4", `replayed ${String(replay.replayed)}`);
-  const conflict = await client.call("request_proposals", { ...reqArgs, brief: `${opts.brief} (changed)` });
-  check("idempotency.conflict", (conflict.adcp_error as any)?.code === "IDEMPOTENCY_CONFLICT", "security.mdx rule 5", `answer: ${String((conflict.adcp_error as any)?.code ?? conflict.status)}`);
-
-  check("digest.draft", termsDigest(draft.commercial_terms) === draft.terms_digest, "N-01: terms_digest is the JCS digest of commercial_terms", `stated ${String(draft.terms_digest)}`);
+  const prerequisites = [
+    check("idempotency.replay", replay.replayed === true && JSON.stringify((replay.proposals as any[])?.[0]?.proposal_id) === JSON.stringify(draft.proposal_id), "security.mdx rules 2 and 4", `replayed ${String(replay.replayed)}`),
+  ];
+  // Without a working replay, the conflict probe itself could execute; it runs only after replay is shown to work.
+  if (prerequisites[0]) {
+    const conflict = await client.call("request_proposals", { ...reqArgs, brief: `${opts.brief} (changed)` });
+    prerequisites.push(check("idempotency.conflict", (conflict.adcp_error as any)?.code === "IDEMPOTENCY_CONFLICT", "security.mdx rule 5", `answer: ${String((conflict.adcp_error as any)?.code ?? conflict.status)}`));
+  }
+  prerequisites.push(check("digest.draft", termsDigest(draft.commercial_terms) === draft.terms_digest, "N-01: terms_digest is the JCS digest of commercial_terms", `stated ${String(draft.terms_digest)}`));
+  // R3-04: every safety prerequisite gates every later step that changes state (revise, finalize, accept).
+  if (prerequisites.includes(false)) return;
 
   let source = draft;
   if (opts.commitment) {

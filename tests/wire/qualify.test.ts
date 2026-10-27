@@ -153,3 +153,43 @@ describe("R2-08: qualification never books past a failed prerequisite", { skip: 
   });
 });
 
+
+describe("R3-04: every failed safety prerequisite stops the lifecycle", { skip: NO_ADCP }, () => {
+  const changes = (s: FixtureSeller) => s.effects.filter((e) => e.kind === "simulated_inventory_hold" || e.kind === "simulated_media_buy").length;
+
+  it("a replay that does not say replayed stops before revise, finalize and accept", async () => {
+    await withSeller((tools) => {
+      const inner = tools.request_proposals!.handler;
+      tools.request_proposals!.handler = async (a, c) => { const b = structuredClone(await inner(a, c)) as any; if (b.replayed === true) b.replayed = false; return b; };
+    }, async (client, seller) => {
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
+      assert.deepEqual(failed(r), ["idempotency.replay"]);
+      assert.equal(changes(seller), 0);
+      assert.ok(!client.transcript.some((e) => e.tool === "refine_proposals" || e.tool === "accept_proposal"));
+    });
+  });
+
+  it("a failed read-only check means no lifecycle call at all", async () => {
+    await withSeller((tools) => {
+      const inner = tools.get_adcp_capabilities!.handler;
+      tools.get_adcp_capabilities!.handler = async (a, c) => { const b = structuredClone(await inner(a, c)) as any; delete b.adcp.idempotency.replay_ttl_seconds; return b; };
+    }, async (client, seller) => {
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
+      assert.ok(failed(r).includes("capabilities.replay_ttl") && failed(r).includes("lifecycle.not_run"));
+      assert.deepEqual([...new Set(client.transcript.map((e) => e.tool))], ["get_adcp_capabilities"]);
+      assert.equal(seller.effects.length, 0);
+    });
+  });
+
+  it("a seller that executes a major-4 request stops the run there", async () => {
+    await withSeller(() => {}, async (client, seller) => {
+      // Our binding refuses major 4 before any handler runs, so a seller that ignores the version is simulated at the
+      // client: the major-4 request reaches the seller as a major-3 one and creates a draft.
+      const call = client.call.bind(client);
+      client.call = (tool, args) => call(tool, tool === "request_proposals" && args.adcp_major_version === 4 ? { ...args, adcp_major_version: 3 } : args);
+      const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
+      assert.deepEqual(failed(r), ["version.unsupported_major"]);
+      assert.equal(changes(seller), 0);
+    });
+  });
+});
