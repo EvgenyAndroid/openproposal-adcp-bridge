@@ -18,6 +18,10 @@ Evidence is fixture and upstream_local only.
   - **P2, read-back.** Recovery's read-back called `get_media_buys({})`, which defaults to active buys only. It now asks for every status and follows the cursor. Regression: a pending-creatives buy on a later page is found past the replay window.
   - **P2, request validation.** The pairing script sent `get_products` without the required `buying_mode`. It now sends `buying_mode: "brief"`, and the strict client validates every request against the 3.2.7 schema before sending; the bridge records a refused request as rejected before dispatch.
   - **Script gate.** The view extension's budget, impressions, rounding and delivery type are now separate checks inside the failure gate. The recorded transcript predates this change and the narrowed wording; the live run has not been repeated.
+- **Verification of 62d5a19 (27 October).** The reviewer confirmed the fixes above and ran all 223 tests independently. Two follow-ups are now fixed locally:
+  - **P2, incomplete pagination.** A read-back that stopped at the 20-page bound, or met `has_more` without a cursor or a repeated cursor, could still confirm a single match. Such a listing is now incomplete and goes to manual review; uniqueness is judged only after a complete scan. Regressions cover all three cases.
+  - **P3, dispatch flag.** A first send refused by the strict client recorded `dispatched: true`. It now records `false`. A gateway regression covers request and accept: rejected before dispatch, nothing sent, no pending work, the refusal replays.
+  - The live seller's `get_media_buys` still lacks `available_actions` (the reviewer's read-only check). The transcript stays as historical evidence; a rerun waits for that deployment.
 - **Evidence level:** owner sandbox, independently implemented from the bridge, not a third-party partner, so this does not meet the Phase 5 partner gate. Transcript: `docs/transcripts/sandbox-live.json`. An earlier run that day also booked `mb_5291e128f4c8`, and the product-discovery probes left sandbox drafts.
 
 | ID | Finding | Result | Regression tests (`tests/wire/r3.test.ts` unless noted) |

@@ -419,7 +419,8 @@ export class BridgeApi {
     this.maybeCrash("after_dispatch");
     const { status, response } = await this.send(row.tool, row.request);
     this.maybeCrash("after_remote_effect");
-    return this.finish(sent, row.outbox_id, status, response, trail);
+    // A request the client refused against the schema never left the bridge (D-54).
+    return this.finish(status === "REJECTED_PRE_DISPATCH" ? { ...sent, dispatched: false } : sent, row.outbox_id, status, response, trail);
   }
 
   /** Settle an operation from a seller answer (direct, task result or reconciliation) and update its proposal. */
@@ -553,12 +554,13 @@ export class BridgeApi {
     if (op.command === "accept") {
       const look = await this.findAcceptedBuys(String(op.request?.proposal_id));
       const buys = look.buys;
-      if (look.status === "CONFIRMED" && buys.length === 1) {
+      // Uniqueness is only known after the whole listing was read; an unfinished scan never confirms (D-54).
+      if (look.status === "CONFIRMED" && look.complete && buys.length === 1) {
         const b = buys[0]!;
         const evidence = { status: b.status, media_buy_id: b.media_buy_id, revision: b.revision, confirmed_at: b.confirmed_at, accepted_proposal: b.accepted_proposal, packages: b.packages };
         return this.finish(op, outboxId, "CONFIRMED", evidence, { strategy: "get_media_buys", result: `${why}; accepted as ${String(b.media_buy_id)}` });
       }
-      return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${why}; ${buys.length} matching media buys; absence does not prove failure` });
+      return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", look.response, { strategy: "get_media_buys", result: `${why}; ${buys.length} matching media buys${look.complete ? "" : ` in an incomplete listing (${look.incomplete})`}; absence does not prove failure` });
     }
     return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", lastAnswer, { strategy: pastWindow ? "none" : "exact_replay", result: `${why}; AdCP 3.2 has no read-back for ${op.command}` });
   }
@@ -566,23 +568,28 @@ export class BridgeApi {
   /**
    * The natural-key read-back for an acceptance: every media buy whose accepted_proposal_id is this proposal. The id
    * the acceptance would have returned may be lost with it, so the lookup lists buys in every status (3.2.7 defaults
-   * status_filter to ["active"], which would miss a buy pending creatives) and follows cursors, up to a bound.
+   * status_filter to ["active"], which would miss a buy pending creatives) and follows cursors, up to a bound. The
+   * listing is complete only when the seller reports no more pages; a bound reached, a missing cursor or a repeated
+   * cursor leaves it incomplete.
    */
-  private async findAcceptedBuys(proposalId: string): Promise<{ status: OperationStatus; response: Record<string, unknown> | null; buys: Record<string, any>[] }> {
+  private async findAcceptedBuys(proposalId: string): Promise<{ status: OperationStatus; response: Record<string, unknown> | null; buys: Record<string, any>[]; complete: boolean; incomplete?: string }> {
     const statuses = ["pending_creatives", "pending_start", "active", "paused", "completed", "rejected", "canceled"];
     const buys: Record<string, any>[] = [];
+    const seen = new Set<string>();
     let cursor: string | undefined;
     let last: { status: OperationStatus; response: Record<string, unknown> | null } = { status: "OUTCOME_UNKNOWN", response: null };
     for (let page = 0; page < 20; page++) {
       last = await this.send("get_media_buys", { adcp_version: "3.2", status_filter: statuses, pagination: { max_results: 100, ...(cursor ? { cursor } : {}) } });
-      if (last.status !== "CONFIRMED") return { ...last, buys };
+      if (last.status !== "CONFIRMED") return { ...last, buys, complete: false, incomplete: "a page was not read" };
       buys.push(...((last.response?.media_buys ?? []) as Record<string, any>[]).filter((b) => b.accepted_proposal_id === proposalId));
       const pg = (last.response?.pagination ?? {}) as { has_more?: boolean; cursor?: string };
-      if (!pg.has_more || !pg.cursor) return { ...last, buys };
+      if (!pg.has_more) return { ...last, buys, complete: true };
+      if (!pg.cursor) return { ...last, buys, complete: false, incomplete: "has_more without a cursor" };
+      if (seen.has(pg.cursor)) return { ...last, buys, complete: false, incomplete: "repeated cursor" };
+      seen.add(pg.cursor);
       cursor = pg.cursor;
     }
-    // More than 20 pages: report what was seen; absence still does not prove failure.
-    return { ...last, buys };
+    return { ...last, buys, complete: false, incomplete: "more than 20 pages" };
   }
 
   /** True when the first send may be older than the seller's declared replay window, less the 60 s skew allowance. */

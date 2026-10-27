@@ -217,6 +217,76 @@ describe("timeouts and the reconciliation chain", { skip: NO_ADCP }, () => {
     }
   });
 
+  // Second-pass review of 62d5a19: a listing the bridge did not read to the end cannot prove a buy is unique.
+  for (const [label, pages] of [
+    ["more than 20 pages", (n: number) => ({ has_more: true, cursor: `c${n}` })],
+    ["has_more without a cursor", () => ({ has_more: true })],
+    ["a repeated cursor", () => ({ has_more: true, cursor: "same" })],
+  ] as const) {
+    it(`past the replay window, an incomplete listing (${label}) never confirms, even with one match`, async () => {
+      const env = await setup();
+      try {
+        const id = await env.committed(`inc-${label.length}`);
+        env.client.lose.add("accept_proposal");
+        const lost = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accept, k(`inc-${label.length}-accept`));
+        env.seller.expireReplays();
+        const all = ["pending_creatives", "pending_start", "active", "paused", "completed", "rejected", "canceled"];
+        const real = ((await env.client.inner.call("get_media_buys", { adcp_version: "3.2", status_filter: all })) as any).media_buys;
+        assert.equal(real.length, 1);
+        // The seller's one matching buy is on the first page; every page claims more follow.
+        let n = 0;
+        const call = env.client.call.bind(env.client);
+        env.client.call = async (tool, args) => tool !== "get_media_buys" ? call(tool, args) : { status: "completed", adcp_version: "3.2", media_buys: n++ === 0 ? real : [], pagination: pages(n) };
+        const rec = await env.call("POST", `/bridge/v1/operations/${lost.body.operation.operation_id}/reconcile`, {}, k(`inc-${label.length}-rec`));
+        assert.equal(rec.body.operation.status, "MANUAL_REVIEW_REQUIRED", JSON.stringify(rec.body.operation));
+        assert.ok(JSON.stringify(rec.body.operation.reconciliation).includes(`incomplete listing (${label.replace(/^a /, "")})`), JSON.stringify(rec.body.operation.reconciliation));
+        assert.ok(n <= 20, `bounded at 20 pages (read ${n})`);
+        assert.notEqual(rec.body.state, "accepted");
+      } finally {
+        await env.close();
+      }
+    });
+  }
+
+  it("a request the client refuses against the schema is rejected before dispatch, with dispatched false (request and accept)", async () => {
+    const env = await setup();
+    try {
+      // Strip a required field on the way to the strict client, which then refuses to send.
+      const call = env.client.call.bind(env.client);
+      const breakNext = new Set<string>(["request_proposals"]);
+      env.client.call = async (tool, args) => {
+        if (!breakNext.delete(tool)) return call(tool, args);
+        const { idempotency_key: _drop, ...rest } = args;
+        return call(tool, rest);
+      };
+      const artifact = (await env.call("POST", "/bridge/v1/artifacts", { content_type: "application/yaml", content: CLIENT_YAML })).body.artifact_id;
+      const before = env.client.inner.transcript.length;
+      const created = await env.call("POST", "/bridge/v1/proposals", { artifact_id: artifact, brief: BRIEF }, k("strict-create"));
+      const op = created.body.operation ?? created.body;
+      assert.equal(op.status, "REJECTED_PRE_DISPATCH", JSON.stringify(created.body));
+      assert.equal(op.dispatched, false);
+      assert.equal(env.client.inner.transcript.length, before, "nothing reached the seller");
+      const again = await env.call("POST", "/bridge/v1/proposals", { artifact_id: artifact, brief: BRIEF }, k("strict-create"));
+      assert.deepEqual([again.status, again.body], [created.status, created.body], "the refusal replays");
+
+      const id = await env.committed("strict-accept");
+      breakNext.add("accept_proposal");
+      const sentBefore = env.client.inner.transcript.length;
+      const refused = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accept, k("strict-accept-accept"));
+      assert.equal(refused.body.operation.status, "REJECTED_PRE_DISPATCH", JSON.stringify(refused.body));
+      assert.equal(refused.body.operation.dispatched, false);
+      assert.equal(env.client.inner.transcript.length, sentBefore);
+      assert.equal(env.buys(), 0);
+      const rec = (await env.call("GET", `/bridge/v1/proposals/${id}`)).body;
+      assert.equal(rec.state, "committed");
+      assert.equal(rec.pending_operation ?? null, null, "no pending work left");
+      const replay = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accept, k("strict-accept-accept"));
+      assert.deepEqual([replay.status, replay.body], [refused.status, refused.body]);
+    } finally {
+      await env.close();
+    }
+  });
+
   it("sends what cannot be determined to manual review, and lets an operator resolve it", async () => {
     const env = await setup();
     try {
