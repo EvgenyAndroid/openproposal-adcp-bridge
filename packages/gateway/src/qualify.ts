@@ -3,7 +3,7 @@
 // pointed at a partner's sandbox, with the partner's agreement; accept (a media buy) needs its own explicit opt-in.
 // Every check names the rule it rests on. The caller labels the evidence; this module never claims more than it saw.
 import type { AdcpBody } from "@nfa-op-adcp/adcp-binding";
-import { acceptanceBindingIssues, brandCondition, checkSuccessor, termsDigest } from "@nfa-op-adcp/core";
+import { acceptanceBindingIssues, brandCondition, checkSuccessor, classifyTaskTerminal, jcs, termsDigest } from "@nfa-op-adcp/core";
 
 export interface QualifyClient {
   tools(): Promise<string[]>;
@@ -76,6 +76,7 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
 }
 
 const STOP = Symbol("qualify.stop");
+const withoutReplayed = ({ replayed: _, ...body }: AdcpBody) => body;
 
 async function lifecycleChecks(
   qc: QualifyClient, opts: QualifyOptions, check: (id: string, pass: boolean, rule: string, detail: string) => boolean,
@@ -113,9 +114,11 @@ async function lifecycleChecks(
   const replay = await client.call("request_proposals", reqArgs);
   const prerequisites = [
     check("idempotency.replay", replay.replayed === true && JSON.stringify((replay.proposals as any[])?.[0]?.proposal_id) === JSON.stringify(draft.proposal_id), "security.mdx rules 2 and 4", `replayed ${String(replay.replayed)}`),
+    // C-04: a replay is the original answer, not a new one with the same id; only the `replayed` marker may differ.
+    check("idempotency.replay_payload", jcs(withoutReplayed(replay)) === jcs(withoutReplayed(req)), "security.mdx: a replay returns the cached response", "replayed body compared canonically with the original, excluding `replayed`"),
   ];
   // Without a working replay, the conflict probe itself could execute; it runs only after replay is shown to work.
-  if (prerequisites[0]) {
+  if (!prerequisites.includes(false)) {
     const conflict = await client.call("request_proposals", { ...reqArgs, brief: `${opts.brief} (changed)` });
     prerequisites.push(check("idempotency.conflict", (conflict.adcp_error as any)?.code === "IDEMPOTENCY_CONFLICT", "security.mdx rule 5", `answer: ${String((conflict.adcp_error as any)?.code ?? conflict.status)}`));
   }
@@ -166,17 +169,19 @@ async function lifecycleChecks(
     // R2-08: `submitted` is pending, not accepted. Completion comes through get_task_status, bounded.
     if (acc.status === "submitted" && typeof acc.task_id === "string") {
       let task: AdcpBody = {};
-      for (let i = 0; i < (opts.max_task_polls ?? 5) && task.status !== "completed" && task.status !== "failed"; i++) {
+      for (let i = 0; i < (opts.max_task_polls ?? 5) && classifyTaskTerminal(task).outcome === "pending"; i++) {
         // R8-01: include_result defaults to false in 3.2; without it a completed task may carry no result to check.
         task = await client.call("get_task_status", { task_id: acc.task_id, include_result: true, ...(opts.account ? { account: opts.account } : {}) });
         // C-04: an answer for another task is not evidence about this one.
         if (!check("task.correlated", task.task_id === acc.task_id && task.task_type === "accept_proposal", "R8-01: the poll answers for the submitted task", `poll answered ${String(task.task_type)} task ${String(task.task_id)}, submitted accept_proposal task ${acc.task_id}`)) return;
       }
-      if (task.status !== "completed") {
-        check("lifecycle.accept", false, "accept_proposal.mdx; get_task_status", `task ${String(acc.task_id)} ended ${String(task.status ?? "unresolved")}`);
+      // C-04: the whole terminal envelope is classified (shared with the gateway) before its result is used.
+      const c = classifyTaskTerminal(task);
+      if (c.outcome !== "success") {
+        check("lifecycle.accept", false, "accept_proposal.mdx; get_task_status (status, result and error summary agree)", `task ${String(acc.task_id)} ${c.outcome}: ${c.reason}`);
         return;
       }
-      acc = (task.result ?? {}) as AdcpBody;
+      acc = c.result as AdcpBody;
     }
     const accepted = acc.accepted_proposal as any;
     check("lifecycle.accept", !!accepted && accepted.terms_digest === committed.terms_digest && termsDigest(accepted.commercial_terms) === accepted.terms_digest,

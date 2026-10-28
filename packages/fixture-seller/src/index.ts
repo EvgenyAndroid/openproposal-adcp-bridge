@@ -192,25 +192,27 @@ export class FixtureSeller {
       if (this.owners.get(src.proposal_id) !== acct.account_id) return adcpError("PERMISSION_DENIED", "Proposal belongs to another account.", "terminal");
     }
     return this.idempotent(ctx, acct.account_id, args, () => {
+      // DF-02: one transaction time for the whole batch, so a clock tick between checks and holds cannot split it.
+      const at = this.cfg.now();
       // F-02: state checks run only for a new execution, so an exact replay still returns its original result.
       for (const r of refinements) {
         const src = this.proposals.get(String(r.proposal_id))!;
         if (this.declined.has(src.proposal_id)) return adcpError("INVALID_STATE", `Proposal ${src.proposal_id} was declined.`, "terminal");
         // R8-08: a new key never mints a second hold while the committed successor's hold is unexpired (refine_proposals.mdx).
         const held = r.action === "finalize" ? this.proposals.get(this.successors.get(src.proposal_id) ?? "") : undefined;
-        if (held && !this.declined.has(held.proposal_id) && t(held.expires_at) > t(this.cfg.now())) return adcpError("INVALID_STATE", `Proposal ${src.proposal_id} already has an unexpired committed successor ${held.proposal_id}.`, "correctable");
+        if (held && !this.declined.has(held.proposal_id) && t(held.expires_at) > t(at)) return adcpError("INVALID_STATE", `Proposal ${src.proposal_id} already has an unexpired committed successor ${held.proposal_id}.`, "correctable");
       }
       // DF-02: a finalize batch creates every hold or none (refine_proposals.mdx), so it is checked whole before any effect.
       const finals = refinements.filter((r) => r.action === "finalize");
       if (finals.length && refinements.length > 1) {
         if (finals.length !== refinements.length) return adcpError("INVALID_REQUEST", "Finalize is exclusive: a batch that finalizes must finalize every refinement.", "correctable");
         if (new Set(finals.map((r) => String(r.proposal_id))).size !== finals.length) return adcpError("INVALID_REQUEST", "A finalize batch names a proposal twice.", "correctable");
-        const bad = finals.map((r) => this.proposals.get(String(r.proposal_id))!).find((s) => s.proposal_status !== "draft" || t(s.expires_at) <= t(this.cfg.now()));
+        const bad = finals.map((r) => this.proposals.get(String(r.proposal_id))!).find((s) => s.proposal_status !== "draft" || t(s.expires_at) <= t(at));
         if (bad) return adcpError("INVALID_STATE", `Proposal ${bad.proposal_id} cannot be finalized, so no hold in this batch is created.`, "correctable");
       }
       const results = refinements.map((r) => {
         const src = this.proposals.get(String(r.proposal_id))!;
-        return r.action === "finalize" ? this.finalize(src) : this.revise(src, (r.constraints ?? {}) as AdcpBody);
+        return r.action === "finalize" ? this.finalize(src, at) : this.revise(src, (r.constraints ?? {}) as AdcpBody);
       });
       return { adcp_version: ADCP_WIRE_VERSION, status: "completed", results, products: [] };
     });
@@ -247,11 +249,11 @@ export class FixtureSeller {
     return { source_proposal_id: src.proposal_id, outcome: "revised", proposals: [this.draft(this.owners.get(src.proposal_id)!, src.commercial_terms.brand, budget, flight, src.proposal_id, impressions)] };
   }
 
-  private finalize(src: Proposal): AdcpBody {
+  private finalize(src: Proposal, at: string): AdcpBody {
     if (src.proposal_status !== "draft") {
       return { source_proposal_id: src.proposal_id, outcome: "unable", reason_code: "source_unavailable", reason: "Only a draft can be finalized." };
     }
-    if (t(src.expires_at) <= t(this.cfg.now())) {
+    if (t(src.expires_at) <= t(at)) {
       return { source_proposal_id: src.proposal_id, outcome: "unable", reason_code: "source_unavailable", reason: "The draft has expired." };
     }
     // N-02: compact finalize copies commercial_terms unchanged; the simulated hold runs to expires_at.
@@ -260,12 +262,12 @@ export class FixtureSeller {
       proposal_id: this.id("fx_prop"),
       parent_proposal_id: src.proposal_id,
       proposal_status: "committed",
-      expires_at: plus(this.cfg.now(), HOLD_TTL_MS),
+      expires_at: plus(at, HOLD_TTL_MS),
     };
     this.proposals.set(committed.proposal_id, committed);
     this.owners.set(committed.proposal_id, this.owners.get(src.proposal_id)!);
     this.successors.set(src.proposal_id, committed.proposal_id);
-    this.effects.push({ kind: "simulated_inventory_hold", id: committed.proposal_id, at: this.cfg.now() });
+    this.effects.push({ kind: "simulated_inventory_hold", id: committed.proposal_id, at });
     return { source_proposal_id: src.proposal_id, outcome: "finalized", proposal: committed };
   }
 

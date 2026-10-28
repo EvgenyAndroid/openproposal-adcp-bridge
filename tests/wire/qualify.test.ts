@@ -163,7 +163,8 @@ describe("R3-04: every failed safety prerequisite stops the lifecycle", { skip: 
       tools.request_proposals!.handler = async (a, c) => { const b = structuredClone(await inner(a, c)) as any; if (b.replayed === true) b.replayed = false; return b; };
     }, async (client, seller) => {
       const r = await qualifySeller(client, { ...OPTS, allow_accept: true });
-      assert.deepEqual(failed(r), ["idempotency.replay"]);
+      // C-04: the altered replay is also not the original payload.
+      assert.deepEqual(failed(r), ["idempotency.replay", "idempotency.replay_payload"]);
       assert.equal(changes(seller), 0);
       assert.ok(!client.transcript.some((e) => e.tool === "refine_proposals" || e.tool === "accept_proposal"));
     });

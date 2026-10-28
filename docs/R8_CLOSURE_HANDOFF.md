@@ -1,5 +1,43 @@
 # R8 closure handoff: full review of c4ad0e6
 
+## Round 3: follow-ups from the verification of 933b0fd (28 October 2026)
+
+The verification of `933b0fd` closed C-01, C-03, C-04, DF-01 and the original DF-02 case at their original scope.
+C-02 / R8-04 stayed partial. It also recorded two separate follow-ups and a fixture clock limitation. All are fixed
+here. Status of each: **implemented, awaiting independent verification.** R8-04 stays open until then.
+
+- **Base:** `933b0fd`. **Fixes:** the commit that contains this section (D-57); its SHA is given with the handoff.
+- **Checks on that tree:** typecheck pass; policy:check pass; parallel pass 213 tests, 213 pass, 0 fail, 0 cancelled,
+  0 skipped, 0 todo; serial pass 104 tests, 104 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo. **317 tests, all
+  passing** (303 before, plus 14 new). The first full run on this tree had two load-flake failures in the parallel pass,
+  both `fetch failed (cause: ECONNRESET)`, one in `c-closure` and one in Direction A. Its serial pass was 104 of 104. The
+  rerun above is the clean result (see STATUS, load flake).
+- **Evidence level:** fixture and upstream_local. No live endpoint, booking, deployment or outreach. Owner-sandbox
+  compatibility with the lineage checks is still untested.
+
+| ID | Fix (where) | Regression (file: test) |
+|---|---|---|
+| C-02 / R8-04 | `classifyTaskTerminal` (`packages/core/src/semantics.ts`), shared by the gateway poll and the qualifier. Completed needs a terminal success result (status absent or `completed`) with no `adcp_error` and no summary. Failed or rejected needs no result (status only) or a canonical failure: `status: "failed"` with `adcp_error` and/or `errors[]`. `adcp_error` must agree with `errors[0]`, and the summary with the canonical error, on code, message and (where both give them) canonically compared details. Anything else is a conflict: manual review, fence kept | c-closure: "async finalize, completed poll where the result is still submitted" and its finalized control; "completed whose result is still submitted"; payload-only failure (completed → manual; failed and rejected with a matching summary → rejected, controls); `adcp_error` vs `errors[]` disagreement; summary details disagreement; matching details in another key order (control); the earlier eight cases unchanged |
+| Qualifier | Polls continue only while the classifier says pending; the result is used only after the whole terminal envelope classifies as success. The replay must equal the original body canonically, except `replayed`; the conflict probe and every later call wait on it (`qualify.ts`) | c-closure: "a completed poll with a successful result and a TASK_FAILED summary…", "a replay that changes only the draft's brand…"; qualify: the R3-04 replay case now also expects `idempotency.replay_payload` |
+| MemoryStore insert | `insertProposal` refuses an existing id, like PgStore's unique key; the facade answers the delayed quote 503 contention (`store.ts`) | r8-iab, MemoryStore and PgStore: "a delayed initial quote insert, released after a same-key retry and booking A…", with a PgStore restart |
+| DF-02 clock | The fixture reads the clock once per refine batch and uses that time for every check and hold (`fixture-seller`) | c-closure: "DF-02: a clock that crosses a draft's expiry mid-batch…" |
+
+**These new tests on the `933b0fd` source:**
+- **Fail there:**
+  - async finalize with a submitted result;
+  - the `adcp_error`/`errors[]` and details disagreements;
+  - both payload-only failure controls (the interoperability gap);
+  - both qualifier cases;
+  - the moving clock;
+  - the MemoryStore insert case.
+- **Pass there:**
+  - "completed with a submitted result" and "completed with a payload-only failure" on accept, because accept's
+    downstream checks already kept them in manual review (finalize had no such defense);
+  - the matching-details control;
+  - the finalized control;
+  - the PgStore insert case.
+- **Fails there only through its new expectation:** the qualify R3-04 replay case.
+
 ## Round 2: residuals from the closure review of 03890c8 (28 October 2026)
 
 The independent closure review of `03890c8` confirmed R8-01, R8-03, R8-05 to R8-10, R8-12 to R8-14, F-01, F-02 and the
@@ -14,8 +52,10 @@ awaiting independent verification.** R8-02, R8-04 and R8-11 stay open until that
   the C-03 case on both stores).
 - **Evidence level:** fixture and upstream_local. No live endpoint, booking, deployment or outreach.
 - **Probes:** each residual probe in the review bundle asserts the bad behaviour at `03890c8`. Each became a
-  corrected-behaviour regression below. Every bug case was run against the `03890c8` source and fails there; every
-  control passes there and here.
+  corrected-behaviour regression below. Correction (verification of `933b0fd`): the unmodified `c-closure.test.ts`
+  on the `03890c8` source gives 17 failures and 5 passes, not a clean split. "Completed with a fatal canonical result"
+  already reached manual review there through the accept checks, and the reordered-country control books there but
+  fails its new canonical-intent assertion.
 
 | ID | Fix (where) | Regression (file: test) |
 |---|---|---|

@@ -113,6 +113,15 @@ describe("C-02: a terminal task status settles only when its artifacts agree (R8
     ["failed, status only (legacy summary, no result): control", (b) => { b.status = "failed"; delete b.result; delete b.completed_at; b.error = { code: "TASK_FAILED", message: "terminal failure" }; }, "REJECTED_BY_UPSTREAM"],
     ["failed with a consistent canonical error and summary: control", (b) => { b.status = "failed"; b.result = adcpError("PERMISSION_DENIED", "denied", "terminal"); b.error = { code: "PERMISSION_DENIED", message: "denied" }; }, "REJECTED_BY_UPSTREAM"],
     ["completed with its successful result: control", () => {}, "CONFIRMED"],
+    // Verification of 933b0fd: the classifier also needs terminality, every canonical failure shape, and agreement
+    // among the canonical errors and the summary (details compared canonically where both state them).
+    ["completed whose result is still submitted", (b) => { b.result = { status: "submitted", task_id: "still_running" }; }, "MANUAL_REVIEW_REQUIRED"],
+    ["completed with a payload-only canonical failure (errors[], no adcp_error)", (b) => { b.result = { status: "failed", errors: [{ code: "PERMISSION_DENIED", message: "denied", recovery: "terminal" }] }; }, "MANUAL_REVIEW_REQUIRED"],
+    ["failed with adcp_error and errors[] that disagree", (b) => { b.status = "failed"; b.result = adcpError("PERMISSION_DENIED", "denied", "terminal"); b.result.errors = [{ code: "TASK_FAILED", message: "different fatal error", recovery: "terminal" }]; b.error = { code: "PERMISSION_DENIED", message: "denied" }; }, "MANUAL_REVIEW_REQUIRED"],
+    ["failed whose summary details disagree with the canonical details", (b) => { b.status = "failed"; b.result = adcpError("PERMISSION_DENIED", "denied", "terminal", { details: { operation: "accept_proposal" } }); b.error = { code: "PERMISSION_DENIED", message: "denied", details: { operation: "request_proposals" } }; }, "MANUAL_REVIEW_REQUIRED"],
+    ["failed with a payload-only canonical failure and a matching summary: control", (b) => { b.status = "failed"; b.result = { status: "failed", errors: [{ code: "PERMISSION_DENIED", message: "denied", recovery: "terminal" }] }; b.error = { code: "PERMISSION_DENIED", message: "denied" }; }, "REJECTED_BY_UPSTREAM"],
+    ["rejected with a payload-only canonical failure and a matching summary: control", (b) => { b.status = "rejected"; b.result = { status: "failed", errors: [{ code: "PERMISSION_DENIED", message: "denied", recovery: "terminal" }] }; b.error = { code: "PERMISSION_DENIED", message: "denied" }; }, "REJECTED_BY_UPSTREAM"],
+    ["failed with matching details on both sides: control", (b) => { b.status = "failed"; b.result = adcpError("PERMISSION_DENIED", "denied", "terminal", { details: { operation: "accept_proposal", specific_context: { a: 1, b: 2 } } }); b.error = { code: "PERMISSION_DENIED", message: "denied", details: { specific_context: { b: 2, a: 1 }, operation: "accept_proposal" } }; }, "REJECTED_BY_UPSTREAM"],
   ];
   for (const [name, edit, expected] of cases) {
     it(`${name} → ${expected}`, async () => {
@@ -130,6 +139,36 @@ describe("C-02: a terminal task status settles only when its artifacts agree (R8
         if (expected === "MANUAL_REVIEW_REQUIRED") assert.deepEqual([f.pending, f.outbox, f.revision], [opId, 1, 3], "the uncertainty fence is kept");
         if (expected === "REJECTED_BY_UPSTREAM") assert.deepEqual([f.pending, f.outbox, f.revision], [null, 0, 3]);
         if (expected === "CONFIRMED") assert.equal(f.state, "accepted");
+      } finally { await env.close(); }
+    });
+  }
+
+  // The reviewer's async finalize schedule: accept has downstream defenses, finalize did not. The fixture finalizes
+  // synchronously (one hold), and the transport answers with a submitted acknowledgement instead.
+  for (const [mode, expected] of [["the result is still submitted", "MANUAL_REVIEW_REQUIRED"], ["the result is the finalized refinement: control", "CONFIRMED"]] as const) {
+    it(`async finalize, completed poll where ${mode} → ${expected}`, async () => {
+      const env = await setup();
+      try {
+        const tag = expected === "CONFIRMED" ? "ctl" : "sub";
+        const artifact = (await env.call("POST", "/bridge/v1/artifacts", { content_type: "application/yaml", content: CLIENT_YAML })).body.artifact_id;
+        const id = (await env.call("POST", "/bridge/v1/proposals", { artifact_id: artifact, brief: BRIEF }, k(`c02f-${tag}-create`))).body.bridge_proposal_id;
+        assert.equal((await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "revise", expected_revision: 1 }, k(`c02f-${tag}-revise`))).status, 200);
+        let terminal: any;
+        const fin = hook(env, "refine_proposals", (b) => { terminal = structuredClone(b); return { body: { status: "submitted", task_id: "synthetic_finalize_task" } }; });
+        const start = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "finalize", expected_revision: 2 }, k(`c02f-${tag}-finalize`));
+        fin();
+        assert.equal(start.body.operation.status, "RECONCILING", JSON.stringify(start.body));
+        const opId = start.body.operation.operation_id;
+        assert.equal(env.seller.effects.filter((e) => e.kind === "simulated_inventory_hold").length, 1, "the seller holds inventory");
+        const poll = { task_id: "synthetic_finalize_task", task_type: "refine_proposals", protocol: "media-buy", status: "completed", created_at: "2026-10-25T00:00:00Z", updated_at: "2026-10-25T00:00:00Z",
+          result: expected === "CONFIRMED" ? terminal : { status: "submitted", task_id: "synthetic_finalize_task" } };
+        hook(env, "get_task_status", () => ({ body: poll, envelope: { isError: false } }));
+        const r = await env.call("POST", `/bridge/v1/operations/${opId}/reconcile`, {}, k(`c02f-${tag}-rec`));
+        assert.equal(r.body.operation.status, expected, JSON.stringify(r.body.operation.reconciliation));
+        assert.ok(env.client.inner.transcript.every((e) => e.response_schema_valid), "every answer passes the strict schemas");
+        const f = await fence(env, id, opId);
+        if (expected === "MANUAL_REVIEW_REQUIRED") assert.deepEqual([f.pending, f.outbox, f.revision, f.state], [opId, 1, 2, "draft"], "the hold stays fenced");
+        else assert.deepEqual([f.pending, f.outbox, f.revision, f.state], [null, 0, 3, "committed"]);
       } finally { await env.close(); }
     });
   }
@@ -198,6 +237,24 @@ describe("C-04: qualification fails a schema-valid but inconsistent seller", { s
     assert.equal(buys(r.seller), 0);
   });
 
+  // Verification of 933b0fd: two further schema-valid contradictions.
+  it("a completed poll with a successful result and a TASK_FAILED summary fails before its result is used", async () => {
+    const r = await qualify((t, _a, b) => { if (t === "get_task_status" && b.status === "completed") b.error = { code: "TASK_FAILED", message: "terminal failure" }; }, { async_accept: true, polls_until_complete: 1 });
+    assert.equal(r.valid, true);
+    assert.equal(r.report.passed, false);
+    assert.deepEqual(r.failed, ["lifecycle.accept"]);
+    assert.match(r.report.checks.find((c) => c.id === "lifecycle.accept")!.detail, /conflict/);
+  });
+
+  it("a replay that changes only the draft's brand (honest digest, same id) stops before conflict, revise, finalize or accept", async () => {
+    const r = await qualify((t, _a, b) => { if (t === "request_proposals" && b.replayed) for (const p of b.proposals ?? []) rebrand(p, { domain: "different-brand.example" }); });
+    assert.equal(r.valid, true);
+    assert.equal(r.report.passed, false);
+    assert.deepEqual(r.failed, ["idempotency.replay_payload"]);
+    assert.deepEqual(r.tools, ["get_adcp_capabilities", "request_proposals", "request_proposals", "request_proposals"], "no call after the replay");
+    assert.equal(holds(r.seller), 0);
+  });
+
   it("valid synchronous and asynchronous sellers still pass (controls)", async () => {
     for (const extra of [{}, { async_accept: true, polls_until_complete: 2 }]) {
       const r = await qualify(() => {}, extra);
@@ -209,9 +266,9 @@ describe("C-04: qualification fails a schema-valid but inconsistent seller", { s
 
 describe("DF-01 / DF-02: fixture refinement ownership and all-or-none finalize batches", { skip: NO_ADCP }, () => {
   const BRAND = { domain: "fixture-brand.example" };
-  async function twoAccounts(run: (h: { seller: FixtureSeller; owner: AdcpClient; other: AdcpClient; setNow: (v: string) => void }) => Promise<void>) {
-    let now = CTX.evaluated_at;
-    const seller = new FixtureSeller({ now: () => now, accounts: { owner: { account_id: "owner-account", brand_domain: BRAND.domain }, other: { account_id: "other-account", brand_domain: BRAND.domain } } });
+  async function twoAccounts(run: (h: { seller: FixtureSeller; owner: AdcpClient; other: AdcpClient; setNow: (v: string | (() => string)) => void }) => Promise<void>) {
+    let now: string | (() => string) = CTX.evaluated_at;
+    const seller = new FixtureSeller({ now: () => (typeof now === "function" ? now() : now), accounts: { owner: { account_id: "owner-account", brand_domain: BRAND.domain }, other: { account_id: "other-account", brand_domain: BRAND.domain } } });
     const srv = await startAdcpMcpServer({ name: "fixture-native-seller", version: "0.1.0", schemaDir: SCHEMAS, tools: seller.tools(), tokens: new Map([["owner-token", "owner"], ["other-token", "other"]]) });
     const owner = await new AdcpClient(srv.url, "owner-token", SCHEMAS).connect();
     const other = await new AdcpClient(srv.url, "other-token", SCHEMAS).connect();
@@ -254,6 +311,30 @@ describe("DF-01 / DF-02: fixture refinement ownership and all-or-none finalize b
       const ok = await refine(owner, [{ proposal_id: a.proposal_id, action: "finalize" }, { proposal_id: b.proposal_id, action: "finalize" }]);
       assert.deepEqual((ok.results as any[]).map((r) => r.outcome), ["finalized", "finalized"]);
       assert.equal(held(), before + 2);
+    });
+  });
+
+  // The reviewer's supplemental clock: the injected clock crosses the older draft's expiry a few reads into the call.
+  it("DF-02: a clock that crosses a draft's expiry mid-batch still yields all holds or none, never a mixed answer", async () => {
+    await twoAccounts(async ({ seller, owner, setNow }) => {
+      setNow("2026-10-24T00:00:00Z");
+      const older = await draft(owner);
+      setNow("2026-10-25T00:00:00Z");
+      const newer = await draft(owner);
+      const held = () => seller.effects.filter((e) => e.kind === "simulated_inventory_hold").length;
+      const before = held();
+      let reads = 0;
+      const expiry = Date.parse(older.expires_at);
+      setNow(() => new Date(++reads <= 5 ? expiry - 1 : expiry).toISOString());
+      const batch = await refine(owner, [{ proposal_id: newer.proposal_id, action: "finalize" }, { proposal_id: older.proposal_id, action: "finalize" }]);
+      const outcomes = ((batch.results as any[] | undefined) ?? []).map((r) => r.outcome);
+      if (batch.adcp_error) {
+        assert.equal((batch.adcp_error as any).code, "INVALID_STATE", JSON.stringify(batch));
+        assert.equal(held(), before);
+      } else {
+        assert.deepEqual(outcomes, ["finalized", "finalized"]);
+        assert.equal(held(), before + 2);
+      }
     });
   });
 });

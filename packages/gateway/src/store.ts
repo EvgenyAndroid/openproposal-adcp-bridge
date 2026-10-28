@@ -145,7 +145,11 @@ export class MemoryStore implements Store {
     if (r.ok) this.artifacts.set(a.artifact_id, { artifact: r.artifact, parsed: r.parsed });
   }
   async getArtifact(id: string) { return this.artifacts.get(id); }
-  async insertProposal(p: BridgeProposalRecord) { this.proposals.set(p.bridge_proposal_id, clone(p)); }
+  async insertProposal(p: BridgeProposalRecord) {
+    // Like PgStore's unique key: a delayed insert must never replace a record another attempt has advanced.
+    if (this.proposals.has(p.bridge_proposal_id)) throw new Error(`proposal ${p.bridge_proposal_id} already exists`);
+    this.proposals.set(p.bridge_proposal_id, clone(p));
+  }
   async getProposal(id: string) { const p = this.proposals.get(id); return p ? clone(p) : undefined; }
   async replaceProposal(p: BridgeProposalRecord, expectedRevision: number) {
     const cur = this.proposals.get(p.bridge_proposal_id);

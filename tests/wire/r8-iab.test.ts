@@ -264,6 +264,40 @@ for (const durable of [false, true]) {
       } finally { await env.close(); }
     });
 
+    // Verification of 933b0fd: a delayed initial insert used to replace the booked record in MemoryStore (PgStore's
+    // unique key refused it). Both stores must refuse it now.
+    it("a delayed initial quote insert, released after a same-key retry and booking A, cannot replace the booked record", async () => {
+      const env = await setup(durable);
+      let armed = true, entered!: () => void, release!: () => void;
+      const atInsert = new Promise<void>((r) => { entered = r; }), go = new Promise<void>((r) => { release = r; });
+      try {
+        const s = env.live.store as any, insert = s.insertProposal.bind(s);
+        s.insertProposal = async (...a: any[]) => { if (armed) { armed = false; entered(); await go; } return insert(...a); };
+        const qreq = { idempotency_key: k(), ...QUOTE };
+        const delayed = env.call("POST", "/api/v1/quotes", qreq);
+        await atInsert;
+        const retry = await env.call("POST", "/api/v1/quotes", qreq);
+        assert.equal(retry.status, 200, JSON.stringify(retry.body));
+        const id = retry.body.quote.quote_id as string;
+        const a = { idempotency_key: k(), quote_id: id }, b = { idempotency_key: k(), quote_id: id };
+        const bookA = await env.call("POST", "/api/v1/deals", a);
+        assert.equal(bookA.status, 200, JSON.stringify(bookA.body));
+        const booked = await env.live.store.getProposal(id);
+        release();
+        const late = await delayed;
+        assert.equal(late.status, 503, JSON.stringify(late.body));
+        assert.deepEqual(await env.live.store.getProposal(id), booked, "the booked record is unchanged");
+        const check = async () => {
+          assert.deepEqual((await env.call("GET", `/api/v1/deals/${bookA.body.deal.deal_id}`)).body, bookA.body);
+          assert.deepEqual((await env.call("POST", "/api/v1/deals", a)).body, bookA.body);
+          assert.equal((await env.call("POST", "/api/v1/deals", b)).status, 409);
+        };
+        await check();
+        if (durable) { await env.restart(); await check(); }
+        assert.equal(env.buys(), 1);
+      } finally { release(); await env.close(); }
+    });
+
     it("a deal write delayed past a same-key retry's: the retry's persisted deal is what every reply and GET return", async () => {
       const env = await setup(durable);
       try {

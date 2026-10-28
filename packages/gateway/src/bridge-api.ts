@@ -9,7 +9,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import {
-  acceptanceBindingIssues, brandCondition, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, readBackBindingIssues, codeFor, compatibilityReport, intentTerms,
+  acceptanceBindingIssues, brandCondition, classifyTaskTerminal, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, readBackBindingIssues, codeFor, compatibilityReport, intentTerms,
   evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
 import { InvalidRequestError, InvalidResponseError } from "@nfa-op-adcp/adcp-binding";
@@ -554,22 +554,13 @@ export class BridgeApi {
         return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`lookup refused (${String(e.code)}); the task's outcome is undetermined`));
       }
       if (t.task_id !== op.task_id || t.task_type !== op.tool) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`the poll answered for ${String(t.task_type)} task ${String(t.task_id)}, not ${String(op.tool)} task ${op.task_id}`));
-      // C-02: a terminal status is evidence only when the canonical result and the error summary agree with it
-      // (get-task-status-response.json `error`). Conflicting artifacts keep the fence for manual review.
-      const result = t.result && typeof t.result === "object" ? (t.result as Record<string, unknown>) : undefined;
-      const fatal = result?.status === "failed" && result.adcp_error && typeof result.adcp_error === "object" ? (result.adcp_error as Record<string, unknown>) : undefined;
-      const summary = t.error && typeof t.error === "object" ? (t.error as Record<string, unknown>) : undefined;
-      if (t.status === "completed") {
-        if (!result) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("completed without its terminal result"));
-        if (fatal || summary) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("completed, but with a fatal result or an error summary; conflicting evidence"));
-        return this.finish(op, outboxId, "CONFIRMED", result, trail("completed"));
-      }
-      if (t.status === "failed" || t.status === "rejected") {
-        if (result && !fatal) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`${t.status}, but the terminal result is a success; conflicting evidence`));
-        if (fatal && summary && (summary.code !== fatal.code || summary.message !== fatal.message)) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`${t.status}, but the error summary (${String(summary.code)}) disagrees with the terminal error (${String(fatal.code)})`));
-        return this.finish(op, outboxId, "REJECTED_BY_UPSTREAM", t, trail(String(t.status)));
-      }
-      if (t.status === "canceled") return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("canceled; whether any effect happened first is not proven"));
+      // C-02: status, canonical result and error summary must agree (the shared classifier); a conflict, including a
+      // completed task whose result is still in flight, keeps the fence for manual review.
+      const c = classifyTaskTerminal(t);
+      if (c.outcome === "success") return this.finish(op, outboxId, "CONFIRMED", c.result, trail("completed"));
+      if (c.outcome === "failure") return this.finish(op, outboxId, "REJECTED_BY_UPSTREAM", t, trail(c.reason));
+      if (c.outcome === "conflict") return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`${c.reason}; conflicting evidence`));
+      if (c.outcome === "canceled") return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(c.reason));
       return this.finish(op, outboxId, "RECONCILING", polling, trail(String(t.status)));
     }
     if (!op.request || !op.tool) throw new Error(`operation ${opId} has no stored request`);

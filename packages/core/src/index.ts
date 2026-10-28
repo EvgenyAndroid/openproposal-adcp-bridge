@@ -11,5 +11,5 @@ export { EXPECTED_LOSS, manifestLoss, roundTrip, type RoundTripResult } from "./
 export { guideProposals } from "./guide.ts";
 export { ENFORCED, enforcementGaps } from "./rules.ts";
 export { DECLINE_REASONS, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, brandCondition, capabilityChecks, checkSuccessor, intentTerms, downstreamKey, type BridgeCommand, type PostCondition, type RefineInput, type RequestBuild } from "./requests.ts";
-export { acceptanceBindingIssues, readBackBindingIssues } from "./semantics.ts";
+export { acceptanceBindingIssues, classifyTaskTerminal, readBackBindingIssues, type TaskTerminal } from "./semantics.ts";
 export { codeFor, compatibilityReport, type AuthoritativeCall, type CodedReason, type CompatibilityReport, type CompatOptions, type Decision, type Guarantee, type Operation } from "./compat.ts";
