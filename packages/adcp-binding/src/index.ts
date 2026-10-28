@@ -1,7 +1,7 @@
 // AdCP 3.2 over MCP: schema-validated tools on the real MCP Streamable HTTP transport, and a client that reads typed
 // structuredContent (calling guide: "Read structuredContent for the typed response"). Transport only: business
 // semantics live in the handlers. Every request and response is validated against the pinned 3.2.7 schemas.
-import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type RequestListener, type Server as HttpServer, type ServerResponse } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -127,10 +127,28 @@ function mcpServerFor(opts: ServerOptions, schemas: SchemaSet, principal: string
  */
 export const HTTP_SERVER_OPTIONS = { keepAliveTimeoutBuffer: 30_000 } as const;
 
+/**
+ * KA-01: Node added `keepAliveTimeoutBuffer` in 22.19 and 24.6; older runtimes ignore it silently. A server that would
+ * run without it is refused at start. There is no fallback: a longer keepAliveTimeout also lengthens the advertised hint,
+ * and the client's window with it.
+ */
+export function assertKeepAliveBuffer(http: HttpServer): void {
+  if (http.keepAliveTimeoutBuffer !== HTTP_SERVER_OPTIONS.keepAliveTimeoutBuffer) {
+    throw new Error(`Node ${process.version} ignores keepAliveTimeoutBuffer (D-59); the bridge needs Node ^22.19.0 or >=24.6.0`);
+  }
+}
+
+/** Every HTTP server the bridge starts: HTTP_SERVER_OPTIONS, checked to have taken effect (D-59, KA-01). */
+export function createHttpServer(handler: RequestListener): HttpServer {
+  const http = createServer(HTTP_SERVER_OPTIONS, handler);
+  assertKeepAliveBuffer(http);
+  return http;
+}
+
 /** Start an AdCP MCP server on 127.0.0.1. Stateless Streamable HTTP with JSON responses at POST /mcp. */
 export async function startAdcpMcpServer(opts: ServerOptions, port = 0): Promise<{ url: string; http: HttpServer; close: () => Promise<void> }> {
   const schemas = schemaSet(opts.schemaDir);
-  const http = createServer(HTTP_SERVER_OPTIONS, async (req: IncomingMessage, res: ServerResponse) => {
+  const http = createHttpServer(async (req: IncomingMessage, res: ServerResponse) => {
     if (req.url !== "/mcp" || req.method !== "POST") {
       res.writeHead(405, { "content-type": "application/json" }).end(JSON.stringify({ error: "POST /mcp only" }));
       return;

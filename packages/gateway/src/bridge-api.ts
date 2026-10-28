@@ -7,12 +7,12 @@
 // leaves an open outbox row that recover() finishes: a row never sent is sent; a row that may have been sent is
 // reconciled (task status, exact replay with the same key, get_media_buys), never re-executed under a new key.
 import { createHash, randomBytes } from "node:crypto";
-import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
+import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import {
   acceptanceBindingIssues, brandCondition, classifyTaskTerminal, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, readBackBindingIssues, codeFor, compatibilityReport, intentTerms,
   evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
-import { HTTP_SERVER_OPTIONS, InvalidRequestError, InvalidResponseError } from "@nfa-op-adcp/adcp-binding";
+import { InvalidRequestError, InvalidResponseError, createHttpServer } from "@nfa-op-adcp/adcp-binding";
 import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { TERMINAL, type BridgeProposalRecord, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
 
@@ -722,7 +722,7 @@ export class BridgeApi {
 export async function startBridgeApi(cfg: BridgeApiConfig, port = 0): Promise<{ url: string; http: HttpServer; api: BridgeApi; close: () => Promise<void> }> {
   const api = new BridgeApi(cfg);
   await cfg.store.recordConnectorRevision(String(cfg.context.connector_revision ?? "unknown"), cfg.context.seller_capabilities ?? {}, cfg.now());
-  const http = createServer(HTTP_SERVER_OPTIONS, (req, res) => { void api.handle(req, res); });
+  const http = createHttpServer((req, res) => { void api.handle(req, res); });
   await new Promise<void>((r) => http.listen(port, "127.0.0.1", r));
   const addr = http.address();
   return { url: `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : port}`, http, api, close: () => new Promise((r) => http.close(() => r())) };

@@ -32,7 +32,7 @@ python scripts/bootstrap_sources.py --verify
 
 ## Testing
 
-Phase 1 is a pure TypeScript core plus its tests. You need Node 22.18+ (TypeScript runs through Node's type stripping, so there is no build step), npm, Python 3.11+ (standard library only, for the source loader and the field-policy generator) and Git. No Docker, no network beyond the source and package fetch, and nothing is dispatched. From the repository root:
+Phase 1 is a pure TypeScript core plus its tests. You need Node 22.19+ or 24.6+ (TypeScript runs through Node's type stripping, so there is no build step; the HTTP servers need `keepAliveTimeoutBuffer`, D-59, and refuse to start without it), npm, Python 3.11+ (standard library only, for the source loader and the field-policy generator) and Git. No Docker, no network beyond the source and package fetch, and nothing is dispatched. From the repository root:
 
 1. Fetch and verify both source locks. The handoff lock holds the seven reviewed sources; the supplement lock adds the AdCP v3.2.7 baseline.
 

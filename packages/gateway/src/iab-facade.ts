@@ -9,8 +9,8 @@
 // primitives' JSON Schemas. Every AdCP call goes through BridgeApi's durable outbox, post-conditions and reconciliation.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
-import { HTTP_SERVER_OPTIONS } from "@nfa-op-adcp/adcp-binding";
+import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
+import { createHttpServer } from "@nfa-op-adcp/adcp-binding";
 import { join } from "node:path";
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
@@ -394,7 +394,7 @@ export class IabFacade {
 
 export async function startIabFacade(cfg: IabFacadeConfig, port = 0): Promise<{ url: string; http: HttpServer; facade: IabFacade; close: () => Promise<void> }> {
   const facade = new IabFacade(cfg);
-  const http = createServer(HTTP_SERVER_OPTIONS, (req, res) => { void facade.handle(req, res); });
+  const http = createHttpServer((req, res) => { void facade.handle(req, res); });
   await new Promise<void>((r) => http.listen(port, "127.0.0.1", r));
   const addr = http.address();
   return { url: `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : port}`, http, facade, close: () => new Promise((r) => http.close(() => r())) };

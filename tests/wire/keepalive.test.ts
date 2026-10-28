@@ -1,10 +1,13 @@
 // D-59: the load flake (`fetch failed (cause: ECONNRESET read ECONNRESET)`), reproduced deterministically. The MCP
 // client's unawaited SSE GET is answered 405; the shared event loop stalls between the server writing that response
 // and the client reading it, so the client's 3 s idle window starts late. A call sent as the server's keep-alive timer
-// expires is written onto the socket the server is closing. Evidence: local fixture; traced under load on Windows.
+// expires is written onto the socket the server is closing. Evidence: local fixture; traced under load on Windows, and
+// reproduced by the reviewer on Linux (Node 24, undici 7). Reverting the buffer fails this test's configuration
+// assertion first; with that assertion bypassed, the schedule fails with the ECONNRESET itself.
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { describe, it } from "node:test";
-import { AdcpClient, HTTP_SERVER_OPTIONS, startAdcpMcpServer } from "@nfa-op-adcp/adcp-binding";
+import { AdcpClient, HTTP_SERVER_OPTIONS, assertKeepAliveBuffer, createHttpServer, startAdcpMcpServer } from "@nfa-op-adcp/adcp-binding";
 import { FixtureSeller } from "@nfa-op-adcp/fixture-seller";
 import { CTX, NO_ADCP, SCHEMAS } from "../core/helpers.ts";
 
@@ -38,5 +41,15 @@ describe("D-59: a stall between a response's write and its read cannot reset the
       assert.equal(postPort, getPort, "the call reused the socket the SSE GET was answered on");
       assert.equal(timedOut, false, "the server did not close that socket under the request");
     } finally { await client?.close(); await srv.close(); }
+  });
+
+  // KA-01: Node before 22.19 / 24.6 accepts the option and ignores it. Such a server is refused, not started without it.
+  it("a server whose runtime ignored keepAliveTimeoutBuffer is refused at start; a supported runtime passes", () => {
+    const plain = createServer(); // what a pre-22.19 runtime yields: the default (or no) buffer
+    Object.defineProperty(plain, "keepAliveTimeoutBuffer", { value: undefined });
+    assert.throws(() => assertKeepAliveBuffer(plain), /ignores keepAliveTimeoutBuffer .*\^22\.19\.0 or >=24\.6\.0/);
+    assert.throws(() => assertKeepAliveBuffer(createServer()), /ignores keepAliveTimeoutBuffer/, "Node's 1 s default is refused too");
+    const ok = createHttpServer(() => {});
+    assert.equal(ok.keepAliveTimeoutBuffer, 30_000);
   });
 });
