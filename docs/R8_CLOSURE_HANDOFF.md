@@ -8,8 +8,8 @@ and Q-01. The last fix, Q-01, was verified at `eeaecac95a71c43c0bfd644e0908b17b9
 other bugs, and it is not a third-party interoperability claim.
 
 Limits that remain: the conservative full-detail error comparison; escalation of an outer `submitted` poll before the
-shared classifier; D-52 opt-in per connector; the four design choices; IAB `agent_url`; the unproven load-flake cause
-(`ECONNRESET` under load); the owner sandbox, untested on the post-R8 SHAs; and third-party partner qualification
+shared classifier; D-52 opt-in per connector; the four design choices; IAB `agent_url`; the load flake (`ECONNRESET` under
+load, since diagnosed and fixed in D-59); the owner sandbox, untested on the post-R8 SHAs; and third-party partner qualification
 (Phase 5), still open.
 
 ## Round 4: Q-01 from the verification of fc836fa (28 October 2026)

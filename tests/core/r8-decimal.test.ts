@@ -5,20 +5,23 @@ import { describe, it } from "node:test";
 import { cmp, dec, decEq, parseOpYaml, wireExact, wireNumber, type Dec } from "@nfa-op-adcp/core";
 
 const quick = (f: () => unknown) => { const t = performance.now(); assert.throws(f, RangeError); return performance.now() - t; };
+// An unbounded expansion of 1e1000000000 never finishes; 1 s keeps that signal with headroom for a loaded machine
+// (100 ms was exceeded once under three concurrent suites, D-59).
+const LIMIT_MS = 1_000;
 
 describe("R8 numeric robustness: bounded decimal magnitude", () => {
   it("refuses a short literal with a huge exponent quickly, with a typed RangeError", () => {
     for (const lit of ["1e1000000000", "1e-1000000000", "1e100000", "1.5E-3000000", `1e${"9".repeat(5000)}`]) {
-      assert.ok(quick(() => dec(lit)) < 100, lit);
+      assert.ok(quick(() => dec(lit)) < LIMIT_MS, lit);
     }
-    assert.ok(quick(() => parseOpYaml("amount: 1e1000000000")) < 100);
+    assert.ok(quick(() => parseOpYaml("amount: 1e1000000000")) < LIMIT_MS);
   });
 
   it("refuses a coefficient beyond the digit bound and a Dec carrying an out-of-range scale", () => {
     assert.throws(() => dec("1".repeat(401)), RangeError);
     assert.throws(() => dec(`0.${"0".repeat(400)}1`), RangeError);
     const forged: Dec = Object.freeze({ kind: "dec", coef: 1n, scale: 1e9, text: "1" });
-    assert.ok(quick(() => cmp(forged, dec("1"))) < 100);
+    assert.ok(quick(() => cmp(forged, dec("1"))) < LIMIT_MS);
   });
 
   it("keeps exact money and the full IEEE-754 double range", () => {

@@ -117,10 +117,20 @@ function mcpServerFor(opts: ServerOptions, schemas: SchemaSet, principal: string
   return server;
 }
 
+/**
+ * D-59: options for every HTTP server the bridge starts. Node advertises `Keep-Alive: timeout=5` and closes an idle socket
+ * after keepAliveTimeout + keepAliveTimeoutBuffer (5 s + 1 s by default), measured from when it wrote the last response.
+ * undici stops reusing a socket about 3 s after it READ that response. A stall between the write and the read (the MCP
+ * client's unawaited SSE GET, answered 405 just as a heavy first call starts) moves the client's window past the server's
+ * timeout, and the server closes the socket under the next request: `fetch failed (cause: ECONNRESET)`. A 30 s buffer
+ * keeps the advertised 5 s while tolerating about 32 s of skew instead of about 3 s.
+ */
+export const HTTP_SERVER_OPTIONS = { keepAliveTimeoutBuffer: 30_000 } as const;
+
 /** Start an AdCP MCP server on 127.0.0.1. Stateless Streamable HTTP with JSON responses at POST /mcp. */
 export async function startAdcpMcpServer(opts: ServerOptions, port = 0): Promise<{ url: string; http: HttpServer; close: () => Promise<void> }> {
   const schemas = schemaSet(opts.schemaDir);
-  const http = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+  const http = createServer(HTTP_SERVER_OPTIONS, async (req: IncomingMessage, res: ServerResponse) => {
     if (req.url !== "/mcp" || req.method !== "POST") {
       res.writeHead(405, { "content-type": "application/json" }).end(JSON.stringify({ error: "POST /mcp only" }));
       return;

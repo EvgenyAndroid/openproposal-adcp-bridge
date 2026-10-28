@@ -31,7 +31,27 @@ The test suites and gate tests are fixture and upstream_local evidence. The live
 | R3-04 | Qualification booked after an early failed check | **Fixed.** Every prerequisite gates every mutation (D-49). | `tests/wire/qualify.test.ts` R3-04: replay flag, read-only failure, executed major-4 request |
 | R3-05 | IAB intake refused an opening impression quantity | **Fixed.** Allowed at intake for the facade only; in-flight quote steps answer 503 (D-50). | opening draft with impressions quoted; Bridge API still refuses it |
 
-**Load flake: mitigated, cause not proven.** Under heavy machine load, some full runs failed crash-recovery and inspector tests: one recovery took 137 s and ended `OUTCOME_UNKNOWN`, and one setup hit a transport `fetch failed`. Each affected file passed alone; the reviewer's serial inspector run also passed. Mitigation (D-53): `npm test` now runs the PGlite suites one at a time after the parallel pass, and an unknown outcome records `elapsed_ms` and `timeout_ms`. The timeout and the explicit timeout tests are unchanged. **This did not remove the flake.** The first two-pass run (27 October) still hit a bare `fetch failed` twice: in Direction A, a light suite, and in the inspector's setup. Neither was a timeout. A keep-alive race (server idle close against client reuse) was tested directly and not reproduced (0 of 60 boundary-timed calls failed). The MCP client now keeps the transport's underlying cause in its error, so the next recurrence names the socket error. **Recurrence, 28 October:** the first full run on the round-3 tree failed twice in the parallel pass, in `c-closure` (an opening `request_proposals`) and in Direction A (`refine_proposals`), both with `fetch failed (cause: ECONNRESET read ECONNRESET)` after about 2.6 s, well inside the 10 s timeout. The peer reset an open connection; this is not a timeout. Why the local MCP server resets under load is still unknown. Cause: not proven.
+**Load flake: cause found and fixed (D-59, 28 October); history below.** Under heavy machine load, some full runs failed crash-recovery and inspector tests: one recovery took 137 s and ended `OUTCOME_UNKNOWN`, and one setup hit a transport `fetch failed`. Each affected file passed alone; the reviewer's serial inspector run also passed. Mitigation (D-53): `npm test` now runs the PGlite suites one at a time after the parallel pass, and an unknown outcome records `elapsed_ms` and `timeout_ms`. The timeout and the explicit timeout tests are unchanged. **This did not remove the flake.** The first two-pass run (27 October) still hit a bare `fetch failed` twice: in Direction A, a light suite, and in the inspector's setup. Neither was a timeout. A keep-alive race (server idle close against client reuse) was tested directly and not reproduced (0 of 60 boundary-timed calls failed). The MCP client now keeps the transport's underlying cause in its error, so the next recurrence names the socket error. **Recurrence, 28 October:** the first full run on the round-3 tree failed twice in the parallel pass, in `c-closure` (an opening `request_proposals`) and in Direction A (`refine_proposals`), both with `fetch failed (cause: ECONNRESET read ECONNRESET)` after about 2.6 s, well inside the 10 s timeout. The peer reset an open connection; this is not a timeout. Why the local MCP server reset under load was then unknown.
+
+**Root cause (D-59).** It was traced under load with a preload that logs both ends of every socket by port. Six rounds of three concurrent light passes gave 5 resets in round 6. Four of the five share one pattern; the fifth was not paired cleanly by the analysis script:
+- the reset socket's previous exchange was the MCP client's SSE `GET`, answered `405` by our server ("POST /mcp only");
+- the socket had been idle 6.2 to 7.8 s on the server's clock;
+- the server's keep-alive timeout fired 4 to 94 ms after the client wrote a new `POST` on it.
+
+The mechanism is a clock skew between the two ends of one connection:
+- Node advertises `Keep-Alive: timeout=5` and closes an idle socket 5 s + 1 s (`keepAliveTimeoutBuffer`) after it **writes** the last response.
+- undici, the client behind `fetch`, stops reusing a socket about 3 s after it **reads** that response.
+- In these tests client and server share one event loop. The SDK fires the SSE `GET` without awaiting it, just as the first heavy call starts. A stall of more than about 3 s between the 405's write and its read moves the client's window past the server's timeout, and the next request lands on a socket the server is closing.
+
+A deterministic test reproduces the exact production error by stalling 4 s after the 405 is written and calling 6 s after it: 4 of 4 runs reset with Node's default 1 s buffer.
+
+**Fix:** every HTTP server the bridge starts (the MCP server, Bridge API, IAB facade and inspector) uses `keepAliveTimeoutBuffer: 30_000`. It still advertises 5 s, but now tolerates about 32 s of skew instead of about 3 s. The same schedule then passes with 0 resets, including an 8 s stall. Under the same load, the fixed tree ran six rounds of three concurrent light passes (18 passes of 222 tests) with no transport error, and the server's keep-alive timeout never fired on any socket (5 resets before the fix). The one failure in those runs was the decimal timing bound below, in round 1, which began before that bound was changed. `tests/wire/keepalive.test.ts` pins the schedule, and it fails with that `ECONNRESET` when the buffer is set back to 1 s.
+
+**Not explained by this fix:**
+- **Why only Windows:** this is not Windows-specific code, and the reviewer's Linux runs (Node 24) never hit it. It needs a long enough stall at that point, which our Windows load produced.
+- **The earlier 137 s recovery:** that was a different symptom, slow PGlite under load.
+
+**Also found under load:** a wall-clock bound of 100 ms in the decimal test was exceeded once. It is now 1 s, still far below an unbounded expansion of `1e1000000000`.
 
 ## Full review of c4ad0e6 (27 October 2026)
 
@@ -63,7 +83,7 @@ D-52 stays opt-in per connector (the reviewer's recommendation). Before a second
 Every item from the full review of `c4ad0e6` is now independently verified closed at its reported scope: R8-01 to R8-14, F-01, F-02, the decimal bound, C-01 to C-04, DF-01, DF-02, the Round 3 follow-ups and Q-01. The last fix, Q-01, was verified at `eeaecac`: typecheck, policy check and 325 of 325 tests on the first run (221 parallel, 104 serial), no skips, 25 independent probe cases, and the before/after confirmed on `fc836fa`. The replay comparator excludes the response-time `replayed`, `message` and `timestamp` fields, and schema-valid `message` changes qualify. A root `timestamp` on a `request_proposals` reply is still rejected by the pinned schema first, so it is not claimed to pass end to end. Closure covers the reported defects with valid controls. It is not proof that the code has no other bugs, and it is not an interoperability claim. Remaining limits:
 - the conservative full-detail error comparison, and the outer-`submitted` poll escalation;
 - D-52 opt-in, the four design choices, and IAB `agent_url`;
-- the load-flake cause (`ECONNRESET` under load), still unproven;
+- the load flake (`ECONNRESET` under load), since traced, reproduced and fixed (D-59);
 - the owner sandbox, untested on the post-R8 SHAs;
 - Phase 5 third-party qualification, still open.
 
