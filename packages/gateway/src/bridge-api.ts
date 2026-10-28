@@ -97,9 +97,12 @@ export class BridgeApi {
     return connectorTerms(this.cfg.context);
   }
 
-  /** D-61: the connector terms a negotiation is evaluated under: its recorded ones, else (no record yet) the live ones. */
+  /**
+   * D-61: the connector terms a negotiation is evaluated under: its recorded ones, else (no record yet) the live ones.
+   * A recorded set without a revision named none, so it stays null rather than taking the live one (D61-01).
+   */
   private connector(rec?: BridgeProposalRecord): ConnectorTerms {
-    return rec?.connector ?? connectorTerms(this.cfg.context);
+    return rec?.connector ? { connector_revision: null, ...rec.connector } : connectorTerms(this.cfg.context);
   }
 
   /** Downstream identity for one logical command: stable across client retries and restarts (D-14). */
@@ -729,10 +732,13 @@ export class BridgeApi {
   }
 }
 
-/** D-61: the connector terms one negotiation is evaluated under, with the defaults stated, recorded at its creation. */
+/**
+ * D-61: the connector terms one negotiation is evaluated under, with the defaults stated, recorded at its creation. An
+ * unset revision is recorded as null, so a later live revision cannot fill it in (D61-01).
+ */
 export function connectorTerms(ctx: Pick<BridgeContext, "connector_revision" | "seller_terms" | "purchase_formats">): ConnectorTerms {
   return {
-    ...(ctx.connector_revision !== undefined ? { connector_revision: ctx.connector_revision } : {}),
+    connector_revision: ctx.connector_revision ?? null,
     seller_terms: ctx.seller_terms ?? "spend_only",
     purchase_formats: ctx.purchase_formats ?? "explicit",
   };

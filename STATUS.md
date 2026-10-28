@@ -85,9 +85,18 @@ The first whole-codebase review (not a targeted re-check) found 14 findings (two
 
 D-52 stays opt-in per connector (the reviewer's recommendation). Before a second seller shape, the budget-and-impressions acceptance should be split from the absent-format fallback and the effective connector configuration recorded with each negotiation. (Since done: D-61, below.) Setup and `tools/list` failures now carry the transport cause too, for the load flake, whose cause is still unknown.
 
+## Verification of D-61 and D-62 (28 October 2026)
+
+The reviewer verified `738cb08` (D-61) and `1657466` (D-62): typecheck, policy check and 339 of 339 tests, 31 independent scenarios, no live endpoint. No duplicate booking occurred, and ownership held across a PgStore restart. The contract choices stand: a non-empty `agent_url` is refused, and a deal that fails its schema after acceptance is a typed `500 internal`. The pinned IAB buyer does not reconcile that 500 by itself; an operator does. Three P2 findings, now fixed (D-63), awaiting re-verification:
+- **D61-01.** A negotiation created without a `connector_revision` recorded no revision key, so its reports and views took a later live revision. The unset revision is now recorded as `null`, and a recorded set without the key (as `738cb08` wrote it) is read as `null`.
+- **D62-01.** If the operator-flag write failed after acceptance, the reply lost the media buy, the deal and the "do not book again" warning, and a retry answered differently. The reply no longer depends on that write; a failed write is retried by the next replay or `GET`, which give the same answer.
+- **D62-02.** The gate read the deal and media buy IDs from the rejected body, so it could flag another quote or leave the booked one unflagged. They now come from the quote the request or record names, and the media buy from that quote's confirmed `accept_proposal`.
+- **Scope correction.** "A live reconfiguration changes new negotiations only" was too broad. The recorded terms are the two permissions and the revision. The connector's product catalog (the formats `by_product` relies on) and the seller's replay TTL are still read live, so a reconfiguration can change an existing negotiation's accepted view or its recovery route (exact replay or read-back).
+- **Tests:** 2 more in `tests/wire/d61-connector.test.ts` (10) and 2 more in `tests/wire/d62-iab.test.ts` (6). All 4 new cases fail on `1657466`; the 12 earlier cases pass on both.
+
 ## D-62: IAB facade, agent_url and outgoing validation (28 October 2026)
 
-This is new work after the R8 closure, separate from D-61. Status: **implemented, awaiting independent verification.**
+This is new work after the R8 closure, separate from D-61. Status: **verified at `1657466` with two P2 follow-ups, fixed (D-63), awaiting re-verification.**
 
 - **`agent_url` is refused, not ignored.** The IAB contract offers it for registry trust verification of the buyer agent, which the facade does not perform.
   - A quote naming one gets a typed `400 unsupported_capability` at `$.agent_url`, before any seller call.
@@ -98,13 +107,13 @@ This is new work after the R8 closure, separate from D-61. Status: **implemented
   - The quote's owner and deal stay recorded, so another key gets `409 contention` and there is never a second buy.
   - The reply is a typed `500 internal` that names the media buy and deal and says not to book again.
   - The quote is flagged (`ext.iab.response_invalid`) for an operator.
-  - The answer depends only on the stored deal, so same-key retries and `GET` agree, including after a PgStore restart. Once the schema accepts the deal again, every route returns the recorded deal itself.
+  - The answer depends only on the quote's record (D-63: not on the rejected body or the flag write), so same-key retries and `GET` agree, including after a PgStore restart. Once the schema accepts the deal again, every route returns the recorded deal itself.
 - **Tests:** `tests/wire/d62-iab.test.ts`, 4 cases, both stores for the booking case.
   - On the previous facade, all 4 fail. The 29 existing IAB tests pass through the new gate unchanged, so the facade's current replies were already schema-valid.
 
 ## D-61: split connector permissions, recorded per negotiation (28 October 2026)
 
-This is new work after the R8 closure, not a review finding. Status: **implemented, awaiting independent verification.**
+This is new work after the R8 closure, not a review finding. Status: **verified at `738cb08` with one P2 follow-up and a scope correction, both addressed (D-63), awaiting re-verification.**
 
 - **Two permissions, not one.**
   - `seller_terms: "budget_and_impressions"` now only admits the seller's per-purchase `budget` and `impressions`, verified as before.
@@ -114,7 +123,7 @@ This is new work after the R8 closure, not a review finding. Status: **implement
 - **Recorded per negotiation.**
   - At creation, each proposal records its connector terms: `connector_revision`, `seller_terms` and `purchase_formats`, with the defaults stated. The IAB facade's quotes record them too.
   - Every later step is evaluated under the recorded terms, not the live configuration: revise, finalize, accept, recovery, read-back, views and replay.
-  - A reconfigured connector applies to new negotiations only.
+  - A reconfigured connector's permissions and revision apply to new negotiations only. Its product catalog and the seller's replay TTL are still read live (scope correction above).
   - Records written before D-61 have no recorded terms and fall back to the live configuration.
 - **Tests:** `tests/wire/d61-connector.test.ts`, 8 cases.
   - Each permission alone, both together, and the default.

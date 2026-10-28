@@ -56,6 +56,61 @@ describe("D-62: replies are checked against their schemas before they are sent",
   });
 });
 
+describe("D-62 follow-ups: the booked-but-invalid reply comes from the record alone", { skip: SKIP }, () => {
+  const book = async (env: Env) => {
+    const q = await env.call("POST", "/api/v1/quotes", { idempotency_key: k(), ...QUOTE });
+    assert.equal(q.status, 200, JSON.stringify(q.body));
+    return q.body.quote.quote_id as string;
+  };
+  const flag = async (env: Env, id: string) => ((await env.live.store.getProposal(id))!.ext!.iab as any).response_invalid;
+
+  it("D62-01: a failed operator-flag write does not change the reply; the retry agrees and writes the flag", async () => {
+    const env = await setup();
+    try {
+      const id = await book(env), dealId = `dl_${id.slice(3)}`;
+      const store = (env.live.facade.facade as any).cfg.store, real = store.mergeExtIfAbsent;
+      let failed = 0;
+      store.mergeExtIfAbsent = function (qid: string, ns: string, guard: string, fields: unknown) {
+        if (guard === "response_invalid" && failed++ === 0) return Promise.reject(new Error("store unavailable"));
+        return real.call(this, qid, ns, guard, fields);
+      };
+      breakSchema(env, "DealBookingResponse");
+      const a = { idempotency_key: k(), quote_id: id };
+      const first = await env.call("POST", "/api/v1/deals", a);
+      assert.equal(failed, 1, "the flag write was attempted and failed");
+      assert.equal(first.status, 500);
+      assert.match(first.body.detail.message, new RegExp(`media buy \\S+ .*deal ${dealId}.*Do not book this quote again`));
+      assert.equal(await flag(env, id), undefined);
+      const retry = await env.call("POST", "/api/v1/deals", a);
+      assert.deepEqual([retry.status, retry.body], [first.status, first.body], "a same-key retry returns the same answer");
+      assert.equal((await flag(env, id))?.schema, "DealBookingResponse", "and the retry wrote the flag");
+      assert.equal(env.buys(), 1);
+    } finally { await env.close(); }
+  });
+
+  it("D62-02: the reply and the flag name the booked quote, not IDs read from the rejected body", async () => {
+    const env = await setup();
+    try {
+      const id = await book(env), other = await book(env), dealId = `dl_${id.slice(3)}`;
+      const ok = await env.call("POST", "/api/v1/deals", { idempotency_key: k(), quote_id: id });
+      assert.equal(ok.status, 200, JSON.stringify(ok.body));
+      const media = String(ok.body.x_nfa_op_adcp.media_buy_id);
+      // The rejected body names another quote's deal and a media buy the seller never returned.
+      (env.live.facade.facade as any).validators.set("DealBookingResponse", (b: any) => {
+        b.deal.deal_id = `dl_${other.slice(3)}`;
+        b.x_nfa_op_adcp.media_buy_id = "mb_not_the_seller";
+        return false;
+      });
+      const r = await env.call("GET", `/api/v1/deals/${dealId}`);
+      assert.equal(r.status, 500);
+      assert.ok(r.body.detail.message.includes(`media buy ${media} `) && r.body.detail.message.includes(`deal ${dealId},`), r.body.detail.message);
+      assert.ok(!r.body.detail.message.includes("mb_not_the_seller"));
+      assert.equal((await flag(env, id))?.schema, "DealBookingResponse", "the booked quote is flagged");
+      assert.equal(await flag(env, other), undefined, "the quote named in the body is not");
+    } finally { await env.close(); }
+  });
+});
+
 for (const durable of [false, true]) {
   const store = durable ? "PgStore" : "MemoryStore";
   describe(`D-62: a deal that fails its schema after the seller accepted is a recorded booking for review (${store})`, { skip: SKIP }, () => {

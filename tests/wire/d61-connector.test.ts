@@ -105,6 +105,32 @@ describe("D-61: a negotiation keeps the connector terms it started with", { skip
     } finally { await env.close(); }
   });
 
+  // D61-01: a negotiation started without a connector revision keeps none; a later live revision is not filled in.
+  for (const legacy of [false, true]) {
+    it(`no revision at creation stays null in reports and reads after a live revision appears${legacy ? " (record without the key)" : ""}`, async () => {
+      const env = await setup(SANDBOX, BOTH);
+      try {
+        delete (env.config.context as { connector_revision?: string }).connector_revision;
+        const c = await create(env, `d61-norev-${legacy}`);
+        assert.equal(c.status, 201, JSON.stringify(c.body));
+        const id = c.body.bridge_proposal_id;
+        if (legacy) { // as a record written at 738cb08 stored it: the key omitted
+          const rec = (await env.store.getProposal(id))!;
+          delete rec.connector!.connector_revision;
+          assert.ok(await env.store.replaceProposal(rec, rec.revision));
+        } else assert.equal((await env.store.getProposal(id))!.connector!.connector_revision, null);
+        Object.assign(env.config.context, { connector_revision: "reconfigured@2" });
+        assert.equal((await cmd(env, id, { command: "revise", expected_revision: 1 }, k(`d61-norev-${legacy}-revise`))).status, 200);
+        assert.equal((await cmd(env, id, { command: "finalize", expected_revision: 2 }, k(`d61-norev-${legacy}-finalize`))).status, 200);
+        const acc = await cmd(env, id, accept, k(`d61-norev-${legacy}-accept`));
+        assert.equal(acc.body.operation.status, "CONFIRMED", JSON.stringify(acc.body));
+        assert.equal(acc.body.operation.report.connector_revision, null, "the report names no revision, not the live one");
+        const got = await env.call("GET", `/bridge/v1/proposals/${id}`);
+        assert.equal(got.body.view.connector_revision, null, "the view names no revision either");
+      } finally { await env.close(); }
+    });
+  }
+
   it("recovery and replay of a lost acceptance use the recorded terms, not the reconfigured ones", async () => {
     const env = await setup(SANDBOX, BOTH);
     try {

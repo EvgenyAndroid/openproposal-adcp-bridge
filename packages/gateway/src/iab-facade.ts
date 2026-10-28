@@ -35,7 +35,8 @@ export interface IabFacadeConfig {
   context: Pick<BridgeContext, "seller_capabilities">;
 }
 
-type Reply = { status: number; body: unknown };
+/** booked: the quote a deal reply belongs to, from the request or record, never read from the body itself (D62-02). */
+type Reply = { status: number; body: unknown; booked?: string };
 type Who = { principal: string; account: { account_id: string }; brand: { domain: string } };
 /** The one binding term outside the spend-only profile that the facade verifies itself (R2-05). */
 const IMPRESSIONS = ["/commercial_terms/purchases/0/impressions"];
@@ -130,20 +131,33 @@ export class IabFacade {
   /**
    * D-62: every reply is checked against its iab-agentic-primitives schema (errors against ErrorEnvelope) before it is
    * sent; an invalid body never leaves the facade. A deal that fails its schema is still a booking: the seller accepted
-   * it and the quote's owner and deal stay recorded, so no other key can book it again. The reply says so, names the
-   * media buy and deal, and the quote is flagged for an operator. The answer depends only on the stored deal, so a
-   * replay and a GET return the same one.
+   * it and the quote's owner and deal stay recorded, so no other key can book it again. The reply says so and names the
+   * media buy and deal, read from the quote's record (never from the rejected body, D62-02), and the quote is flagged
+   * for an operator. The reply does not depend on that flag write (D62-01): a failed write is retried by the next
+   * replay or GET, which return the same answer.
    */
   private async outgoing(r: Reply, success?: SuccessSchema): Promise<Reply> {
     const schema = r.status < 400 && success ? success : "ErrorEnvelope";
     if (this.valid(schema, r.body)) return r;
     if (schema === "DealBookingResponse") {
-      const b = r.body as Record<string, any> | null;
-      const dealId = String(b?.deal?.deal_id ?? ""), mediaBuy = String(b?.x_nfa_op_adcp?.media_buy_id ?? "");
-      if (dealId.startsWith("dl_")) await this.cfg.store.mergeExtIfAbsent(`qt_${dealId.slice(3)}`, "iab", "response_invalid", { response_invalid: { schema, at: this.cfg.now() } });
-      return err(500, "internal", `The seller accepted media buy ${mediaBuy} and it is recorded as deal ${dealId}, but the deal fails the iab-agentic-primitives DealBookingResponse schema, so it was not sent. Do not book this quote again: an operator is reviewing it. A retry with the same idempotency_key returns this answer.`);
+      const rec = r.booked ? await this.cfg.store.getProposal(r.booked) : undefined;
+      if (rec?.state !== "accepted" || !(rec.ext?.iab as Record<string, any> | undefined)?.deal) {
+        return err(500, "internal", "The facade's deal reply failed the iab-agentic-primitives DealBookingResponse schema, so it was not sent. Read the deal with GET /api/v1/deals/{deal_id} before booking again.");
+      }
+      const dealId = `dl_${rec.bridge_proposal_id.slice(3)}`, mediaBuy = await this.mediaBuy(rec);
+      await this.cfg.store.mergeExtIfAbsent(rec.bridge_proposal_id, "iab", "response_invalid", { response_invalid: { schema, at: this.cfg.now() } }).catch(() => undefined);
+      return err(500, "internal", `The seller accepted media buy ${mediaBuy} and it is recorded as deal ${dealId}, but the deal fails the iab-agentic-primitives DealBookingResponse schema, so it was not sent. Do not book this quote again: it needs operator review. A retry with the same idempotency_key returns this answer.`);
     }
     return err(500, "internal", `The facade's reply failed the iab-agentic-primitives ${schema} schema, so it was not sent.${schema === "ErrorEnvelope" ? "" : " Nothing was booked."}`);
+  }
+
+  /** The media buy the seller returned to the confirmed accept_proposal of this quote. */
+  private async mediaBuy(rec: BridgeProposalRecord): Promise<string> {
+    for (const id of [...rec.operations].reverse()) {
+      const op = await this.cfg.store.getOperation(id);
+      if (op?.command === "accept" && op.status === "CONFIRMED") return String((op.response as Record<string, any> | null)?.media_buy_id ?? "");
+    }
+    return "";
   }
 
   private productList(url: string): Reply {
@@ -331,7 +345,9 @@ export class IabFacade {
     if (revealsIdentity(body.buyer_identity)) return unsupported("buyer_identity", "$.buyer_identity", "buyer_identity must be consistent with the identity the quote was priced for; quotes carry none and the facade cannot verify one, so send it null or empty.");
     const { scope, fingerprint, claim } = await this.claim("deal", who.principal, body);
     if (claim.kind === "conflict") return err(409, "idempotency_conflict", "idempotency_key was already used with a different request body");
-    if (claim.kind === "replay") return { status: claim.status, body: claim.body };
+    // D62-02: a deal is only ever this key's booking of the quote it names, so that quote is the trusted owner of the reply.
+    const booked = String(body.quote_id);
+    if (claim.kind === "replay") return { status: claim.status, body: claim.body, booked };
     // A claim still in flight is resumed: every step is keyed per (scope, step) and the record says how far it got.
     let reply: Reply;
     try {
@@ -343,9 +359,9 @@ export class IabFacade {
     // A completed reply is immutable (R3-02): if another attempt completed this key first, its reply stands.
     if (reply.status !== 503 && !(await this.cfg.store.completeIdempotency(scope, reply.status, reply.body))) {
       const now = await this.cfg.store.claimIdempotency(scope, fingerprint, this.cfg.now());
-      if (now.kind === "replay") return { status: now.status, body: now.body };
+      if (now.kind === "replay") return { status: now.status, body: now.body, booked };
     }
-    return reply;
+    return { ...reply, booked };
   }
 
   private async bookResume(who: { principal: string; account: { account_id: string } }, body: Record<string, any>, scope: string): Promise<Reply> {
@@ -415,7 +431,7 @@ export class IabFacade {
   private async readDeal(principal: string, dealId: string): Promise<Reply> {
     const rec = dealId.startsWith("dl_") ? await this.cfg.store.getProposal(`qt_${dealId.slice(3)}`) : undefined;
     const deal = (rec?.ext?.iab as Record<string, any> | undefined)?.deal;
-    return rec && rec.principal === principal && deal ? { status: 200, body: deal } : err(404, "not_found", "Unknown deal_id.");
+    return rec && rec.principal === principal && deal ? { status: 200, body: deal, booked: rec.bridge_proposal_id } : err(404, "not_found", "Unknown deal_id.");
   }
 }
 

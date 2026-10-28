@@ -62,7 +62,8 @@ export interface BridgeProposalRecord {
   ext?: Record<string, unknown>;
   /**
    * D-61: the connector terms the negotiation started under, recorded once at creation. Every later step, recovery,
-   * read-back, view and replay of this proposal is evaluated under these, not the live connector configuration.
+   * read-back, view and replay of this proposal is evaluated under these, not the live connector configuration. The
+   * product catalog and the seller's replay TTL are not part of them and stay live (D-63).
    * Absent only on records written before D-61, which fall back to the live configuration.
    */
   connector?: ConnectorTerms;
@@ -70,7 +71,8 @@ export interface BridgeProposalRecord {
 
 /** D-61: the parts of the connector configuration that decide what a seller snapshot may contain. */
 export interface ConnectorTerms {
-  connector_revision?: string;
+  /** null when the connector named no revision (D61-01); a recorded set without the key is read as null. */
+  connector_revision?: string | null;
   seller_terms: "spend_only" | "budget_and_impressions";
   purchase_formats: "explicit" | "by_product";
 }
