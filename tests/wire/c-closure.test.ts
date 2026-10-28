@@ -181,7 +181,7 @@ describe("C-04: qualification fails a schema-valid but inconsistent seller", { s
     commitment: { amount: 80000, currency: "USD", start: "2026-11-02T00:00:00-05:00", end: "2026-12-21T23:59:59-05:00" },
   };
   const action = (a: AdcpBody) => (a.refinements as any[] | undefined)?.[0]?.action;
-  async function qualify(corrupt: (tool: string, args: AdcpBody, body: any) => void, extra: Partial<FixtureSellerConfig> = {}) {
+  async function qualify(corrupt: (tool: string, args: AdcpBody, body: any) => void, extra: Partial<FixtureSellerConfig> = {}, opts: Partial<QualifyOptions> = {}) {
     const token = randomUUID();
     const seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy: "exact", ...extra, accounts: { qualifier: { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } } });
     const srv = await startAdcpMcpServer({ name: "fixture-native-seller", version: "0.1.0", schemaDir: SCHEMAS, tools: seller.tools(), tokens: new Map([[token, "qualifier"]]) });
@@ -193,7 +193,7 @@ describe("C-04: qualification fails a schema-valid but inconsistent seller", { s
       return res;
     };
     try {
-      const report = await qualifySeller(client, OPTS);
+      const report = await qualifySeller(client, { ...OPTS, ...opts });
       return { report, failed: report.checks.filter((c) => !c.pass).map((c) => c.id), tools: client.transcript.map((e) => e.tool), valid: client.transcript.every((e) => e.response_schema_valid), seller, polls: client.transcript.filter((e) => e.tool === "get_task_status").map((e) => e.request) };
     } finally { await client.close(); await srv.close(); }
   }
@@ -253,6 +253,47 @@ describe("C-04: qualification fails a schema-valid but inconsistent seller", { s
     assert.deepEqual(r.failed, ["idempotency.replay_payload"]);
     assert.deepEqual(r.tools, ["get_adcp_capabilities", "request_proposals", "request_proposals", "request_proposals"], "no call after the replay");
     assert.equal(holds(r.seller), 0);
+  });
+
+  // Q-01 (verification of fc836fa): the replay comparison covers the cached task payload, not the response-time
+  // envelope (`replayed`, the protocol-generated `message`, `timestamp`). Lifecycle calls after the replay mean it passed.
+  const replayOf = (t: string, b: any) => t === "request_proposals" && b.replayed === true;
+  const reverseKeys = (o: any): any => Array.isArray(o) ? o.map(reverseKeys) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).reverse().map(([k, v]) => [k, reverseKeys(v)])) : o;
+  const stoppedAtReplay = (r: Awaited<ReturnType<typeof qualify>>) => {
+    assert.equal(r.valid, true);
+    assert.equal(r.report.passed, false);
+    assert.deepEqual(r.tools, ["get_adcp_capabilities", "request_proposals", "request_proposals", "request_proposals"], "no conflict probe and no lifecycle call after the replay");
+    assert.equal(holds(r.seller), 0);
+  };
+  for (const [name, corrupt] of [
+    ["only the replay's protocol message differs", (t: string, _a: AdcpBody, b: any) => { if (t === "request_proposals" && b.proposals) b.message = b.replayed ? "Returning the cached proposal." : "Found one matching proposal."; }],
+    ["original and replay carry the same message", (t: string, _a: AdcpBody, b: any) => { if (t === "request_proposals" && b.proposals) b.message = "Found one matching proposal."; }],
+    ["the replay's JSON keys are in another order", (t: string, _a: AdcpBody, b: any) => { if (replayOf(t, b)) { const r = reverseKeys(b); for (const k of Object.keys(b)) delete b[k]; Object.assign(b, r); } }],
+  ] as const) {
+    it(`Q-01: a replay where ${name} still qualifies`, async () => {
+      const r = await qualify(corrupt);
+      assert.equal(r.valid, true);
+      assert.equal(r.report.passed, true, r.failed.join());
+      assert.equal(buys(r.seller), 1);
+    });
+  }
+  const fullBrand = { domain: "fixture-brand.example", brand_id: "house", countries: ["CA", "US"] };
+  for (const [name, corrupt, opts] of [
+    ["changes the draft's expiry", (t: string, _a: AdcpBody, b: any) => { if (replayOf(t, b)) b.proposals[0].expires_at = new Date(Date.parse(b.proposals[0].expires_at) + 1000).toISOString(); }, {}],
+    ["changes a cached product", (t: string, _a: AdcpBody, b: any) => { if (replayOf(t, b)) b.products[0].name = "Different cached product name"; }, {}],
+    ["reorders a cached array (the country set) under an honest digest", (t: string, _a: AdcpBody, b: any) => { if (replayOf(t, b)) rebrand(b.proposals[0], { ...fullBrand, countries: ["US", "CA"] }); }, { brand: fullBrand }],
+    ["changes its task status", (t: string, _a: AdcpBody, b: any) => { if (replayOf(t, b)) delete b.status; }, {}],
+  ] as const) {
+    it(`Q-01: a replay that ${name} fails idempotency.replay_payload before anything else`, async () => {
+      const r = await qualify(corrupt, {}, opts);
+      stoppedAtReplay(r);
+      assert.deepEqual(r.failed, ["idempotency.replay_payload"]);
+    });
+  }
+  it("Q-01: a replay without its marker still fails idempotency.replay before anything else", async () => {
+    const r = await qualify((t, _a, b) => { if (replayOf(t, b)) delete b.replayed; });
+    stoppedAtReplay(r);
+    assert.deepEqual(r.failed, ["idempotency.replay"]);
   });
 
   it("valid synchronous and asynchronous sellers still pass (controls)", async () => {

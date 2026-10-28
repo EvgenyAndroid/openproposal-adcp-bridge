@@ -76,7 +76,12 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
 }
 
 const STOP = Symbol("qualify.stop");
-const withoutReplayed = ({ replayed: _, ...body }: AdcpBody) => body;
+// Q-01: the seller caches the inner task payload, not the envelope (security.mdx rules 2 and 4). The envelope fields
+// produced at response time (protocol-envelope.json: `replayed`, the protocol-generated `message`, `timestamp`) may
+// differ on a replay; MCP carries them flat beside the payload. Everything else, including status, task_id, context and
+// errors, must be the cached answer.
+const RESPONSE_TIME = new Set(["replayed", "message", "timestamp"]);
+const cachedPayload = (body: AdcpBody) => Object.fromEntries(Object.entries(body).filter(([k]) => !RESPONSE_TIME.has(k)));
 
 async function lifecycleChecks(
   qc: QualifyClient, opts: QualifyOptions, check: (id: string, pass: boolean, rule: string, detail: string) => boolean,
@@ -114,8 +119,8 @@ async function lifecycleChecks(
   const replay = await client.call("request_proposals", reqArgs);
   const prerequisites = [
     check("idempotency.replay", replay.replayed === true && JSON.stringify((replay.proposals as any[])?.[0]?.proposal_id) === JSON.stringify(draft.proposal_id), "security.mdx rules 2 and 4", `replayed ${String(replay.replayed)}`),
-    // C-04: a replay is the original answer, not a new one with the same id; only the `replayed` marker may differ.
-    check("idempotency.replay_payload", jcs(withoutReplayed(replay)) === jcs(withoutReplayed(req)), "security.mdx: a replay returns the cached response", "replayed body compared canonically with the original, excluding `replayed`"),
+    // C-04: a replay is the original answer, not a new one with the same id (Q-01: response-time envelope aside).
+    check("idempotency.replay_payload", jcs(cachedPayload(replay)) === jcs(cachedPayload(req)), "security.mdx rules 2 and 4: a replay returns the cached inner payload", "replayed body compared canonically with the original, excluding the response-time envelope fields replayed, message and timestamp"),
   ];
   // Without a working replay, the conflict probe itself could execute; it runs only after replay is shown to work.
   if (!prerequisites.includes(false)) {

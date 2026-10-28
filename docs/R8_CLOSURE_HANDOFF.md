@@ -1,5 +1,28 @@
 # R8 closure handoff: full review of c4ad0e6
 
+## Round 4: Q-01 from the verification of fc836fa (28 October 2026)
+
+The verification of `fc836fa` passed 317 of 317 tests on its first run. It closed every Round 3 item: C-02 / R8-04, both
+qualifier cases, the MemoryStore insert and the moving-clock batch. It found one P2 compatibility issue, Q-01: the replay
+comparison rejected a replay whose only change was the protocol-generated `message`. That is a false rejection, not an
+unsafe booking. Status of the fix: **implemented, awaiting independent verification.**
+
+- **Base:** `fc836fa`. **Fix:** the commit that contains this section (D-58); its SHA is given with the handoff.
+- **Checks on that tree:** typecheck pass; policy:check pass; parallel pass 221 tests, 221 pass, 0 fail, 0 cancelled,
+  0 skipped, 0 todo; serial pass 104 tests, 104 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo. **325 tests, all
+  passing** (317 before, plus 8 Q-01 cases). This was the first and only full run on this tree; there were no red runs.
+- **Evidence level:** fixture and upstream_local. Owner-sandbox compatibility is still untested.
+
+| ID | Fix (where) | Regression (file: test) |
+|---|---|---|
+| Q-01 | The replay is compared canonically with the original after removing only the envelope fields produced at response time: `replayed`, `message` and `timestamp` (protocol-envelope.json; security.mdx rules 2 and 4). Status, `task_id`, `context`, errors and the whole task payload must still match (`qualify.ts`) | c-closure: "Q-01: a replay where only the replay's protocol message differs / original and replay carry the same message / the replay's JSON keys are in another order still qualifies"; "Q-01: a replay that changes the draft's expiry / changes a cached product / reorders a cached array (the country set) under an honest digest / changes its task status fails idempotency.replay_payload before anything else"; "Q-01: a replay without its marker still fails idempotency.replay…"; the earlier brand-change, TASK_FAILED-summary and valid sync/async controls unchanged |
+
+**On the `fc836fa` qualifier:** only "only the replay's protocol message differs" fails. The other seven Q-01 cases already
+behaved correctly there and still do.
+
+Not changed: the conservative full-detail error comparison and the escalation of an outer `submitted` poll before the
+shared classifier. The reviewer recorded both as limitations, not unsafe paths.
+
 ## Round 3: follow-ups from the verification of 933b0fd (28 October 2026)
 
 The verification of `933b0fd` closed C-01, C-03, C-04, DF-01 and the original DF-02 case at their original scope.
