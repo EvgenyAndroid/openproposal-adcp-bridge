@@ -4,6 +4,7 @@
 // there delivers or bills. Run by the owner's instruction (27 October 2026). Writes docs/transcripts/sandbox-live.json.
 //   node scripts/sandbox-pair.ts
 // The bearer is a public sandbox handle (any demo-* key is a sandbox principal on that host); it is not a secret.
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +23,10 @@ const SANDBOX_KEY = "demo-nfa-bridge-pair-v1";
 const SELLER_ID = "reg:nofluffadvisory-sandbox";
 const BRIEF = "Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.";
 const BRAND = { domain: "bridge-pairing.example" };
+// D-63: the run is evidence for one exact commit, so a tree with uncommitted tracked changes is refused before any call.
+const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
+if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("Commit or discard tracked changes first: the transcript names the exact commit it ran.");
+const BRIDGE_COMMIT = git("rev-parse", "HEAD");
 const run = randomBytes(4).toString("hex");
 const now = () => new Date().toISOString();
 const fail = (msg: string): never => { throw new Error(msg); };
@@ -152,7 +157,10 @@ selections: {}
     writeFileSync(join(ROOT, "docs", "transcripts", "sandbox-live.json"), JSON.stringify({
       evidence: "owner_sandbox",
       note: "Live run against the owner's sandbox seller (sandbox.sell.nofluffadvisory.com) on the owner's instruction. Sandbox only: nothing delivers or bills. Owner-operated, independently implemented from the bridge; not a third-party partner. The bearer was a public sandbox handle; the Bridge API token was random per run and is not recorded.",
-      ran_at: now(), endpoint: ENDPOINT, seller_terms: "budget_and_impressions", purchase_formats: "by_product", product: product.product_id, media_buy_id: mediaBuyId, checks, view_extension: viewExt ?? null, findings,
+      ran_at: now(), bridge_commit: BRIDGE_COMMIT, endpoint: ENDPOINT, seller_terms: "budget_and_impressions", purchase_formats: "by_product", product: product.product_id, media_buy_id: mediaBuyId, checks, view_extension: viewExt ?? null, findings,
+      // D-63: the connector context, fixed for the whole run (catalog and replay TTL included); the seller answers it
+      // was sampled from (capabilities, probe draft, get_products) are in seller_wire.
+      connector_context: context,
       bridge_api: http, seller_wire: client.transcript, read_back: { request: { media_buy_ids: [mediaBuyId] }, response: readBack, schema_issues: readBackIssues },
     }, null, 2) + "\n");
     if (Object.values(checks).some((v) => v !== true)) process.exitCode = 1;
