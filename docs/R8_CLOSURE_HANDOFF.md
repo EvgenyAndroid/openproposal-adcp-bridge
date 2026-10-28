@@ -1,7 +1,38 @@
 # R8 closure handoff: full review of c4ad0e6
 
-Status of every item below: **implemented, awaiting independent verification.** Nothing here is closed until an
-independent review replays the original failure cases against the pinned commit and confirms valid flows still work.
+## Round 2: residuals from the closure review of 03890c8 (28 October 2026)
+
+The independent closure review of `03890c8` confirmed R8-01, R8-03, R8-05 to R8-10, R8-12 to R8-14, F-01, F-02 and the
+decimal bound at their original scope, and accepted the four choices below. R8-02, R8-04 and R8-11 were partial. Their
+residuals, one qualification follow-up and two fixture follow-ups are fixed here. Status of each: **implemented,
+awaiting independent verification.** R8-02, R8-04 and R8-11 stay open until that verification.
+
+- **Base:** `03890c8`. **Fixes:** the commit that contains this section (D-56); its SHA is given with the handoff.
+- **Checks on that tree:** `npm run typecheck`, `npm run policy:check` and `npm test` (two passes). Totals: typecheck pass;
+  policy:check pass; parallel pass 201 tests, 201 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo; serial pass 102 tests,
+  102 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo. **303 tests, all passing** (279 before, plus 22 in `c-closure` and
+  the C-03 case on both stores).
+- **Evidence level:** fixture and upstream_local. No live endpoint, booking, deployment or outreach.
+- **Probes:** each residual probe in the review bundle asserts the bad behaviour at `03890c8`. Each became a
+  corrected-behaviour regression below. Every bug case was run against the `03890c8` source and fails there; every
+  control passes there and here.
+
+| ID | Fix (where) | Regression (file: test) |
+|---|---|---|
+| C-01 / R8-02 | `brandKey` compares domain, `brand_id` and the country set, with presence significant and order not; `brandCondition` records the canonical key (`requests.ts`) | c-closure: "added, removed or changed brand_id and countries…", "a revision with brand_id added / countries added / countries changed…", "a reordered country set still books…", "an acceptance with a changed country set is never booked…" |
+| C-02 / R8-04 | Before terminal settlement: completed needs a non-fatal result and no error summary; failed/rejected need no successful result and a summary that agrees with the canonical error; conflicts are manual review, fenced (`bridge-api.ts` `reconcileOperation`) | c-closure: five conflict cases, three controls (status-only failure, consistent canonical failure, valid completion) |
+| C-03 / R8-11 | Quote written by `mergeExtIfAbsent(…, "quote")`, returning the persisted winner; `replaceProposal`, `recordIntent` and `settle` keep the stored `ext` on both stores; success needs the current `booking_scope` (`iab-facade.ts`, `store.ts`) | r8-iab, MemoryStore and PgStore: "C-03: a delayed quote write past a retry and a committed booking claim…" (the reviewer's exact schedule, with replays and a PgStore restart); the four R8-11 schedules unchanged |
+| C-04 | Draft, revised, committed and accepted snapshots keep the run's full BrandKey; refinement lineage (`source_proposal_id` and `parent_proposal_id`); poll task id/type correlated and the account sent; `acceptanceBindingIssues` and accepted-proposal identity (`qualify.ts`) | c-closure: media buy id, purchase binding, wrong task id, redigested wrong brand, wrong finalize source; valid sync and async controls |
+| DF-01 | Fixture checks the issuing account on every refinement (`fixture-seller`) | c-closure: "DF-01: a same-brand foreign account can neither revise nor hold…" |
+| DF-02 | Fixture checks a multi-finalize batch whole (all finalize, no duplicates, every source a live draft) before any hold (`fixture-seller`) | c-closure: "DF-02: a live-first, expired-second finalize batch is refused…" |
+
+Not changed: the four design choices, D-52 (opt-in per connector), the load flake (cause unproven), and IAB `agent_url`.
+Direction A already refused foreign refinements and multi-refinement batches.
+
+## Round 1: full review of c4ad0e6
+
+Status at the time: implemented, awaiting independent verification. The closure review above confirmed or reopened
+each item.
 
 - **Reviewed base:** `c4ad0e6`. **Fixes:** `edbdd73` (D-55), plus this handoff and one added MemoryStore regression
   (R8-13) in the commit that contains this file. Review that commit; its SHA is given with the handoff.
@@ -10,7 +41,7 @@ independent review replays the original failure cases against the pinned commit 
 - **Evidence level:** fixture and upstream_local. No live endpoint, booking, deployment or outreach. The owner-sandbox
   transcript (`mb_ccaa04c9ba47`) predates these fixes and is not claimed to exercise them.
 
-## Closure map
+### Closure map
 
 Test files: `core` = `tests/wire/r8-core.test.ts`, `da` = `tests/wire/r8-direction-a.test.ts`,
 `iab` = `tests/wire/r8-iab.test.ts`, `qual` = `tests/wire/r8-qualify.test.ts`, `dec` = `tests/core/r8-decimal.test.ts`.
@@ -35,7 +66,7 @@ Test files: `core` = `tests/wire/r8-core.test.ts`, `da` = `tests/wire/r8-directi
 | F-02 | Fixture's declined-source check moved inside the replay boundary | da: "F-02: exact replay of a successful revision still replays after the source is declined" |
 | Decimal | Coefficient ≤ 400 digits, |exponent| ≤ 400, scale ≤ 800, checked before any BigInt (`primitives.ts`) | dec: all three tests |
 
-## Store coverage
+### Store coverage
 
 | Behaviour | MemoryStore | PgStore |
 |---|---|---|
@@ -44,7 +75,7 @@ Test files: `core` = `tests/wire/r8-core.test.ts`, `da` = `tests/wire/r8-directi
 | Operator-resolution replay (R8-13), interrupted after commit | yes, in-process | yes, across a restart |
 | Async recovery (R8-01, R8-04) | yes | not separately; the poll logic is store-independent and settles through the same `settle` |
 
-## Async recovery cases (`r8-core`, "R8-01 / R8-04")
+### Async recovery cases (`r8-core`, "R8-01 / R8-04")
 
 | Case | Expected after the fix |
 |---|---|
@@ -55,21 +86,21 @@ Test files: `core` = `tests/wire/r8-core.test.ts`, `da` = `tests/wire/r8-directi
 | Task canceled | `MANUAL_REVIEW_REQUIRED` |
 | Status lookup lost | `RECONCILING`, still fenced; the next valid completed poll confirms and the proposal is accepted (valid flow preserved) |
 
-## Choices for the reviewer to check
+### Choices for the reviewer to check
 
 1. R8-04: a refused lookup that is not marked transient escalates to manual review rather than polling forever.
 2. R8-10: refusal rather than mapping, because no verifiable mapping from IAB identity to the configured account exists.
 3. R8-08: an accepted or held committed successor blocks a fresh-key finalize until its hold expires; a declined one does not.
 4. R8-09: an ask with typed constraints is `partial`/`uninterpreted`; an ask alone keeps `unable`.
 
-## Not done
+### Not done
 
 - D-52 stays opt-in per connector. Splitting budget-and-impressions from the absent-format fallback, and recording the
   effective connector configuration per negotiation, are planned before a second seller shape.
 - The load flake's cause is unproven; connect and `tools/list` errors now carry the transport cause.
 - IAB `agent_url` is still accepted and ignored; the facade does not validate its own responses before sending.
 
-## Suggested verification
+### Suggested verification
 
 Replay the original bundle with `bash run-probes.sh <repo> <results> --allow-changes`: each probe asserted the reviewed
 bug, so it should now fail at that assertion with the refusal or manual review shown above. Then run the three checks

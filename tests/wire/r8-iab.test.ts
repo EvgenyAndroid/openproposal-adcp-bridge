@@ -208,6 +208,62 @@ for (const durable of [false, true]) {
       } finally { await env.close(); }
     });
 
+    // C-03 (closure review of 03890c8): the reviewer's schedule. A quote write delayed past a same-key retry and past
+    // booking A's committed claim used to replace the whole ext record, erasing A's ownership so B booked too.
+    it("C-03: a delayed quote write past a retry and a committed booking claim keeps A the owner; B gets 409", async () => {
+      const env = await setup(durable);
+      try {
+        const s = env.live.store as any;
+        const d = delay(s, ["replaceProposal", "mergeExtIfAbsent"], (m, a) => m === "mergeExtIfAbsent" ? a[2] === "quote" : !!a[0]?.ext?.iab?.quote);
+        const qreq = { idempotency_key: k(), ...QUOTE };
+        const firstQuote = env.call("POST", "/api/v1/quotes", qreq);
+        await d.entered; // the first attempt is about to write its quote
+        const retry = await env.call("POST", "/api/v1/quotes", qreq);
+        assert.equal(retry.status, 200, JSON.stringify(retry.body));
+        const id = retry.body.quote.quote_id as string;
+        // Booking A commits its claim, then pauses before its caller continues.
+        const merge = s.mergeExtIfAbsent.bind(s);
+        let paused!: () => void, resume!: () => void;
+        const atClaim = new Promise<void>((r) => { paused = r; }), go = new Promise<void>((r) => { resume = r; });
+        let armed = true;
+        s.mergeExtIfAbsent = async (...a: any[]) => { const r = await merge(...a); if (armed && a[2] === "booking_scope") { armed = false; paused(); await go; } return r; };
+        const ka = k(), kb = k();
+        const bookA = env.call("POST", "/api/v1/deals", { idempotency_key: ka, quote_id: id, notes: "booking A" });
+        await atClaim;
+        d.release();
+        try {
+          const late = await firstQuote;
+          assert.equal(late.status, 200, JSON.stringify(late.body));
+          assert.deepEqual(late.body, retry.body, "every quote attempt returns the persisted winner");
+          const mid = (await env.live.store.getProposal(id))!.ext!.iab as any;
+          assert.ok(String(mid.booking_scope).includes(ka), "the delayed quote write did not erase A's claim");
+          assert.deepEqual(mid.quote, retry.body);
+          const b = await env.call("POST", "/api/v1/deals", { idempotency_key: kb, quote_id: id });
+          assert.equal(b.status, 409, JSON.stringify(b.body));
+          assert.equal(b.body.detail.error, "contention");
+          assert.ok(env.live.facade.facade.valid("ErrorEnvelope", b.body));
+        } finally { resume(); } // a failed assertion above must not leave booking A paused
+        const a = await bookA;
+        assert.equal(a.status, 200, JSON.stringify(a.body));
+        const fin = (await env.live.store.getProposal(id))!.ext!.iab as any;
+        assert.ok(String(fin.booking_scope).includes(ka));
+        assert.equal(fin.notes, "booking A");
+        assert.deepEqual(fin.deal, a.body);
+        assert.deepEqual(a.body.deal.terms, retry.body.quote.terms);
+        assert.equal(env.buys(), 1);
+        assert.equal(holds(env), 1);
+        const replays = async () => {
+          assert.deepEqual((await env.call("POST", "/api/v1/deals", { idempotency_key: ka, quote_id: id, notes: "booking A" })).body, a.body);
+          assert.equal((await env.call("POST", "/api/v1/deals", { idempotency_key: kb, quote_id: id })).status, 409);
+          assert.deepEqual((await env.call("GET", `/api/v1/deals/${a.body.deal.deal_id}`)).body, a.body);
+          assert.deepEqual((await env.call("POST", "/api/v1/quotes", qreq)).body, retry.body);
+        };
+        await replays();
+        if (durable) { await env.restart(); await replays(); }
+        assert.equal(env.buys(), 1);
+      } finally { await env.close(); }
+    });
+
     it("a deal write delayed past a same-key retry's: the retry's persisted deal is what every reply and GET return", async () => {
       const env = await setup(durable);
       try {

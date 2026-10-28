@@ -88,7 +88,9 @@ export interface Store {
   getProposal(id: string): Promise<BridgeProposalRecord | undefined>;
   /**
    * Compare-and-swap on revision AND the pending-operation slot: the stored record must still have the revision and
-   * the pending operation the caller read (R2-03). False if another change won.
+   * the pending operation the caller read (R2-03). False if another change won. C-03: like recordIntent and settle, it
+   * keeps the stored `ext`; only insertProposal and mergeExtIfAbsent write metadata, so a stale whole-record write
+   * cannot erase it.
    */
   replaceProposal(p: BridgeProposalRecord, expectedRevision: number): Promise<boolean>;
   /**
@@ -148,8 +150,14 @@ export class MemoryStore implements Store {
   async replaceProposal(p: BridgeProposalRecord, expectedRevision: number) {
     const cur = this.proposals.get(p.bridge_proposal_id);
     if (!cur || cur.revision !== expectedRevision || cur.pending_operation !== p.pending_operation) return false;
-    this.proposals.set(p.bridge_proposal_id, clone(p));
+    this.write(p);
     return true;
+  }
+  /** C-03: a lifecycle write keeps the stored ext (see replaceProposal). */
+  private write(p: BridgeProposalRecord) {
+    const next = clone(p), ext = this.proposals.get(p.bridge_proposal_id)?.ext;
+    if (ext === undefined) delete next.ext; else next.ext = ext;
+    this.proposals.set(p.bridge_proposal_id, next);
   }
   async mergeExtIfAbsent(id: string, ns: string, guard: string, fields: Record<string, unknown>) {
     const cur = this.proposals.get(id);
@@ -191,7 +199,7 @@ export class MemoryStore implements Store {
     }
     const claim = scope ? this.idem.get(scope) : undefined;
     if (claim && claim.operation_id !== null && claim.operation_id !== op.operation_id) return false;
-    if (proposal) this.proposals.set(proposal.bridge_proposal_id, clone(proposal));
+    if (proposal) this.write(proposal);
     if (claim) claim.operation_id = op.operation_id;
     this.operations.set(op.operation_id, clone(op));
     this.outbox.set(row.outbox_id, clone(row));
@@ -215,7 +223,7 @@ export class MemoryStore implements Store {
     if (prior && TERMINAL.includes(prior.status) && prior.status !== op.status) return false;
     this.operations.set(op.operation_id, clone(op));
     if (outboxId) { const r = this.outbox.get(outboxId); if (r) r.state = "done"; }
-    if (proposal) this.proposals.set(proposal.bridge_proposal_id, clone(proposal));
+    if (proposal) this.write(proposal);
     if (reply) for (const e of this.idem.values()) if (e.operation_id === op.operation_id && e.status === 0) { e.status = reply.status; e.body = clone(reply.body); }
     const mine = own ? this.idem.get(own.scope) : undefined;
     if (mine && own && mine.status === 0) { mine.status = own.status; mine.body = clone(own.body); }
@@ -295,7 +303,8 @@ export class PgStore implements Store {
   /** CAS on revision and on the pending slot holding exactly `expectedPending` (undefined = empty). */
   private async cas(q: Q, p: BridgeProposalRecord, expectedRevision: number, expectedPending: string | undefined): Promise<boolean> {
     const r = await q.query(
-      `update proposals set record=$1, revision=$2 where tenant_id=$3 and bridge_proposal_id=$4 and revision=$5 and (record->>'pending_operation') is not distinct from $6`,
+      // C-03: the stored ext is kept (see replaceProposal); `record` on the right is the row's current value.
+      `update proposals set record = ($1::jsonb - 'ext') || case when record ? 'ext' then jsonb_build_object('ext', record->'ext') else '{}'::jsonb end, revision=$2 where tenant_id=$3 and bridge_proposal_id=$4 and revision=$5 and (record->>'pending_operation') is not distinct from $6`,
       [p, p.revision, this.tenant, p.bridge_proposal_id, expectedRevision, expectedPending ?? null]);
     return (r.affectedRows ?? 0) === 1;
   }

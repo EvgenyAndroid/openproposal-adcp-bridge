@@ -234,7 +234,17 @@ export function intentTerms(proposal: Record<string, unknown>): Record<string, u
 
 /** R8-02: the authenticated advertiser binds every snapshot; a digest only proves the terms hash, not whose they are. */
 export function brandCondition(brand: unknown): PostCondition {
-  return { id: "intent.brand", pointer: "/commercial_terms/brand", expected: brand, why: "The authenticated principal's brand binds every snapshot the seller returns." };
+  return { id: "intent.brand", pointer: "/commercial_terms/brand", expected: brandKey(brand), why: "The authenticated principal's brand binds every snapshot the seller returns." };
+}
+
+/** C-01: the whole BrandKey is the advertiser identity, in a fixed key order. An absent brand_id or countries is meaningful;
+ * countries are a set. */
+function brandKey(brand: unknown): Record<string, unknown> {
+  const b = asRecord(brand) ?? {};
+  const out: Record<string, unknown> = { domain: b.domain };
+  if ("brand_id" in b) out.brand_id = b.brand_id;
+  if ("countries" in b) out.countries = Array.isArray(b.countries) ? [...b.countries].sort() : b.countries;
+  return out;
 }
 
 export function checkSuccessor(successor: Record<string, unknown>, conditions: PostCondition[], sourceDigest?: string): string[] {
@@ -251,8 +261,7 @@ export function checkSuccessor(successor: Record<string, unknown>, conditions: P
     const exp = c.expected as Record<string, unknown>;
     switch (c.id) {
       case "intent.brand": {
-        const got = asRecord(terms.brand) ?? {};
-        if (got.domain !== exp.domain || ("brand_id" in exp && got.brand_id !== exp.brand_id)) failed.push(c.id);
+        if (JSON.stringify(brandKey(terms.brand)) !== JSON.stringify(brandKey(exp))) failed.push(c.id);
         break;
       }
       case "revise.total_budget": {

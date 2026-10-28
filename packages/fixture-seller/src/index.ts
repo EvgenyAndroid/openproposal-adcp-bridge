@@ -188,6 +188,8 @@ export class FixtureSeller {
       const src = this.proposals.get(String(r.proposal_id));
       if (!src) return adcpError("PROPOSAL_NOT_FOUND", `Unknown proposal ${String(r.proposal_id)}.`, "correctable");
       if (src.commercial_terms.brand.domain !== acct.brand_domain) return adcpError("PERMISSION_DENIED", "Proposal belongs to another account.", "terminal");
+      // DF-01: the issuing account owns every refinement too, not only accept and decline (F-01).
+      if (this.owners.get(src.proposal_id) !== acct.account_id) return adcpError("PERMISSION_DENIED", "Proposal belongs to another account.", "terminal");
     }
     return this.idempotent(ctx, acct.account_id, args, () => {
       // F-02: state checks run only for a new execution, so an exact replay still returns its original result.
@@ -197,6 +199,14 @@ export class FixtureSeller {
         // R8-08: a new key never mints a second hold while the committed successor's hold is unexpired (refine_proposals.mdx).
         const held = r.action === "finalize" ? this.proposals.get(this.successors.get(src.proposal_id) ?? "") : undefined;
         if (held && !this.declined.has(held.proposal_id) && t(held.expires_at) > t(this.cfg.now())) return adcpError("INVALID_STATE", `Proposal ${src.proposal_id} already has an unexpired committed successor ${held.proposal_id}.`, "correctable");
+      }
+      // DF-02: a finalize batch creates every hold or none (refine_proposals.mdx), so it is checked whole before any effect.
+      const finals = refinements.filter((r) => r.action === "finalize");
+      if (finals.length && refinements.length > 1) {
+        if (finals.length !== refinements.length) return adcpError("INVALID_REQUEST", "Finalize is exclusive: a batch that finalizes must finalize every refinement.", "correctable");
+        if (new Set(finals.map((r) => String(r.proposal_id))).size !== finals.length) return adcpError("INVALID_REQUEST", "A finalize batch names a proposal twice.", "correctable");
+        const bad = finals.map((r) => this.proposals.get(String(r.proposal_id))!).find((s) => s.proposal_status !== "draft" || t(s.expires_at) <= t(this.cfg.now()));
+        if (bad) return adcpError("INVALID_STATE", `Proposal ${bad.proposal_id} cannot be finalized, so no hold in this batch is created.`, "correctable");
       }
       const results = refinements.map((r) => {
         const src = this.proposals.get(String(r.proposal_id))!;

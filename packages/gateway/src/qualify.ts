@@ -3,7 +3,7 @@
 // pointed at a partner's sandbox, with the partner's agreement; accept (a media buy) needs its own explicit opt-in.
 // Every check names the rule it rests on. The caller labels the evidence; this module never claims more than it saw.
 import type { AdcpBody } from "@nfa-op-adcp/adcp-binding";
-import { termsDigest } from "@nfa-op-adcp/core";
+import { acceptanceBindingIssues, brandCondition, checkSuccessor, termsDigest } from "@nfa-op-adcp/core";
 
 export interface QualifyClient {
   tools(): Promise<string[]>;
@@ -15,7 +15,7 @@ export interface QualifyOptions {
   mode: "read_only" | "sandbox";
   /** Sandbox only: also accept the committed proposal (creates a media buy in the partner's sandbox). */
   allow_accept?: boolean;
-  brand: { domain: string };
+  brand: { domain: string; brand_id?: string; countries?: string[] };
   account?: { account_id: string };
   brief: string;
   /** Sandbox only: the commitment to negotiate to (fixed amount and exact flight). */
@@ -101,6 +101,10 @@ async function lifecycleChecks(
   // R3-04: a seller that executed the major-4 request may have created a draft; stop before anything further.
   if (!check("version.unsupported_major", (v4.adcp_error as any)?.code === "VERSION_UNSUPPORTED", "N-11", `answer to a major-4 request: ${String((v4.adcp_error as any)?.code ?? v4.status)}`)) return;
 
+  // C-04: schema validity is not consistency. Every snapshot keeps the run's brand, and each refinement answers for
+  // the proposal it was sent (refine-proposals-response.json: parent_proposal_id equals source_proposal_id).
+  const sameBrand = (p: any) => !!p && !checkSuccessor(p, [brandCondition(opts.brand)]).includes("intent.brand");
+  const lineage = (r: any, p: any, from: string) => r?.source_proposal_id === from && p?.parent_proposal_id === from;
   const reqArgs = { ...wire, idempotency_key: key("req"), brief: opts.brief, brand: opts.brand };
   const req = await client.call("request_proposals", reqArgs);
   const draft = (req.proposals as any[] | undefined)?.[0];
@@ -116,6 +120,7 @@ async function lifecycleChecks(
     prerequisites.push(check("idempotency.conflict", (conflict.adcp_error as any)?.code === "IDEMPOTENCY_CONFLICT", "security.mdx rule 5", `answer: ${String((conflict.adcp_error as any)?.code ?? conflict.status)}`));
   }
   prerequisites.push(check("digest.draft", termsDigest(draft.commercial_terms) === draft.terms_digest, "N-01: terms_digest is the JCS digest of commercial_terms", `stated ${String(draft.terms_digest)}`));
+  prerequisites.push(check("brand.draft", sameBrand(draft), "R8-02 / C-01: the full BrandKey binds every snapshot", `brand ${JSON.stringify(draft.commercial_terms?.brand)}`));
   // R3-04: every safety prerequisite gates every later step that changes state (revise, finalize, accept).
   if (prerequisites.includes(false)) return;
 
@@ -131,6 +136,8 @@ async function lifecycleChecks(
       check("revise.budget_exact", terms?.total_budget?.amount === c.amount && terms?.total_budget?.currency === c.currency, "D-24 post-condition revise.total_budget", `total_budget ${JSON.stringify(terms?.total_budget)}`),
       check("revise.flight_exact", terms?.purchases?.length === 1 && terms.purchases[0].start_time === c.start && terms.purchases[0].end_time === c.end, "D-24 post-condition revise.flight_exact (3.2 flight constraints are bounds)", `purchase flight ${JSON.stringify([terms?.purchases?.[0]?.start_time, terms?.purchases?.[0]?.end_time])}`),
       check("digest.revised", !!next && termsDigest(next.commercial_terms) === next.terms_digest, "N-01", `stated ${String(next?.terms_digest)}`),
+      check("brand.revised", sameBrand(next), "R8-02 / C-01", `brand ${JSON.stringify(next?.commercial_terms?.brand)}`),
+      check("lineage.revised", lineage(r, next, draft.proposal_id), "refine-proposals-response.json lineage", `source ${String(r?.source_proposal_id)}, parent ${String(next?.parent_proposal_id)}, sent ${String(draft.proposal_id)}`),
     ];
     // R2-08: a failed prerequisite ends the run before anything that places a hold or books.
     if (ok.includes(false)) return;
@@ -144,6 +151,8 @@ async function lifecycleChecks(
     check("lifecycle.finalize", f?.outcome === "finalized" && committed?.proposal_status === "committed", "refine_proposals.mdx; N-04 (finalize is an inventory hold)", `outcome ${String(f?.outcome)}, status ${String(committed?.proposal_status)}`),
     check("finalize.terms_unchanged", !!committed && committed.terms_digest === source.terms_digest && termsDigest(committed.commercial_terms) === committed.terms_digest, "D-03 post-condition finalize.terms_unchanged (digest recomputed)", `digest ${String(committed?.terms_digest)} vs source ${String(source.terms_digest)}`),
     check("finalize.hold_deadline", typeof committed?.expires_at === "string", "N-04: committed expires_at is the hold deadline", `expires_at ${String(committed?.expires_at)}`),
+    check("brand.committed", sameBrand(committed), "R8-02 / C-01", `brand ${JSON.stringify(committed?.commercial_terms?.brand)}`),
+    check("lineage.finalized", lineage(f, committed, source.proposal_id), "refine-proposals-response.json lineage", `source ${String(f?.source_proposal_id)}, parent ${String(committed?.parent_proposal_id)}, sent ${String(source.proposal_id)}`),
   ];
   if (!committed) return;
   if (finOk.includes(false)) {
@@ -159,7 +168,9 @@ async function lifecycleChecks(
       let task: AdcpBody = {};
       for (let i = 0; i < (opts.max_task_polls ?? 5) && task.status !== "completed" && task.status !== "failed"; i++) {
         // R8-01: include_result defaults to false in 3.2; without it a completed task may carry no result to check.
-        task = await client.call("get_task_status", { task_id: acc.task_id, include_result: true });
+        task = await client.call("get_task_status", { task_id: acc.task_id, include_result: true, ...(opts.account ? { account: opts.account } : {}) });
+        // C-04: an answer for another task is not evidence about this one.
+        if (!check("task.correlated", task.task_id === acc.task_id && task.task_type === "accept_proposal", "R8-01: the poll answers for the submitted task", `poll answered ${String(task.task_type)} task ${String(task.task_id)}, submitted accept_proposal task ${acc.task_id}`)) return;
       }
       if (task.status !== "completed") {
         check("lifecycle.accept", false, "accept_proposal.mdx; get_task_status", `task ${String(acc.task_id)} ended ${String(task.status ?? "unresolved")}`);
@@ -170,6 +181,10 @@ async function lifecycleChecks(
     const accepted = acc.accepted_proposal as any;
     check("lifecycle.accept", !!accepted && accepted.terms_digest === committed.terms_digest && termsDigest(accepted.commercial_terms) === accepted.terms_digest,
       "accept_proposal.mdx; post-condition accept.same_terms (digest recomputed)", `accepted digest ${String(accepted?.terms_digest)}`);
+    // C-04: the same verifier constraints the gateway enforces (R8-03), and the accepted snapshot is the committed one.
+    const issues = acceptanceBindingIssues(acc as Record<string, unknown>);
+    check("accept.binding", issues.length === 0, "media-buy-commitment-response.json verifier_constraints", issues.length ? issues.join(", ") : "media buy id and purchase bindings agree with the accepted snapshot");
+    check("accept.identity", accepted?.proposal_id === committed.proposal_id && sameBrand(accepted), "R8-02 / C-01; accept_proposal.mdx", `accepted ${String(accepted?.proposal_id)} for committed ${String(committed.proposal_id)}`);
   } else {
     const dec = await client.call("decline_proposals", { ...wire, idempotency_key: key("dec"), declines: [{ proposal_id: committed.proposal_id, reason: "other", detail: "Bridge qualification run; releasing the hold." }] });
     check("lifecycle.decline", (dec.results as any[] | undefined)?.[0]?.outcome === "declined", "decline_proposals.mdx", "hold released without accepting");

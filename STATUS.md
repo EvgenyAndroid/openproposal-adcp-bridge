@@ -35,7 +35,7 @@ The test suites and gate tests are fixture and upstream_local evidence. The live
 
 ## Full review of c4ad0e6 (27 October 2026)
 
-The first whole-codebase review (not a targeted re-check) found 14 findings (two P1, ten P2, two P3), two fixture gaps and one numeric robustness observation. All are **implemented, awaiting independent verification**, each with a regression test that fails on the reviewed behaviour. The closure map is `docs/R8_CLOSURE_HANDOFF.md`. The reviewer's probes were references only: many assert the reviewed bug. Evidence is fixture and local; no live run was repeated, and the owner-sandbox transcript is not claimed to exercise these fixes.
+The first whole-codebase review (not a targeted re-check) found 14 findings (two P1, ten P2, two P3), two fixture gaps and one numeric robustness observation, each fixed with a regression test that fails on the reviewed behaviour. An independent closure review of `03890c8` (28 October) closed 11 of the 14, F-01, F-02 and the numeric bound at their original scope; R8-02, R8-04 and R8-11 were partial (next section). The closure map is `docs/R8_CLOSURE_HANDOFF.md`. The reviewer's probes were references only: many assert the reviewed bug. Evidence is fixture and local; no live run was repeated, and the owner-sandbox transcript is not claimed to exercise these fixes.
 
 | ID | Finding | Fix | Regression tests |
 |---|---|---|---|
@@ -57,6 +57,19 @@ The first whole-codebase review (not a targeted re-check) found 14 findings (two
 | Numeric | Huge decimal exponents expanded into BigInt before bounding | Coefficient, exponent and scale bounded before allocation; typed refusal | `tests/core/r8-decimal.test.ts` |
 
 D-52 stays opt-in per connector (the reviewer's recommendation). Before a second seller shape, the budget-and-impressions acceptance should be split from the absent-format fallback and the effective connector configuration recorded with each negotiation; that is not done yet. Setup and `tools/list` failures now carry the transport cause too, for the load flake, whose cause is still unknown.
+
+## Closure review of 03890c8 (28 October 2026)
+
+The independent closure review reran typecheck, policy check and all 279 tests (no skips) and replayed the original failure cases. It confirmed R8-01, R8-03, R8-05 to R8-10 and R8-12 to R8-14, F-01, F-02 and the decimal bound at their original scope, and accepted the four design choices in the handoff. It reproduced three residuals, one qualification follow-up and two fixture-only follow-ups. All six are fixed below and **implemented, awaiting independent verification**; R8-02, R8-04 and R8-11 stay open until then. The reviewer's residual probes assert the bad behaviour and were turned into corrected-behaviour regressions, each of which fails on `03890c8`. Evidence is fixture and local only.
+
+| ID | Residual | Fix | Regression tests |
+|---|---|---|---|
+| C-01 / R8-02 (P1) | The brand check compared the domain, `brand_id` only when expected, and never `countries`, so an added `brand_id` or another country set was confirmed | The full BrandKey is the identity: `brand_id` and `countries` presence matter, countries compare as a set; recorded in canonical form in the intent | `tests/wire/c-closure.test.ts` |
+| C-02 / R8-04 (P2) | A `failed` or `rejected` poll cleared the fence even with a successful canonical result, or an error summary that disagreed with the canonical error | A terminal status settles only when the result and the error summary agree with it; any conflict is manual review with the fence kept | `c-closure` |
+| C-03 / R8-11 (P2) | A delayed quote write replaced the whole `ext` record and erased a committed booking claim, so two keys got 200 for one deal | The quote is a conditional merge returning the persisted winner; every lifecycle write (`replaceProposal`, `recordIntent`, `settle`) keeps the stored `ext` on both stores; success requires the current booking owner | `tests/wire/r8-iab.test.ts`, both stores, with PgStore restart |
+| C-04 (P2) | Qualification passed schema-valid contradictions (media buy id, purchase binding, poll task id, draft brand, finalize source) | Shared acceptance verifier, full-BrandKey checks on every snapshot, refinement lineage, poll correlation, and the account on polls | `c-closure` |
+| DF-01 (fixture) | A same-brand foreign account could revise and hold another account's draft | The issuing account owns every refinement | `c-closure` |
+| DF-02 (fixture) | A live-first, expired-second finalize batch left one hold behind an error | A finalize batch is checked whole before any effect; all holds or none | `c-closure` |
 
 ## Final-sweep review closure (580d250 → local fixes, 27 October 2026)
 

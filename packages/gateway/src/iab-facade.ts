@@ -275,10 +275,10 @@ export class IabFacade {
       seller_id: this.cfg.seller.seller_id, created_at: this.cfg.now(), expires_at: revised.expires_at,
     };
     const reply = { quote, x_nfa_op_adcp: { adcp_proposal_id: revised.proposal_id, terms_digest: revised.terms_digest, total_budget: amount, contracted_impressions: body.impressions, flight: { start, end }, evidence: "fixture" } };
-    if (!(await this.cfg.store.replaceProposal({ ...rec, ext: { iab: { request: body, quote: reply, quote_post: this.quotePost(amount, start, end, product.product_id, pricing.fixed_price, body.impressions) } } }, rec.revision))) {
-      throw new ConcurrentChange(`quote ${id} changed concurrently`);
-    }
-    return { status: 200, body: reply };
+    // C-03: merged only while absent, never as a whole-record write, so a delayed retry cannot erase a booking claim
+    // made after another attempt's quote; every attempt returns the persisted winner.
+    const persisted = await this.cfg.store.mergeExtIfAbsent(id, "iab", "quote", { quote: reply, quote_post: this.quotePost(amount, start, end, product.product_id, pricing.fixed_price, body.impressions) });
+    return { status: 200, body: persisted };
   }
 
   /** What every snapshot of a PG quote must keep, from the revise through finalize and acceptance (R2-05). */
@@ -367,6 +367,8 @@ export class IabFacade {
       rec = (await this.cfg.store.getProposal(rec.bridge_proposal_id))!;
     }
     if (rec.state !== "accepted") return err(409, "contention", `The quote is ${rec.state}.`);
+    // C-03: success is attributed only to the key that still owns the booking.
+    if ((rec.ext?.iab as Record<string, any> | undefined)?.booking_scope !== scope) return err(409, "contention", "Another booking of this quote is in progress.");
     const accepted = await this.cfg.store.getOperation(rec.operations.at(-1)!);
     const mediaBuy = String((accepted?.response as Record<string, any> | null)?.media_buy_id ?? "");
     const quote = iab.quote.quote;
