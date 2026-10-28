@@ -85,9 +85,16 @@ The first whole-codebase review (not a targeted re-check) found 14 findings (two
 
 D-52 stays opt-in per connector (the reviewer's recommendation). Before a second seller shape, the budget-and-impressions acceptance should be split from the absent-format fallback and the effective connector configuration recorded with each negotiation. (Since done: D-61, below.) Setup and `tools/list` failures now carry the transport cause too, for the load flake, whose cause is still unknown.
 
+## D-63 independently verified closed (28 October 2026)
+
+D61-01, D62-01 and D62-02 are independently verified closed at `657ca38`, within the reviewed scope; the D-61 scope correction is accurate, and the R8 and KA closures stay closed. Independent totals (Linux, Node 24.22.1): source hashes 127 of 127, typecheck and policy check pass, and 343 of 343 tests on the first and only full run (223 parallel, 120 serial), with no skips. Corrected closure probes: 11 for D-61 (8 MemoryStore, 3 PgStore restart) and 12 for D-62 (6 per store, with PgStore restarts). With the three `1657466` gateway files overlaid, the 4 new tests fail and the 12 earlier ones pass. The two original defect scripts now stop at their old-bug assertions, so the original bundle is not claimed as 31 of 31. No live run.
+- **Replay binding:** the `booked` quote id is bound on replay, because the principal-scoped fingerprint covers the whole body including `quote_id`; a changed `quote_id` or notes under the same key is a `409` before the response gate.
+- **Live catalog and replay TTL:** acceptable for the bounded owner-sandbox rerun if its context is fixed for the whole run and its sampled inputs and exact SHA are retained. Before durable negotiations across reconfiguration are claimed, pin the mapping evidence and the replay deadline in force at first dispatch.
+- **Remaining operating limit:** the booked-but-invalid warning is rebuilt from the proposal and its accept operation. If either read fails transiently, the first reply is the generic `500` ("could not be checked against its schema"), without the IDs or the warning, and no flag is written; after recovery the same key and `GET` return the booking-aware `500`. The reviewer reproduced this on both stores (4 probes). Ownership still holds, a fresh key gets `409`, and there is one buy. D-63 fixed the flag-write failure only; it does not make every storage failure keep the warning or byte-identical replies. Possible hardening, not done: a quote-aware no-rebook fallback when the record cannot be read.
+
 ## Verification of D-61 and D-62 (28 October 2026)
 
-The reviewer verified `738cb08` (D-61) and `1657466` (D-62): typecheck, policy check and 339 of 339 tests, 31 independent scenarios, no live endpoint. No duplicate booking occurred, and ownership held across a PgStore restart. The contract choices stand: a non-empty `agent_url` is refused, and a deal that fails its schema after acceptance is a typed `500 internal`. The pinned IAB buyer does not reconcile that 500 by itself; an operator does. Three P2 findings, now fixed (D-63), awaiting re-verification:
+The reviewer verified `738cb08` (D-61) and `1657466` (D-62): typecheck, policy check and 339 of 339 tests, 31 independent scenarios, no live endpoint. No duplicate booking occurred, and ownership held across a PgStore restart. The contract choices stand: a non-empty `agent_url` is refused, and a deal that fails its schema after acceptance is a typed `500 internal`. The pinned IAB buyer does not reconcile that 500 by itself; an operator does. Three P2 findings, fixed in D-63 and independently verified closed (above):
 - **D61-01.** A negotiation created without a `connector_revision` recorded no revision key, so its reports and views took a later live revision. The unset revision is now recorded as `null`, and a recorded set without the key (as `738cb08` wrote it) is read as `null`.
 - **D62-01.** If the operator-flag write failed after acceptance, the reply lost the media buy, the deal and the "do not book again" warning, and a retry answered differently. The reply no longer depends on that write; a failed write is retried by the next replay or `GET`, which give the same answer.
 - **D62-02.** The gate read the deal and media buy IDs from the rejected body, so it could flag another quote or leave the booked one unflagged. They now come from the quote the request or record names, and the media buy from that quote's confirmed `accept_proposal`.
@@ -96,7 +103,7 @@ The reviewer verified `738cb08` (D-61) and `1657466` (D-62): typecheck, policy c
 
 ## D-62: IAB facade, agent_url and outgoing validation (28 October 2026)
 
-This is new work after the R8 closure, separate from D-61. Status: **verified at `1657466` with two P2 follow-ups, fixed (D-63), awaiting re-verification.**
+This is new work after the R8 closure, separate from D-61. Status: **verified at `1657466`; its two P2 follow-ups are fixed and verified closed at `657ca38` (D-63).**
 
 - **`agent_url` is refused, not ignored.** The IAB contract offers it for registry trust verification of the buyer agent, which the facade does not perform.
   - A quote naming one gets a typed `400 unsupported_capability` at `$.agent_url`, before any seller call.
@@ -113,7 +120,7 @@ This is new work after the R8 closure, separate from D-61. Status: **verified at
 
 ## D-61: split connector permissions, recorded per negotiation (28 October 2026)
 
-This is new work after the R8 closure, not a review finding. Status: **verified at `738cb08` with one P2 follow-up and a scope correction, both addressed (D-63), awaiting re-verification.**
+This is new work after the R8 closure, not a review finding. Status: **verified at `738cb08`; its P2 follow-up and scope correction are verified closed at `657ca38` (D-63).**
 
 - **Two permissions, not one.**
   - `seller_terms: "budget_and_impressions"` now only admits the seller's per-purchase `budget` and `impressions`, verified as before.
@@ -138,7 +145,8 @@ Every item from the full review of `c4ad0e6` is now independently verified close
 - the conservative full-detail error comparison, and the outer-`submitted` poll escalation;
 - D-52 opt-in (split and recorded per negotiation since D-61), and the four design choices; IAB `agent_url` is refused and replies are schema-checked since D-62;
 - the load flake (`ECONNRESET` under load), since traced, reproduced and fixed (D-59), with runtime enforcement (D-60), both independently verified; the 30 s buffer remains a finite margin;
-- the owner sandbox, untested on the post-R8 SHAs;
+- the owner sandbox, untested on the post-R8 SHAs (D-63: rerun with a fixed context, retaining its inputs and SHA);
+- the IAB booked-but-invalid warning needs readable proposal and operation state (D-63 operating limit);
 - Phase 5 third-party qualification, still open.
 
 The full per-round history is in `docs/R8_CLOSURE_HANDOFF.md`.
