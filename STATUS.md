@@ -85,6 +85,23 @@ The first whole-codebase review (not a targeted re-check) found 14 findings (two
 
 D-52 stays opt-in per connector (the reviewer's recommendation). Before a second seller shape, the budget-and-impressions acceptance should be split from the absent-format fallback and the effective connector configuration recorded with each negotiation. (Since done: D-61, below.) Setup and `tools/list` failures now carry the transport cause too, for the load flake, whose cause is still unknown.
 
+## D-62: IAB facade, agent_url and outgoing validation (28 October 2026)
+
+This is new work after the R8 closure, separate from D-61. Status: **implemented, awaiting independent verification.**
+
+- **`agent_url` is refused, not ignored.** The IAB contract offers it for registry trust verification of the buyer agent, which the facade does not perform.
+  - A quote naming one gets a typed `400 unsupported_capability` at `$.agent_url`, before any seller call.
+  - Null, empty or absent keeps the flow. The unchanged buyer client sends it only when its caller sets it.
+- **Every reply is checked before it is sent,** against its iab-agentic-primitives schema: QuoteResponse, DealBookingResponse, ProductListResponse, or ErrorEnvelope for every error. An invalid body never leaves the facade.
+  - A quote, product list or error that fails becomes a typed `500 internal`. For quotes and product lists it also says nothing was booked.
+- **A deal that fails its schema after the seller accepted is still a booking.**
+  - The quote's owner and deal stay recorded, so another key gets `409 contention` and there is never a second buy.
+  - The reply is a typed `500 internal` that names the media buy and deal and says not to book again.
+  - The quote is flagged (`ext.iab.response_invalid`) for an operator.
+  - The answer depends only on the stored deal, so same-key retries and `GET` agree, including after a PgStore restart. Once the schema accepts the deal again, every route returns the recorded deal itself.
+- **Tests:** `tests/wire/d62-iab.test.ts`, 4 cases, both stores for the booking case.
+  - On the previous facade, all 4 fail. The 29 existing IAB tests pass through the new gate unchanged, so the facade's current replies were already schema-valid.
+
 ## D-61: split connector permissions, recorded per negotiation (28 October 2026)
 
 This is new work after the R8 closure, not a review finding. Status: **implemented, awaiting independent verification.**
@@ -110,7 +127,7 @@ This is new work after the R8 closure, not a review finding. Status: **implement
 
 Every item from the full review of `c4ad0e6` is now independently verified closed at its reported scope: R8-01 to R8-14, F-01, F-02, the decimal bound, C-01 to C-04, DF-01, DF-02, the Round 3 follow-ups and Q-01. The last fix, Q-01, was verified at `eeaecac`: typecheck, policy check and 325 of 325 tests on the first run (221 parallel, 104 serial), no skips, 25 independent probe cases, and the before/after confirmed on `fc836fa`. The replay comparator excludes the response-time `replayed`, `message` and `timestamp` fields, and schema-valid `message` changes qualify. A root `timestamp` on a `request_proposals` reply is still rejected by the pinned schema first, so it is not claimed to pass end to end. Closure covers the reported defects with valid controls. It is not proof that the code has no other bugs, and it is not an interoperability claim. Remaining limits:
 - the conservative full-detail error comparison, and the outer-`submitted` poll escalation;
-- D-52 opt-in (split and recorded per negotiation since D-61), the four design choices, and IAB `agent_url`;
+- D-52 opt-in (split and recorded per negotiation since D-61), and the four design choices; IAB `agent_url` is refused and replies are schema-checked since D-62;
 - the load flake (`ECONNRESET` under load), since traced, reproduced and fixed (D-59), with runtime enforcement (D-60), both independently verified; the 30 s buffer remains a finite margin;
 - the owner sandbox, untested on the post-R8 SHAs;
 - Phase 5 third-party qualification, still open.

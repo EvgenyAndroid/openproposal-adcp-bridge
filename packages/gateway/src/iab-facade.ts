@@ -43,6 +43,7 @@ const err = (status: number, error: string, message: string, unsupported: { capa
   ({ status, body: { detail: { error, message, unsupported } } });
 const unsupported = (capability: string, path: string, reason: string) => err(400, "unsupported_capability", reason, [{ capability, path, reason }]);
 const WIRE = { adcp_version: "3.2", adcp_major_version: 3 };
+type SuccessSchema = "QuoteResponse" | "DealBookingResponse" | "ProductListResponse";
 const UNSETTLED = ["DISPATCH_PENDING", "DISPATCHED", "OUTCOME_UNKNOWN", "RECONCILING", "MANUAL_REVIEW_REQUIRED"];
 /**
  * R8-10: a buyer_identity that reveals anything. The facade cannot verify one against the key's configured account and
@@ -98,20 +99,24 @@ export class IabFacade {
   }
 
   async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const send = (r: Reply): void => { res.writeHead(r.status, { "content-type": "application/json" }).end(JSON.stringify(r.body)); };
+    // D-62: nothing leaves the facade without passing its schema (see outgoing).
+    const send = async (r: Reply, success?: SuccessSchema): Promise<void> => {
+      const out = await this.outgoing(r, success).catch(() => err(500, "internal", "The reply could not be checked against its schema, so it was not sent."));
+      res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body));
+    };
     const path = (req.url ?? "").split("?")[0] ?? "";
     try {
-      if (req.method === "GET" && path === "/products") return send(this.productList(req.url ?? ""));
+      if (req.method === "GET" && path === "/products") return send(this.productList(req.url ?? ""), "ProductListResponse");
       const key = req.headers["x-api-key"] ?? /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
       const who = typeof key === "string" ? this.cfg.keys.get(key) : undefined;
       if (!who) return send(err(401, "unauthorized", "Send a facade API key in X-Api-Key or Authorization: Bearer."));
       let m: RegExpExecArray | null;
-      if (req.method === "GET" && (m = /^\/api\/v1\/deals\/([^/]+)$/.exec(path))) return send(await this.readDeal(who.principal, m[1]!));
+      if (req.method === "GET" && (m = /^\/api\/v1\/deals\/([^/]+)$/.exec(path))) return send(await this.readDeal(who.principal, m[1]!), "DealBookingResponse");
       if (req.method !== "POST") return send(err(404, "not_found", "No such route."));
       let body: Record<string, any>;
       try { body = (await readJson(req)) as Record<string, any>; } catch { return send(err(400, "validation", "The body is not valid JSON.")); }
-      if (path === "/api/v1/quotes") return send(await this.quote(who, body));
-      if (path === "/api/v1/deals") return send(await this.book(who, body));
+      if (path === "/api/v1/quotes") return send(await this.quote(who, body), "QuoteResponse");
+      if (path === "/api/v1/deals") return send(await this.book(who, body), "DealBookingResponse");
       if (path === "/proposals" || path.startsWith("/api/v1/negotiations") || path.startsWith("/api/v1/change-requests") || /^\/api\/v1\/deals\/[^/]+\/(makegoods|cancel)$/.test(path)) {
         return send(err(501, "unsupported_capability", "Negotiation, makegoods, cancellation and change requests are not offered: AdCP 3.2 fixed-price proposals have no counterpart the facade can enforce.", [{ capability: path, path: "$", reason: "not implemented by this facade (D-37)" }]));
       }
@@ -120,6 +125,25 @@ export class IabFacade {
       if (e instanceof SimulatedCrash) { res.destroy(); return; } // fault injection: the process "died", no reply
       return send(err(500, "internal", (e as Error).message));
     }
+  }
+
+  /**
+   * D-62: every reply is checked against its iab-agentic-primitives schema (errors against ErrorEnvelope) before it is
+   * sent; an invalid body never leaves the facade. A deal that fails its schema is still a booking: the seller accepted
+   * it and the quote's owner and deal stay recorded, so no other key can book it again. The reply says so, names the
+   * media buy and deal, and the quote is flagged for an operator. The answer depends only on the stored deal, so a
+   * replay and a GET return the same one.
+   */
+  private async outgoing(r: Reply, success?: SuccessSchema): Promise<Reply> {
+    const schema = r.status < 400 && success ? success : "ErrorEnvelope";
+    if (this.valid(schema, r.body)) return r;
+    if (schema === "DealBookingResponse") {
+      const b = r.body as Record<string, any> | null;
+      const dealId = String(b?.deal?.deal_id ?? ""), mediaBuy = String(b?.x_nfa_op_adcp?.media_buy_id ?? "");
+      if (dealId.startsWith("dl_")) await this.cfg.store.mergeExtIfAbsent(`qt_${dealId.slice(3)}`, "iab", "response_invalid", { response_invalid: { schema, at: this.cfg.now() } });
+      return err(500, "internal", `The seller accepted media buy ${mediaBuy} and it is recorded as deal ${dealId}, but the deal fails the iab-agentic-primitives DealBookingResponse schema, so it was not sent. Do not book this quote again: an operator is reviewing it. A retry with the same idempotency_key returns this answer.`);
+    }
+    return err(500, "internal", `The facade's reply failed the iab-agentic-primitives ${schema} schema, so it was not sent.${schema === "ErrorEnvelope" ? "" : " Nothing was booked."}`);
   }
 
   private productList(url: string): Reply {
@@ -195,6 +219,9 @@ export class IabFacade {
       if (body[f] !== undefined && body[f] !== null) return unsupported(f, `$.${f}`, `${f} has no AdCP 3.2 counterpart the facade can enforce`);
     }
     if (revealsIdentity(body.buyer_identity)) return unsupported("buyer_identity", "$.buyer_identity", "buyer_identity cannot be verified against this API key's configured account and brand, and prices are not tiered by identity; send it null or empty.");
+    // D-62: agent_url is offered for registry trust verification, which the facade does not perform. Refused, never
+    // ignored: a buyer that sends one expects it to be checked. Null, empty or absent keeps the flow.
+    if (typeof body.agent_url === "string" && body.agent_url !== "") return unsupported("agent_url", "$.agent_url", "agent_url asks for registry trust verification of the buyer agent, which this facade does not perform; send it null or omit it.");
     if (body.target_cpm && body.target_cpm.currency !== undefined && body.target_cpm.currency !== "USD") return unsupported("currency", "$.target_cpm.currency", "Only USD is offered.");
     if (!Number.isSafeInteger(body.impressions) || body.impressions <= 0) return err(400, "validation", "impressions is required for PG deals");
     const dates = /^\d{4}-\d{2}-\d{2}$/;
