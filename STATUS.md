@@ -135,7 +135,7 @@ The independent closure review reran typecheck, policy check and all 279 tests (
 | R2-12 | Oracle setup not reproducible | **Fixed.** Committed lockfile, `npm ci`, import verification and a marker file; tests fail on an unverified setup (D-45). The reviewer's missing `zod/v3/index.js` was not reproduced here: the pinned `zod@4.6.5` ships it. | Clean reinstall verified; oracle suites 7/7 |
 | R2-13 | Status documents contradicted the code | **Fixed.** STABILITY rule 1 (definition pins are mandatory in 3.3, not a flag), README persistence per direction, this file and PLAN. | n/a |
 
-**Open, not a finding:** an intermittent local `fetch failed` on loopback HTTP during the parallel full run. It was seen in 2 of about 12 full runs on 26 and 27 October, in different tests, and in none of the last 4. The cause is not identified. Each affected test passes alone.
+**Since resolved:** an intermittent local `fetch failed` on loopback HTTP during the parallel full run, seen in 2 of about 12 full runs on 26 and 27 October. It was traced to a keep-alive clock skew and fixed (D-59, D-60, independently verified; see the load-flake entry above).
 
 **Phase 5 (partner qualification) is blocked on the owner.** It needs partners and outreach. The qualification kit is ready and has been run against local fixtures only.
 
@@ -201,7 +201,7 @@ Gate (PROPOSAL §12): *transaction and fault gates pass.*
 | Check | Result | Evidence level |
 |---|---|---|
 | `tsc --noEmit` (strict) | clean | n/a |
-| `node --test` | 213 pass, 0 fail, 0 skipped, 0 cancelled (sources fetched, both oracles set up and verified); the last 3 full runs clean, one earlier run hit the open flake above | fixture, upstream example, upstream_local |
+| `node --test` | 213 pass, 0 fail, 0 skipped, 0 cancelled (sources fetched, both oracles set up and verified); the last 3 full runs clean, one earlier run hit the load flake since fixed in D-59 | fixture, upstream example, upstream_local |
 | Re-check regressions (`tests/wire/r3.test.ts`, R3-04 in `tests/wire/qualify.test.ts`) | 15 + 3 pass | fixture |
 | Final-sweep regressions (`tests/core/r2.test.ts`, `tests/wire/r2.test.ts`) | 9 + 15 pass | fixture |
 | Crash and timeout fault tests (`tests/wire/durability.test.ts`) | 12 pass | fixture |
