@@ -1,0 +1,28 @@
+{"at":"2026-10-28T17:18:42.260Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"nfa-op-adcp-bridge\",\"version\":\"0.1.0\"}},\"jsonrpc\":\"2.0\",\"id\":0}"}
+{"at":"2026-10-28T17:18:42.488Z","status":200}
+{"at":"2026-10-28T17:18:42.500Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"notifications/initialized\",\"jsonrpc\":\"2.0\"}"}
+{"at":"2026-10-28T17:18:42.534Z","status":202}
+{"at":"2026-10-28T17:18:42.537Z","method":"GET","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":null}
+{"at":"2026-10-28T17:18:42.542Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"get_adcp_capabilities\",\"arguments\":{\"adcp_version\":\"3.2\"}},\"jsonrpc\":\"2.0\",\"id\":1}"}
+{"at":"2026-10-28T17:18:42.616Z","status":200}
+{"at":"2026-10-28T17:18:43.037Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"request_proposals\",\"arguments\":{\"adcp_version\":\"3.2\",\"adcp_major_version\":3,\"idempotency_key\":\"nfa-pair-probe-24764780\",\"brief\":\"Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.\",\"brand\":{\"domain\":\"bridge-pairing.example\"}}},\"jsonrpc\":\"2.0\",\"id\":2}"}
+{"at":"2026-10-28T17:18:43.040Z","status":405}
+{"at":"2026-10-28T17:18:44.022Z","status":200}
+{"at":"2026-10-28T17:18:44.319Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"get_products\",\"arguments\":{\"adcp_version\":\"3.2\",\"buying_mode\":\"brief\",\"brief\":\"Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.\"}},\"jsonrpc\":\"2.0\",\"id\":3}"}
+{"at":"2026-10-28T17:18:44.769Z","status":200}
+{"at":"2026-10-28T17:18:45.251Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"request_proposals\",\"arguments\":{\"adcp_version\":\"3.2\",\"adcp_major_version\":3,\"idempotency_key\":\"nfa-op-adcp:4221b0b65b6bb86f4506a86fee1c939b9fc26b0b283e5370\",\"brief\":\"Run of Essays display on nofluffadvisory.com, fixed CPM. Bridge pairing test, sandbox only.\",\"brand\":{\"domain\":\"bridge-pairing.example\"}}},\"jsonrpc\":\"2.0\",\"id\":4}"}
+{"at":"2026-10-28T17:18:46.051Z","status":200}
+{"at":"2026-10-28T17:18:46.096Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"refine_proposals\",\"arguments\":{\"adcp_version\":\"3.2\",\"adcp_major_version\":3,\"idempotency_key\":\"nfa-op-adcp:fbe5fce491ef093b3ef8f998dfa2c9fff42a6a42e1e15f9c\",\"refinements\":[{\"proposal_id\":\"prop_cfd2c63b9bdd4ef8\",\"action\":\"revise\",\"constraints\":{\"total_budget\":{\"min\":36,\"max\":36,\"currency\":\"USD\"},\"flight\":{\"start_no_later_than\":\"2026-11-02T00:00:00Z\",\"end_no_earlier_than\":\"2026-11-15T23:59:59Z\"}}}]}},\"jsonrpc\":\"2.0\",\"id\":5}"}
+{"at":"2026-10-28T17:18:46.244Z","status":200}
+{"at":"2026-10-28T17:18:46.276Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"refine_proposals\",\"arguments\":{\"adcp_version\":\"3.2\",\"adcp_major_version\":3,\"idempotency_key\":\"nfa-op-adcp:76ea6edfe7541cd2eea208164b66e9fc8db55058c75e3513\",\"refinements\":[{\"proposal_id\":\"prop_3b54a8bc15734cc7\",\"action\":\"finalize\"}]}},\"jsonrpc\":\"2.0\",\"id\":6}"}
+{"at":"2026-10-28T17:18:46.568Z","status":200}
+{"at":"2026-10-28T17:18:46.591Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"accept_proposal\",\"arguments\":{\"adcp_version\":\"3.2\",\"adcp_major_version\":3,\"idempotency_key\":\"nfa-op-adcp:b74fcb9d5632e08cc157a0508939879ee836f66542e3c6b2\",\"account\":{\"brand\":{\"domain\":\"bridge-pairing.example\"},\"operator\":\"bridge-pairing.example\"},\"proposal_id\":\"prop_ef6e5ce31e774eed\",\"proposal_terms_digest\":\"sha256:xjSfdQFywN1PIDwxqU7S-f1VhW0Fn2nOCKp_Ec1-rrs\"}},\"jsonrpc\":\"2.0\",\"id\":7}"}
+{"at":"2026-10-28T17:18:47.181Z","status":200}
+{"at":"2026-10-28T17:18:47.232Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"nfa-op-adcp-bridge\",\"version\":\"0.1.0\"}},\"jsonrpc\":\"2.0\",\"id\":0}"}
+{"at":"2026-10-28T17:18:47.276Z","status":200}
+{"at":"2026-10-28T17:18:47.282Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"notifications/initialized\",\"jsonrpc\":\"2.0\"}"}
+{"at":"2026-10-28T17:18:47.309Z","status":202}
+{"at":"2026-10-28T17:18:47.312Z","method":"GET","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":null}
+{"at":"2026-10-28T17:18:47.316Z","method":"POST","url":"https://sandbox.sell.nofluffadvisory.com/mcp","body":"{\"method\":\"tools/call\",\"params\":{\"name\":\"get_media_buys\",\"arguments\":{\"adcp_version\":\"3.2\",\"media_buy_ids\":[\"mb_f003d3d5c380\"]}},\"jsonrpc\":\"2.0\",\"id\":1}"}
+{"at":"2026-10-28T17:18:47.408Z","status":405}
+{"at":"2026-10-28T17:18:47.583Z","status":200}

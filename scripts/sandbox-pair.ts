@@ -2,7 +2,8 @@
 // at sandbox.sell.nofluffadvisory.com, with the connector opted in to budget_and_impressions and, separately (D-61),
 // to by_product formats. Sandbox only: nothing
 // there delivers or bills. Run by the owner's instruction (27 October 2026). Writes docs/transcripts/sandbox-live.json.
-//   node scripts/sandbox-pair.ts
+//   OBSERVE_LOG=docs/transcripts/sandbox-live-wire.jsonl node --import ./scripts/wire-observer.mjs scripts/sandbox-pair.ts
+// (the observer keeps an independent wire log of every attempt; plain `node scripts/sandbox-pair.ts` also works).
 // The bearer is a public sandbox handle (any demo-* key is a sandbox principal on that host); it is not a secret.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -130,7 +131,8 @@ selections: {}
     // recorded with its schema issues instead of stopping the run; the bridge itself always uses the strict client.
     const reader = await new AdcpClient(ENDPOINT, SANDBOX_KEY, SCHEMAS, { strict: false }).connect();
     const mediaBuyId = (final.body.operations && http.findLast((e) => e.path.endsWith("/commands"))?.body?.operation?.response?.media_buy_id) as string | undefined;
-    const readBack = (await reader.call("get_media_buys", { adcp_version: "3.2", media_buy_ids: [mediaBuyId] })) as any;
+    const readBackRequest = { adcp_version: "3.2", media_buy_ids: [mediaBuyId] }; // recorded exactly as sent
+    const readBack = (await reader.call("get_media_buys", readBackRequest)) as any;
     await reader.close();
     const readBackIssues = validationIssues(schemaSet(SCHEMAS).validator("/schemas/media-buy/get-media-buys-response.json"), readBack);
     const buy = (readBack.media_buys ?? []).find((b: any) => b.accepted_proposal_id === accepted.proposal_id);
@@ -161,7 +163,7 @@ selections: {}
       // D-63: the connector context, fixed for the whole run (catalog and replay TTL included); the seller answers it
       // was sampled from (capabilities, probe draft, get_products) are in seller_wire.
       connector_context: context,
-      bridge_api: http, seller_wire: client.transcript, read_back: { request: { media_buy_ids: [mediaBuyId] }, response: readBack, schema_issues: readBackIssues },
+      bridge_api: http, seller_wire: client.transcript, read_back: { request: readBackRequest, response: readBack, schema_issues: readBackIssues },
     }, null, 2) + "\n");
     if (Object.values(checks).some((v) => v !== true)) process.exitCode = 1;
   } finally {
