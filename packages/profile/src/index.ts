@@ -94,8 +94,15 @@ export interface BridgeContext {
    * Connector opt-in (D-52): `budget_and_impressions` accepts a seller whose single purchase also carries `budget`
    * (equal to the total budget) and `impressions` (floor(budget x 1000 / CPM)), as the owner's sandbox seller emits.
    * Both are preserved and verified at every commitment boundary. Absent: the spend-only profile, which refuses them.
+   * It grants nothing about formats (D-61).
    */
   seller_terms?: "spend_only" | "budget_and_impressions";
+  /**
+   * Connector opt-in (D-61), separate from `seller_terms`: `by_product` lets a purchase that names no
+   * format_option_refs be covered by the connector's verified product formats. A purchase that names refs must still
+   * match exactly. Absent or `explicit`: every purchase must name formats that match the product's.
+   */
+  purchase_formats?: "explicit" | "by_product";
   /** The seller's declared capabilities (from get_adcp_capabilities), as verified by the connector. */
   seller_capabilities?: {
     adcp_version: string;

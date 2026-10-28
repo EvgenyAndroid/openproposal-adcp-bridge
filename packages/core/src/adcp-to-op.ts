@@ -53,6 +53,8 @@ export function outsideProfile(pointer: string): boolean {
 /** D-52: the purchase terms a `budget_and_impressions` connector accepts in addition to the spend-only profile. */
 export const BUDGET_AND_IMPRESSIONS = ["/commercial_terms/purchases/0/budget", "/commercial_terms/purchases/0/impressions"];
 export const sellerTermsAllow = (ctx: Pick<BridgeContext, "seller_terms"> | undefined): string[] => (ctx?.seller_terms === "budget_and_impressions" ? BUDGET_AND_IMPRESSIONS : []);
+/** D-61: the format fallback is its own permission, never implied by `seller_terms`. */
+export const formatsByProduct = (ctx: Pick<BridgeContext, "purchase_formats"> | undefined): boolean => ctx?.purchase_formats === "by_product";
 
 /** Exact decimal string -> integer cents (no binary-float arithmetic); undefined unless at most two decimals. */
 function cents(n: unknown): bigint | undefined {
@@ -265,9 +267,9 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
     const refs = asArray(pur.format_option_refs);
     const fmtIds = Object.entries(ctx.format_map ?? {}).filter(([, v]) => refs.some((r) => jcs(r) === jcs(v))).map(([k]) => k).sort();
     if (fmtIds.length !== refs.length) block("26", "/commercial_terms/purchases/0/format_option_refs", "A format option ref has no configured OP format id.");
-    // D-52: an opted-in seller names no per-purchase formats; the connector's verified product enforces them instead.
-    const formatsByProduct = allowed.length > 0 && !("format_option_refs" in pur);
-    if (!formatsByProduct && JSON.stringify([...(enforced.formats ?? [])].sort()) !== JSON.stringify(fmtIds)) {
+    // D-61: with the format opt-in, a purchase that names no formats is covered by the connector's verified product.
+    const coveredByProduct = formatsByProduct(ctx) && !("format_option_refs" in pur);
+    if (!coveredByProduct && JSON.stringify([...(enforced.formats ?? [])].sort()) !== JSON.stringify(fmtIds)) {
       block("26", "/commercial_terms/purchases/0/format_option_refs", "Purchase formats differ from what the configured product enforces.");
     }
     for (const k of COMPOSITION) if (enforced[k]) line[k] = [...enforced[k]].sort(); // bare seller-set value, never an invented option space

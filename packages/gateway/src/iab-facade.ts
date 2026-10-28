@@ -216,7 +216,7 @@ export class IabFacade {
     // Step 0: the durable record (deterministic id), created once.
     let rec = await this.cfg.store.getProposal(id);
     if (!rec) {
-      rec = { bridge_proposal_id: id, principal: who.principal, artifact_id: "iab-quote-request", seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ext: { iab: { request: body } } };
+      rec = { bridge_proposal_id: id, principal: who.principal, artifact_id: "iab-quote-request", seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], connector: this.cfg.api.currentConnector(), ext: { iab: { request: body } } };
       try { await this.cfg.store.insertProposal(rec); } catch { throw new ConcurrentChange(`quote ${id} was created concurrently`); }
     }
     const iab = rec.ext?.iab as Record<string, any> | undefined;

@@ -44,7 +44,7 @@ export class FaultyClient implements SellerClient {
   }
 }
 
-export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durable?: boolean; timeoutMs?: number; wrapStore?: (s: Store) => Store; sellerTerms?: "spend_only" | "budget_and_impressions" } = {}) {
+export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: { durable?: boolean; timeoutMs?: number; wrapStore?: (s: Store) => Store; sellerTerms?: "spend_only" | "budget_and_impressions"; purchaseFormats?: "explicit" | "by_product" } = {}) {
   const sellerToken = randomUUID(), buyer = randomUUID(), sellerRole = randomUUID(), operator = randomUUID();
   const clock = { now: CTX.evaluated_at };
   const seller = new FixtureSeller({ now: () => CTX.evaluated_at, flight_policy: "exact", accounts: { "bridge-gateway": { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } }, ...sellerCfg });
@@ -68,6 +68,7 @@ export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: 
       identity_map: { [SELLER_ID]: { adcp_endpoint: sellerSrv.url, seller_name: "Fixture Native Seller (synthetic)" } },
       product_catalog: { native_news_display: { pricing_option_id: "native_cpm_usd", channel: "display", ...(opts.sellerTerms === "budget_and_impressions" ? { delivery_type: "non_guaranteed" as const } : {}), enforces: { properties: ["fixture-native-news"], formats: ["display/300x250"] } } },
       ...(opts.sellerTerms ? { seller_terms: opts.sellerTerms } : {}),
+      ...(opts.purchaseFormats ? { purchase_formats: opts.purchaseFormats } : {}),
       format_map: CTX.format_map,
       seller_capabilities: { adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true, replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds },
     },
@@ -91,12 +92,13 @@ export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: 
     get api() { return api.api; },
     get config() { return config; },
     get store() { return store; },
-    /** Kill the process and start again on the same data directory (durable only). */
-    async restart() {
+    /** Kill the process and start again on the same data directory (durable only), optionally reconfigured. */
+    async restart(context: Partial<BridgeApiConfig["context"]> = {}) {
       await api.close();
       await store.close();
       store = await openStore();
       config = cfg(store);
+      Object.assign(config.context, context);
       api = await startBridgeApi(config);
     },
     buys: () => seller.effects.filter((e) => e.kind === "simulated_media_buy").length,

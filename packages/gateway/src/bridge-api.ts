@@ -10,11 +10,11 @@ import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import {
   acceptanceBindingIssues, brandCondition, classifyTaskTerminal, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, readBackBindingIssues, codeFor, compatibilityReport, intentTerms,
-  evaluateAdcp, evaluateOp, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
+  evaluateAdcp, evaluateOp, formatsByProduct, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
 import { InvalidRequestError, InvalidResponseError, createHttpServer } from "@nfa-op-adcp/adcp-binding";
 import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
-import { TERMINAL, type BridgeProposalRecord, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
+import { TERMINAL, type BridgeProposalRecord, type ConnectorTerms, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
 
 /** The connector's view of a seller: an AdCP tool call that returns the typed response body (AdcpClient implements it). */
 export interface SellerClient {
@@ -87,9 +87,19 @@ export class BridgeApi {
     throw new SimulatedCrash(`simulated crash at ${point}`);
   }
 
-  private ctx(principal: string, briefText: Record<string, string> = {}): BridgeContext {
+  private ctx(principal: string, briefText: Record<string, string> = {}, rec?: BridgeProposalRecord): BridgeContext {
     const p = this.cfg.principals[principal];
-    return { ...this.cfg.context, evaluated_at: this.cfg.now(), buyer: { account: p?.account, brand: p?.brand, authenticated: true }, brief_text: briefText } as BridgeContext;
+    return { ...this.cfg.context, ...this.connector(rec), evaluated_at: this.cfg.now(), buyer: { account: p?.account, brand: p?.brand, authenticated: true }, brief_text: briefText } as BridgeContext;
+  }
+
+  /** D-61: the live connector terms, which a proposal created now records (the IAB facade's quotes too). */
+  currentConnector(): ConnectorTerms {
+    return connectorTerms(this.cfg.context);
+  }
+
+  /** D-61: the connector terms a negotiation is evaluated under: its recorded ones, else (no record yet) the live ones. */
+  private connector(rec?: BridgeProposalRecord): ConnectorTerms {
+    return rec?.connector ?? connectorTerms(this.cfg.context);
   }
 
   /** Downstream identity for one logical command: stable across client retries and restarts (D-14). */
@@ -112,7 +122,7 @@ export class BridgeApi {
     const w = ((await this.wrapperOf(rec.artifact_id)) ?? {}) as { proposal?: Record<string, unknown>; line_items?: Record<string, unknown>[] };
     const li = w.line_items?.[0] ?? {};
     const ctx: BridgeContext = {
-      ...this.ctx(principal),
+      ...this.ctx(principal, {}, rec),
       bridge_records: { [String(snapshot.proposal_id)]: {
         adcp_proposal_id: String(snapshot.proposal_id), op_proposal_id: String(w.proposal?.proposal_id), brief_ref: w.proposal?.brief_ref as string | undefined,
         commitment_idempotency_key: (li.commitment as Record<string, unknown> | undefined)?.idempotency_key as string | undefined, correlation_id: li.correlation_id as string | undefined,
@@ -295,7 +305,7 @@ export class BridgeApi {
   }
 
   /** Interpret a seller response for a command: the same checks for a direct call, a task result and a reconciliation. */
-  private interpret(command: string, status: OperationStatus, response: Record<string, unknown> | null, post: PostConditionRecord[], sourceDigest: string | null, state: BridgeProposalRecord["state"], request: Record<string, unknown> | null, allow: string[] = []) {
+  private interpret(connector: ConnectorTerms, command: string, status: OperationStatus, response: Record<string, unknown> | null, post: PostConditionRecord[], sourceDigest: string | null, state: BridgeProposalRecord["state"], request: Record<string, unknown> | null, allow: string[] = []) {
     let final: OperationStatus = status;
     let failures: string[] = [];
     let next: Record<string, unknown> | undefined;
@@ -325,7 +335,7 @@ export class BridgeApi {
         const source = command === "accept" ? request?.proposal_id : (request?.refinements as Record<string, unknown>[] | undefined)?.[0]?.proposal_id;
         if (next && command === "accept" && next.proposal_id !== source) failures.push("identity.accepted_proposal");
         if (next && (command === "revise" || command === "finalize") && next.parent_proposal_id !== source) failures.push("identity.parent_proposal");
-        if (next) failures.push(...termsProfileIssues(next, [...allow, ...sellerTermsAllow(this.cfg.context)]).map((i) => `profile.${i.rule}:${i.pointer}`));
+        if (next) failures.push(...termsProfileIssues(next, [...allow, ...sellerTermsAllow(connector)]).map((i) => `profile.${i.rule}:${i.pointer}`));
         failures = [...new Set(failures)];
         // A draft carries no commitment, so a bad one is simply refused. A bad committed or accepted snapshot may
         // still mean the seller holds inventory or booked a buy: that is uncertain, never "not applied" (R2-01).
@@ -345,7 +355,7 @@ export class BridgeApi {
       const report = compatibilityReport(ev, { ctx, source: { proposal: (w.proposal ?? {}) as Record<string, unknown>, line_item: (w.line_items?.[0] ?? {}) as Record<string, unknown> } });
       return { refusal: { ...report, dispatched: false, pre_dispatch_result: "PRE_MUTATION_UNSUPPORTED", projection: null, projection_label: null } };
     }
-    const expected = { ...intentTerms(ev.projection), ...(sellerTermsAllow(this.cfg.context).length ? { formats_by_product: true } : {}) };
+    const expected = { ...intentTerms(ev.projection), ...(formatsByProduct(ctx) ? { formats_by_product: true } : {}) };
     return { terms: { id: "intent.terms", pointer: "/commercial_terms/purchases/0", expected, why: "The artifact's projected product, pricing option, CPM, currency and formats bind the seller's snapshot." } };
   }
 
@@ -391,7 +401,7 @@ export class BridgeApi {
     const brand = brandCondition(ctx.buyer?.brand);
     const intent = intentBuild.request ? [...intentBuild.post_conditions, policy.terms!, brand] : undefined;
     // The record exists before dispatch, so recovery has somewhere to land the seller's draft.
-    const rec: BridgeProposalRecord = { bridge_proposal_id: newId("bp"), principal, artifact_id: stored.artifact.artifact_id, seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], ...(intent ? { intent } : {}), ...(body.brief ? { brief: String(body.brief) } : {}) };
+    const rec: BridgeProposalRecord = { bridge_proposal_id: newId("bp"), principal, artifact_id: stored.artifact.artifact_id, seller_id: this.cfg.seller.seller_id, revision: 0, snapshots: [], current_proposal_id: "", state: "draft", operations: [], connector: connectorTerms(this.cfg.context), ...(intent ? { intent } : {}), ...(body.brief ? { brief: String(body.brief) } : {}) };
     await this.cfg.store.insertProposal(rec);
     const op = await this.dispatchDurably(rec, "request", "request_proposals", build, null, scope);
     return this.ingressReply((await this.cfg.store.getProposal(rec.bridge_proposal_id))!, op);
@@ -442,7 +452,7 @@ export class BridgeApi {
   private async finish(op: OperationRecord, outboxId: string | null, status: OperationStatus, response: Record<string, unknown> | null, trail?: { strategy: string; result: string }): Promise<OperationRecord> {
     const rec = op.bridge_proposal_id ? await this.cfg.store.getProposal(op.bridge_proposal_id) : undefined;
     if (!rec) throw new Error(`operation ${op.operation_id} has no proposal`);
-    const { final, failures, next, nextState } = this.interpret(op.command, status, response, op.post_conditions, op.source_digest, rec.state, op.request, op.profile_allow);
+    const { final, failures, next, nextState } = this.interpret(this.connector(rec), op.command, status, response, op.post_conditions, op.source_digest, rec.state, op.request, op.profile_allow);
     const settled: OperationRecord = {
       ...op, status: final, response, post_condition_failures: failures,
       ...(final === "RECONCILING" && response?.task_id ? { task_id: String(response.task_id) } : {}),
@@ -480,7 +490,7 @@ export class BridgeApi {
     const wrapper = (await this.wrapperOf(rec.artifact_id))!;
     const current = rec.snapshots.at(-1)!;
     const proposalRef = String((wrapper.proposal ?? {}).brief_ref ?? "");
-    const ctx = this.ctx(principal, rec.brief && proposalRef ? { [proposalRef]: rec.brief } : {});
+    const ctx = this.ctx(principal, rec.brief && proposalRef ? { [proposalRef]: rec.brief } : {}, rec);
     // R3-01: every commitment step re-runs the source-policy gate (time, state and selections can change the answer).
     if (body.command !== "decline") {
       const policy = this.sourcePolicy(wrapper, ctx);
@@ -510,7 +520,7 @@ export class BridgeApi {
     // R2-02: finalize and accept are commitment boundaries. The seller's current snapshot must already satisfy the
     // client's recorded commitment (and the profile); skipping revise is fine only when it does.
     if (build.request && (body.command === "finalize" || body.command === "accept")) {
-      const failures = rec.intent ? [...checkSuccessor(current, rec.intent), ...termsProfileIssues(current, sellerTermsAllow(this.cfg.context)).map((i) => `profile.${i.rule}:${i.pointer}`)] : ["intent.unrecorded"];
+      const failures = rec.intent ? [...checkSuccessor(current, rec.intent), ...termsProfileIssues(current, sellerTermsAllow(this.connector(rec))).map((i) => `profile.${i.rule}:${i.pointer}`)] : ["intent.unrecorded"];
       if (failures.length) {
         const coded = codeFor("intent.not_met");
         build = { ...build, request: null, report: {
@@ -717,6 +727,15 @@ export class BridgeApi {
     const snapshot = rec.snapshots.at(-1);
     return { status: 200, body: { ...rec, view: snapshot ? ((await this.view(rec, snapshot, rec.principal)) as CompatibilityReport) : null } };
   }
+}
+
+/** D-61: the connector terms one negotiation is evaluated under, with the defaults stated, recorded at its creation. */
+export function connectorTerms(ctx: Pick<BridgeContext, "connector_revision" | "seller_terms" | "purchase_formats">): ConnectorTerms {
+  return {
+    ...(ctx.connector_revision !== undefined ? { connector_revision: ctx.connector_revision } : {}),
+    seller_terms: ctx.seller_terms ?? "spend_only",
+    purchase_formats: ctx.purchase_formats ?? "explicit",
+  };
 }
 
 export async function startBridgeApi(cfg: BridgeApiConfig, port = 0): Promise<{ url: string; http: HttpServer; api: BridgeApi; close: () => Promise<void> }> {

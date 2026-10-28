@@ -60,6 +60,19 @@ export interface BridgeProposalRecord {
   intent?: PostConditionRecord[];
   /** Ingress-specific state (the IAB facade keeps its quote and deal here). */
   ext?: Record<string, unknown>;
+  /**
+   * D-61: the connector terms the negotiation started under, recorded once at creation. Every later step, recovery,
+   * read-back, view and replay of this proposal is evaluated under these, not the live connector configuration.
+   * Absent only on records written before D-61, which fall back to the live configuration.
+   */
+  connector?: ConnectorTerms;
+}
+
+/** D-61: the parts of the connector configuration that decide what a seller snapshot may contain. */
+export interface ConnectorTerms {
+  connector_revision?: string;
+  seller_terms: "spend_only" | "budget_and_impressions";
+  purchase_formats: "explicit" | "by_product";
 }
 
 export interface OutboxRow {

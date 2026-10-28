@@ -36,6 +36,11 @@ export interface FixtureSellerConfig {
    * format_option_refs (formats are the product's). Off by default.
    */
   budget_and_impressions?: boolean;
+  /**
+   * D-61: whether purchases name format_option_refs. Default: omitted with `budget_and_impressions` (the sandbox shape),
+   * named otherwise. Set it to vary the two seller shapes independently.
+   */
+  format_refs?: "named" | "omitted";
   /** Cap get_media_buys pages at this many buys, whatever the caller asks for (tests pagination). */
   page_size_cap?: number;
 }
@@ -128,7 +133,7 @@ export class FixtureSeller {
         product_id: PRODUCT.product_id,
         pricing_option_id: PRODUCT.pricing_option_id,
         pricing: { pricing_option_id: PRODUCT.pricing_option_id, pricing_model: "cpm", currency: PRODUCT.currency, fixed_price: PRODUCT.fixed_price, min_spend_per_package: PRODUCT.min_spend },
-        ...(this.cfg.budget_and_impressions ? {} : { format_option_refs: PRODUCT.format_option_refs }),
+        ...((this.cfg.format_refs ?? (this.cfg.budget_and_impressions ? "omitted" : "named")) === "named" ? { format_option_refs: PRODUCT.format_option_refs } : {}),
         ...(this.cfg.budget_and_impressions ? { budget } : {}),
         start_time: flight.start_time,
         end_time: flight.end_time,

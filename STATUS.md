@@ -83,13 +83,34 @@ The first whole-codebase review (not a targeted re-check) found 14 findings (two
 | F-01, F-02 | Fixture ownership on accept/decline; declined-source check outside replay | Enforced; moved inside the replay boundary | `r8-direction-a` |
 | Numeric | Huge decimal exponents expanded into BigInt before bounding | Coefficient, exponent and scale bounded before allocation; typed refusal | `tests/core/r8-decimal.test.ts` |
 
-D-52 stays opt-in per connector (the reviewer's recommendation). Before a second seller shape, the budget-and-impressions acceptance should be split from the absent-format fallback and the effective connector configuration recorded with each negotiation; that is not done yet. Setup and `tools/list` failures now carry the transport cause too, for the load flake, whose cause is still unknown.
+D-52 stays opt-in per connector (the reviewer's recommendation). Before a second seller shape, the budget-and-impressions acceptance should be split from the absent-format fallback and the effective connector configuration recorded with each negotiation. (Since done: D-61, below.) Setup and `tools/list` failures now carry the transport cause too, for the load flake, whose cause is still unknown.
+
+## D-61: split connector permissions, recorded per negotiation (28 October 2026)
+
+This is new work after the R8 closure, not a review finding. Status: **implemented, awaiting independent verification.**
+
+- **Two permissions, not one.**
+  - `seller_terms: "budget_and_impressions"` now only admits the seller's per-purchase `budget` and `impressions`, verified as before.
+  - A separate `purchase_formats: "by_product"` lets a purchase that names no `format_option_refs` be covered by the connector's verified product formats.
+  - The default is `explicit`. A purchase that names refs must still match.
+  - The owner-sandbox shape needs both, and `scripts/sandbox-pair.ts` now sets both.
+- **Recorded per negotiation.**
+  - At creation, each proposal records its connector terms: `connector_revision`, `seller_terms` and `purchase_formats`, with the defaults stated. The IAB facade's quotes record them too.
+  - Every later step is evaluated under the recorded terms, not the live configuration: revise, finalize, accept, recovery, read-back, views and replay.
+  - A reconfigured connector applies to new negotiations only.
+  - Records written before D-61 have no recorded terms and fall back to the live configuration.
+- **Tests:** `tests/wire/d61-connector.test.ts`, 8 cases.
+  - Each permission alone, both together, and the default.
+  - A live reconfiguration in the middle of a negotiation.
+  - Recovery and replay of a lost acceptance after reconfiguration.
+  - A PgStore restart into a reconfigured connector.
+- **Before/after:** on the previous gateway, 5 of the 8 fail (the coupling, the missing option, and the three pinning cases); the 3 controls and all 8 existing D-52 tests pass on both.
 
 ## R8 closure: independently verified (28 October 2026)
 
 Every item from the full review of `c4ad0e6` is now independently verified closed at its reported scope: R8-01 to R8-14, F-01, F-02, the decimal bound, C-01 to C-04, DF-01, DF-02, the Round 3 follow-ups and Q-01. The last fix, Q-01, was verified at `eeaecac`: typecheck, policy check and 325 of 325 tests on the first run (221 parallel, 104 serial), no skips, 25 independent probe cases, and the before/after confirmed on `fc836fa`. The replay comparator excludes the response-time `replayed`, `message` and `timestamp` fields, and schema-valid `message` changes qualify. A root `timestamp` on a `request_proposals` reply is still rejected by the pinned schema first, so it is not claimed to pass end to end. Closure covers the reported defects with valid controls. It is not proof that the code has no other bugs, and it is not an interoperability claim. Remaining limits:
 - the conservative full-detail error comparison, and the outer-`submitted` poll escalation;
-- D-52 opt-in, the four design choices, and IAB `agent_url`;
+- D-52 opt-in (split and recorded per negotiation since D-61), the four design choices, and IAB `agent_url`;
 - the load flake (`ECONNRESET` under load), since traced, reproduced and fixed (D-59), with runtime enforcement (D-60), both independently verified; the 30 s buffer remains a finite margin;
 - the owner sandbox, untested on the post-R8 SHAs;
 - Phase 5 third-party qualification, still open.

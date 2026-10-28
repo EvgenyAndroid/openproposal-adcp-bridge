@@ -8,7 +8,8 @@ import { NO_ADCP } from "../core/helpers.ts";
 import { BRIEF, CLIENT_YAML, k, setup } from "./bridge-env.ts";
 
 const SHAPE = { budget_and_impressions: true };
-const OPT_IN = { sellerTerms: "budget_and_impressions" as const };
+// D-61: the sandbox shape needs both connector opt-ins, which are now separate permissions.
+const OPT_IN = { sellerTerms: "budget_and_impressions" as const, purchaseFormats: "by_product" as const };
 type Env = Awaited<ReturnType<typeof setup>>;
 const cmd = (env: Env, id: string, body: Record<string, unknown>, key: string) => env.call("POST", `/bridge/v1/proposals/${id}/commands`, body, key);
 async function create(env: Env, tag: string) {

@@ -6,7 +6,7 @@ export { parseOpYaml } from "./yaml.ts";
 export { validateWrapper } from "./wrapper.ts";
 export { MAX_ARTIFACT_BYTES, ingestArtifact, provenance, type ArtifactSource, type IngestInput, type IngestResult, type SourceArtifact } from "./artifact.ts";
 export { AMBIGUOUS, COMPOSITION, CONFIDENTIAL, OFFER_STATES, Policy, effective, evaluateOp, matchProduct, projectToAdcp } from "./op-to-adcp.ts";
-export { ADCP_BLOCKING, BUDGET_AND_IMPRESSIONS, REQUIRED_OP, budgetImpressionsIssues, evaluateAdcp, getPointer, hasAcceptanceEvidence, leaves, sellerTermsAllow, termsProfileIssues } from "./adcp-to-op.ts";
+export { ADCP_BLOCKING, BUDGET_AND_IMPRESSIONS, REQUIRED_OP, budgetImpressionsIssues, evaluateAdcp, formatsByProduct, getPointer, hasAcceptanceEvidence, leaves, sellerTermsAllow, termsProfileIssues } from "./adcp-to-op.ts";
 export { EXPECTED_LOSS, manifestLoss, roundTrip, type RoundTripResult } from "./round-trip.ts";
 export { guideProposals } from "./guide.ts";
 export { ENFORCED, enforcementGaps } from "./rules.ts";

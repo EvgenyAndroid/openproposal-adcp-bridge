@@ -1,5 +1,6 @@
 // Live bridge-to-sandbox pairing run (D-52): the bridge's Direction B, over real MCP, against the owner's sandbox seller
-// at sandbox.sell.nofluffadvisory.com, with the connector opted in to budget_and_impressions. Sandbox only: nothing
+// at sandbox.sell.nofluffadvisory.com, with the connector opted in to budget_and_impressions and, separately (D-61),
+// to by_product formats. Sandbox only: nothing
 // there delivers or bills. Run by the owner's instruction (27 October 2026). Writes docs/transcripts/sandbox-live.json.
 //   node scripts/sandbox-pair.ts
 // The bearer is a public sandbox handle (any demo-* key is a sandbox principal on that host); it is not a secret.
@@ -82,6 +83,7 @@ selections: {}
   const context: Omit<BridgeContext, "evaluated_at" | "buyer" | "brief_text"> = {
     connector_revision: "nofluff-sandbox-connector@0.1.0",
     seller_terms: "budget_and_impressions",
+    purchase_formats: "by_product", // D-61: the sandbox names no per-purchase formats; its product's are verified
     identity_map: { [SELLER_ID]: { adcp_endpoint: ENDPOINT, seller_name: "No Fluff Advisory sandbox seller" } },
     product_catalog: { [product.product_id]: { pricing_option_id: p0.pricing_option_id, channel: "display", delivery_type: product.delivery_type, enforces: { properties: ["nofluffadvisory-com"], formats } } },
     format_map: formatMap,
@@ -150,7 +152,7 @@ selections: {}
     writeFileSync(join(ROOT, "docs", "transcripts", "sandbox-live.json"), JSON.stringify({
       evidence: "owner_sandbox",
       note: "Live run against the owner's sandbox seller (sandbox.sell.nofluffadvisory.com) on the owner's instruction. Sandbox only: nothing delivers or bills. Owner-operated, independently implemented from the bridge; not a third-party partner. The bearer was a public sandbox handle; the Bridge API token was random per run and is not recorded.",
-      ran_at: now(), endpoint: ENDPOINT, seller_terms: "budget_and_impressions", product: product.product_id, media_buy_id: mediaBuyId, checks, view_extension: viewExt ?? null, findings,
+      ran_at: now(), endpoint: ENDPOINT, seller_terms: "budget_and_impressions", purchase_formats: "by_product", product: product.product_id, media_buy_id: mediaBuyId, checks, view_extension: viewExt ?? null, findings,
       bridge_api: http, seller_wire: client.transcript, read_back: { request: { media_buy_ids: [mediaBuyId] }, response: readBack, schema_issues: readBackIssues },
     }, null, 2) + "\n");
     if (Object.values(checks).some((v) => v !== true)) process.exitCode = 1;
