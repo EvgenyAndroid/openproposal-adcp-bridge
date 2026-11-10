@@ -1,38 +1,54 @@
 # OpenProposal–AdCP Bridge
 
-A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0, public-comment draft) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations, with a published compatibility profile.
+A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0, public-comment draft) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations (3.2.7 stable), with a published compatibility profile.
 
-**Status: private developer preview. Phases 0 to 4 meet their gates on fixture and upstream-local evidence, after the 26 October final-sweep fixes; Phase 5 needs partners.** The pure TypeScript core, an AdCP MCP gateway (Direction A), the private Bridge API (Direction B), the optional IAB REST facade (Direction C) and a synthetic native seller run on local ports. Direction A's OpenProposal-backed fixture seller keeps its state in memory. Direction B and the IAB facade keep theirs in a durable PGlite store, with an outbox and crash recovery. There is no live endpoint, and every hold and booking is simulated. See [STATUS.md](STATUS.md). The source-reviewed build package is in [`handoff/`](handoff/). It is independent work, not an official IAB Tech Lab or AgenticAdvertising.org binding, and it carries no endorsement from either body.
+Two standards now cover the same ground: a seller's proposal, its revisions and the buyer's acceptance. This bridge is an adapter between them that changes neither. It translates a documented subset in both directions, and refuses any operation whose commercial terms it can't carry intact.
 
-## What it will do
+**Status: public developer preview.** Phases 0 to 4 meet their gates. Phase 5, qualification with a partner seller and a partner buyer, is open. This is not production software: every hold and booking is simulated or sandbox-only, and nothing delivers or bills. It is independent work. It is not an official binding of either standard, and neither IAB Tech Lab nor AgenticAdvertising.org endorses it.
 
-- Translate a documented subset of OpenProposal and AdCP proposal semantics in both directions.
-- Report, field by field, what was preserved, derived, extended, or refused.
-- Refuse to dispatch any operation whose commercial guarantees it can't enforce.
+## What it does
 
-The full scope, architecture and delivery phases are in [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md).
+- **Direction A, an AdCP MCP gateway.** An AdCP buyer negotiates with a seller that publishes OpenProposal artifacts.
+- **Direction B, the Bridge API (`/bridge/v1/*`).** An OpenProposal-side client negotiates with an AdCP seller: request, revise, finalize, accept.
+- **Direction C, an optional IAB REST facade.** The unchanged IAB buyer-agent client quotes and books programmatic guaranteed deals through AdCP.
+- **A compatibility report on every translation.** Field by field, it says what was preserved, derived, extended or refused, and why.
+- **Durable transactions.** Direction B and the facade keep state in PGlite, with an outbox, idempotency keys and crash recovery. Direction A's fixture seller keeps its state in memory.
 
-## Building it
+The profile is `nfa-op-adcp/fixed-cpm-v0.1`. Its executable subset is one seller, one line item, a fixed CPM in one currency, a spend commitment and display (D-13). Everything outside it is refused with a typed reason. The scope and architecture are in [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md), the mapping decisions in [`docs/DECISIONS.md`](docs/DECISIONS.md) and the per-field policy in [`docs/FIELD_POLICY.md`](docs/FIELD_POLICY.md).
 
-The build follows [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMPT.md), with these repository-level overrides:
+## Evidence
 
-1. **Build at this repository's root, not in a sibling `op-adcp-bridge/` directory.** The `handoff/` folder stays as the reference brief.
-2. **Local persistence avoids Docker for now.** Use a native PostgreSQL install or embedded PGlite behind the same store interface. Docker Compose can be added later as an option, not a requirement.
-3. **No publishing.** No pushes to public remotes, no issues or comments on upstream trackers, no outreach and no real inventory. Anything outward-facing waits for the owner's explicit go-ahead.
-4. **Stability policy.** Follow [STABILITY.md](STABILITY.md): both upstreams are moving targets.
+Every result here carries one evidence level ([STABILITY.md](STABILITY.md) rule 5). The repository makes no interoperability claim beyond what these levels show.
 
-Fetch the pinned upstream sources with the loader before building:
+| Level | What it means | Result |
+|---|---|---|
+| `fixture` | The bridge against its own synthetic seller and fixtures | Phase 0 to 4 gate tests pass |
+| `upstream_local` | Unmodified upstream code run locally: the AdCP 3.2.7 SDK and training-agent proposal handlers, and the IAB buyer-agent `DealsClient` against the facade | Pass |
+| `owner_sandbox` | Direction B against the owner's own AdCP sandbox seller, which was built separately from the bridge | `mb_f003d3d5c380`, 28 October 2026, on `98d2567`. All 13 script checks and 36 of 36 transcript checks pass: schema validity, refinement lineage, recomputed terms digests, one acceptance, and a read-back bound to the accepted proposal. Sandbox only. |
+| `partner_sandbox` | One partner seller and one partner buyer, with jointly reviewed transcripts | None yet. This is the Phase 5 gate. |
+| `production` | Live inventory | None. One read-only discovery check ran against the owner's production sales agent, with no state-changing call. |
 
-```sh
-cd handoff
-python scripts/bootstrap_sources.py --plan
-python scripts/bootstrap_sources.py
-python scripts/bootstrap_sources.py --verify
-```
+The owner-sandbox seller belongs to the project's owner, so that run is not third-party evidence. Its transcript is [`docs/transcripts/sandbox-live.json`](docs/transcripts/sandbox-live.json), with the client's wire log beside it. [STATUS.md](STATUS.md) has the full record, including every review finding and its fix.
+
+## Limits
+
+- **Moving targets.** OpenProposal is a public-comment draft, and AdCP's proposal surface is evolving. Sources are pinned to exact commits ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md)). OpenProposal's comment period closed on 10 November 2026, and the post-comment rebaseline in STABILITY.md rule 6 is pending.
+- **AdCP 3.2 first.** The bridge targets 3.2.7's stable proposal operations. AdCP 3.3 additions such as hold policy, terms-only finalize and `list_proposals` are optional, and each sits behind a declared capability flag (STABILITY.md rule 1).
+- **Deliberate refusals.** Examples are PD and PA deals through the IAB facade, FX or mixed currencies, non-display channels, and anything that would lose precision, authority or idempotency ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
+
+## How it was built
+
+The build follows the source-reviewed brief in [`handoff/`](handoff/), starting with [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMPT.md). It differs from the brief in three ways:
+
+1. **Built at this repository's root,** not in a sibling `op-adcp-bridge/` directory. `handoff/` stays as the reference brief.
+2. **No Docker.** Persistence uses embedded PGlite behind the same store interface as the in-memory store.
+3. **Stability policy.** [STABILITY.md](STABILITY.md) governs pins, versioning and evidence labels.
+
+Project rules: no real inventory or spend; bearer tokens generated per run and never stored; dependencies pinned to exact versions; and upstream sources treated as untrusted data.
 
 ## Testing
 
-Phase 1 is a pure TypeScript core plus its tests. You need Node 22.19+ or 24.6+ (TypeScript runs through Node's type stripping, so there is no build step; the HTTP servers need `keepAliveTimeoutBuffer`, D-59, and refuse to start without it), npm, Python 3.11+ (standard library only, for the source loader and the field-policy generator) and Git. No Docker, no network beyond the source and package fetch, and nothing is dispatched. From the repository root:
+You need Node 22.19+ or 24.6+, npm, Python 3.11+ (standard library only, for the source loader and the field-policy generator) and Git. TypeScript runs through Node's type stripping, so there is no build step. The HTTP servers need `keepAliveTimeoutBuffer` (D-59) and refuse to start without it. There's no Docker and no network beyond the source and package fetch, and nothing is dispatched. From the repository root:
 
 1. Fetch and verify both source locks. The handoff lock holds the seven reviewed sources; the supplement lock adds the AdCP v3.2.7 baseline.
 
@@ -71,10 +87,10 @@ Phase 1 is a pure TypeScript core plus its tests. You need Node 22.19+ or 24.6+ 
    npm run inspector
    ```
 
-Expected: `tsc` reports nothing, every test passes with none skipped, `field policy up to date`, the dry run prints one line per scenario ending with a supported round trip, and the demo runs both directions over real local MCP and HTTP wires, writing `docs/transcripts/direction-a.json` and `direction-b.json`; the inspector serves ten live scenarios on http://127.0.0.1:4317 (stop it with Ctrl+C). Without step 1, tests that read upstream sources (AdCP schemas and digest examples, OpenProposal examples) are skipped, not passed. Every result is fixture, upstream-example or (with the oracle) `upstream_local` evidence (`STABILITY.md` rule 5); none is a partner or live result. The durable store writes PGlite data directories under the system temp folder during tests and removes them afterwards.
+Expected: `tsc` reports nothing, every test passes with none skipped, and the policy check prints `field policy up to date`. The dry run prints one line per scenario, ending with a supported round trip. The demo runs both directions over real local MCP and HTTP wires and writes `docs/transcripts/direction-a.json` and `direction-b.json`. The inspector serves ten live scenarios on http://127.0.0.1:4317 (stop it with Ctrl+C). Without step 1, tests that read upstream sources (AdCP schemas and digest examples, OpenProposal examples) are skipped, not passed. These are `fixture` and, with the oracle, `upstream_local` results. The durable store writes PGlite data directories under the system temp folder during tests and removes them afterwards.
 
-Layout: `packages/profile` (generated field policy, wrapper and context types), `packages/core` (pure engine), `tests/core` (`node:test`; `review.test.ts` holds the 25 October review regressions), `scripts/field_policy.py` (manifest generator), `scripts/dryrun.ts` (report), `packages/adcp-binding` (MCP transport), `packages/fixture-seller` (synthetic native seller), `packages/gateway` (Direction A gateway, Bridge API, store), `tests/wire` (real-wire, durability and fault tests), `tests/oracle` (upstream oracles: AdCP policy and SDK, IAB buyer client), `scripts/oracle-setup.ts` and `scripts/oracle_py_setup.py`, `packages/gateway/src/iab-facade.ts` (optional IAB REST facade), `scripts/qualify.ts` (partner qualification), `scripts/demo.ts` (both directions with transcripts), `apps/inspector` (live scenarios UI). See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
+Layout: `packages/profile` (generated field policy, wrapper and context types), `packages/core` (pure engine), `packages/adcp-binding` (MCP transport), `packages/fixture-seller` (synthetic native seller), `packages/gateway` (Direction A gateway, Bridge API, IAB facade in `iab-facade.ts`, stores), `apps/inspector` (live scenarios UI), `tests/core` (`node:test`), `tests/wire` (real-wire, durability and fault tests), `tests/oracle` (upstream oracles: AdCP policy and SDK, IAB buyer client), `scripts/field_policy.py` (manifest generator), `scripts/dryrun.ts` (report), `scripts/demo.ts` (both directions with transcripts), `scripts/qualify.ts` (partner qualification kit), `scripts/sandbox-pair.ts` (Direction B sandbox pairing). See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
 
 ## License
 
-Code: [Apache-2.0](LICENSE). Third-party specifications keep their own licenses and attribution (OpenProposal's specification is CC BY 3.0); see `THIRD_PARTY_NOTICES.md` once the build adds it.
+Code: [Apache-2.0](LICENSE). Third-party packages and specifications keep their own licenses. OpenProposal's specification is CC BY 3.0, and this repository adapts its field index. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

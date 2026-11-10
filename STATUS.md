@@ -287,5 +287,5 @@ Nothing here is partner-sandbox or production evidence. No interoperability clai
 
 - **Phase 5 (blocked on the owner):** one partner seller and one partner buyer in a bounded sandbox. This needs outreach, which this build does not do; the kit is ready.
 - **Optional, not built:** an IAB seller REST connector (AdCP buyer to seller-agent). The seller-agent books no inventory (`DEMO-*` deals, status `proposed`), so it cannot back an AdCP hold or acceptance.
-- **Before any release:** `THIRD_PARTY_NOTICES.md` (now including PGlite, and the oracle packages if they are ever shipped; they are not shipped today).
+- **Before any release:** `THIRD_PARTY_NOTICES.md` is in place (runtime packages including PGlite, upstream sources, and the OpenProposal-derived field catalog). Refresh it whenever `package-lock.json` changes; the oracle packages are listed as optional and are not shipped. The STABILITY.md rule 6 rebaseline is still due.
 - **Still spot-checked only:** most of `error-handling.mdx` (G-1 remainder); transitive `$ref` resolution (G-5).

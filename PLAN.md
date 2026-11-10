@@ -1,6 +1,6 @@
 # Plan
 
-Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMPT.md) §12 and [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md) §12, with the repository overrides in [README.md](README.md) (build at the root, no Docker requirement, no publishing). Phases are gated: each exit gate passes before the next phase starts. Current state is in [STATUS.md](STATUS.md).
+Work sequence from [`handoff/CLAUDE_BUILD_PROMPT.md`](handoff/CLAUDE_BUILD_PROMPT.md) §12 and [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md) §12, with the repository differences listed in [README.md](README.md) (build at the root, no Docker requirement, the stability policy). Phases are gated: each exit gate passes before the next phase starts. Current state is in [STATUS.md](STATUS.md).
 
 | Phase | Deliverable | Exit gate | State |
 |---|---|---|---|
