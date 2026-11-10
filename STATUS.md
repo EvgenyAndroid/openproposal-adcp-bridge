@@ -2,6 +2,8 @@
 
 Updated 27 October 2026.
 
+**History rewritten (10 November 2026), before public release.** Personal data was removed from every commit. Author and committer identities now use the owner's GitHub no-reply address. Three things were removed from all history: compiled Python files that held local machine paths, the prior-art review with its raw evidence (which held third-party email addresses), and the unfiled OpenProposal feedback draft. Commit IDs changed as a result. Earlier reviews, the transcripts and this file cite pre-rewrite IDs (for example `98d2567`, the current run's recorded `bridge_commit`); [`docs/commit-map.txt`](docs/commit-map.txt) maps each old ID to its new one. No evidence value was edited: run ids, digests and recorded requests and responses are unchanged. Commit messages had their own hash references rewritten by the tool.
+
 The final-sweep review of commit 580d250 (packaged 26 October) reopened the Phase 3 and 4 gates with eight P1 findings. All 13 findings are now fixed locally, each with regression tests that failed before the fix (see the closure table below). On this local evidence the Phase 3 and 4 gates pass again:
 - **Phase 3 (reliable transactions):** transaction, concurrency and crash gates pass on MemoryStore and a durable PGlite store.
 - **Phase 4 (optional IAB SDK compatibility):** the unchanged IAB buyer-agent client quotes and books PG deals through the facade, backed by a seller-contracted impression volume.

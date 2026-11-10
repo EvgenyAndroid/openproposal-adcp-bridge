@@ -50,16 +50,6 @@
     "sha256": "6530fcf9779d607ae09b62b2f1bc9fabf8ace02a08b47754dae38d92ee18d1b7"
   },
   {
-    "path": "audits/prior-art-evidence.json",
-    "bytes": 164022,
-    "sha256": "4f7023986b0be770fd0c399e28abe60315ec4715b79550cc4d64d611069952ef"
-  },
-  {
-    "path": "audits/prior-art.md",
-    "bytes": 20057,
-    "sha256": "14f75cd40d857958e8cd131fdba4557f340755dedafd44fa2dddb1a6e5591b55"
-  },
-  {
     "path": "openproposal-field-catalog.json",
     "bytes": 17982,
     "sha256": "2eb7f8f2573ab58cdfb3851153cfcbbe3a921f4982898bf75f61fb362bb60bf5"

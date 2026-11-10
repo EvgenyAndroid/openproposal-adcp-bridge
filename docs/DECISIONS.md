@@ -119,7 +119,7 @@ Approved by the owner on 25 October 2026 (relayed by the coordinating session, q
 | B-5 | DIRECT_IO-only route (D-11). No upstream example is executable as-is; Phase 1 uses its own golden fixtures. | Accepted |
 | B-6 | Instant rule D-10. | Accepted |
 | B-7 | A synthetic fixture seller and fixture identities for Phase 1 (`tests/fixtures/profile/context.json`). Real identity sources for brand/account (Direction B) and the authorized seller (Direction A) stay open. | Accepted for Phase 1; production identity open |
-| B-8 | Comment period runs to **10 November 2026** per the banner on IAB Tech Lab's announcement page (SOURCE_REVIEW A-1). The feedback draft stays unfiled; Ev decides on filing. | Resolved |
+| B-8 | Comment period runs to **10 November 2026** per the banner on IAB Tech Lab's announcement page (SOURCE_REVIEW A-1). The feedback draft is kept outside this repository; Ev decides on filing. | Resolved |
 
 Phase 1 was approved on 25 October 2026. Before building the runtime adapter, the owner's review of the same day found eight policy defects in the Phase 0 harness; they are fixed in the policy, with regression tests now in `tests/core/review.test.ts`. Still to do inside Phase 1: re-read the 3.2.7 idempotency fingerprint and error-handling producer rules line by line (SOURCE_REVIEW G-1). They matter to Phase 2/3 dispatch, not to the pure core.
 

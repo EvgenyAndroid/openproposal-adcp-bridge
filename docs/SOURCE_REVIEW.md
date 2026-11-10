@@ -156,13 +156,13 @@ The release page for `v3.3.0-beta.0` describes it as for development and staging
 | `adcp_version` normalizes `3.3.0-beta.0` → `3.3-beta.0` | Consistent with the envelope rule; for the 3.2 baseline the wire value is `3.2`. |
 | `list_proposals` is a 3.2 stable surface (`STABILITY.md`) | **Not confirmed.** Absent from 3.2.7. |
 | Comment period closes 10 November 2026 (`PROPOSAL.md`, task brief) | **Confirmed by the owner** from IAB Tech Lab's 23 October announcement. The pinned repo still shows the original 22 October date. |
-| The Nexus Engine claims an AdCP–AAMP bridge (`audits/prior-art.md`) | Not re-checked in Phase 0. Remains unverified. |
+| The Nexus Engine claims an AdCP–AAMP bridge (from the prior-art review, which is not part of the public repository) | Not re-checked in Phase 0. Remains unverified. |
 
 ## 5. Unresolved ambiguities
 
 | ID | Ambiguity | Effect |
 |---|---|---|
-| A-1 | **Resolved: 10 November 2026.** The pinned repo (9 October) shows the original 22 October close; the banner on IAB Tech Lab's announcement page extends it to 10 November (fact 11). | The feedback draft can enter the formal record if filed by 10 November. Recheck the repo's `comment-process.md` at the next pin change. |
+| A-1 | **Resolved: 10 November 2026.** The pinned repo (9 October) shows the original 22 October close; the banner on IAB Tech Lab's announcement page extends it to 10 November (fact 11). | The feedback draft could enter the formal record if filed by 10 November; it is kept outside this repository. Recheck the repo's `comment-process.md` at the next pin change. |
 | A-2 | `list_proposals` is 3.3.0-beta.0 experimental only. | AdCP 3.2 has no general proposal-listing operation. Accepted snapshots are readable through `get_media_buys`; drafts and committed proposals rely on idempotent replay and stored snapshots. `list_proposals` stays behind the 3.3 capability check. |
 | A-3 | Finalize "firm pricing" prose vs normative "unchanged commercial_terms". | Resolved for this project in favor of the normative rule (D-03). Worth reporting upstream to AdCP separately. |
 | A-4 | OpenProposal has no root join, no pricing-row id, and no rule on multiple pricing rows. | Requires private wrapper and catalog-configured ids. |
