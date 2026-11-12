@@ -24,7 +24,7 @@ Every result here carries one evidence level ([STABILITY.md](STABILITY.md) rule 
 |---|---|---|
 | `fixture` | The bridge against its own synthetic seller and fixtures | Phase 0 to 4 gate tests pass |
 | `upstream_local` | Unmodified upstream code run locally: the AdCP 3.2.7 SDK and training-agent proposal handlers, and the IAB buyer-agent `DealsClient` against the facade | Pass |
-| `owner_sandbox` | Direction B against the owner's own AdCP sandbox seller, which was built separately from the bridge | `mb_f003d3d5c380`, 28 October 2026, on `98d2567`. All 13 script checks and 36 of 36 transcript checks pass: schema validity, refinement lineage, recomputed terms digests, one acceptance, and a read-back bound to the accepted proposal. Sandbox only. |
+| `owner_sandbox` | Direction B against the owner's own AdCP sandbox seller, which was built separately from the bridge | `mb_f003d3d5c380`, 28 October 2026, on `98d2567` (`beb99a2` after the history rewrite; see [`docs/commit-map.txt`](docs/commit-map.txt)). All 13 script checks and 36 of 36 transcript checks pass: schema validity, refinement lineage, recomputed terms digests, one acceptance, and a read-back bound to the accepted proposal. Sandbox only. |
 | `partner_sandbox` | One partner seller and one partner buyer, with jointly reviewed transcripts | None yet. This is the Phase 5 gate. |
 | `production` | Live inventory | None. One read-only discovery check ran against the owner's production sales agent, with no state-changing call. |
 
