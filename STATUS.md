@@ -1,6 +1,8 @@
 # Status
 
-Updated 27 October 2026.
+Updated 12 November 2026.
+
+**Pre-release rebaseline (12 November 2026, STABILITY rule 6).** No pin changed (D-64, SOURCE_REVIEW §8). OpenProposal is unchanged at `44dfaaf6` after the comment period. AdCP 3.2.10 reopened the proposal-flow schemas; the full suite (343 tests, oracles included) also passes with v3.2.10's schemas swapped in, and the v3.2.10 re-pin follows release as its own change. AdCP 3.3 withdrew definition pins at beta.2, so the claims that 3.3 requires them were corrected (STABILITY rule 1, D-01, field-policy notes); v0.1 still negotiates 3.2 only and refuses a proposal that carries pins. Re-check again before release.
 
 **History rewritten (10 November 2026), before public release.** Personal data was removed from every commit. Author and committer identities now use the owner's GitHub no-reply address. Three things were removed from all history: compiled Python files that held local machine paths, the prior-art review with its raw evidence (which held third-party email addresses), and the unfiled OpenProposal feedback draft. Commit IDs changed as a result. Earlier reviews, the transcripts and this file cite pre-rewrite IDs (for example `98d2567`, the current run's recorded `bridge_commit`); [`docs/commit-map.txt`](docs/commit-map.txt) maps each old ID to its new one. No evidence value was edited: run ids, digests and recorded requests and responses are unchanged. Commit messages had their own hash references rewritten by the tool.
 

@@ -137,7 +137,7 @@ The v3.2.7 hashes are also pinned in `sources.supplement.lock.json`. Every beta 
 
 ### AdCP 3.3.0-beta.0 additions (capability-gated)
 
-- `commercial_terms.definition_pins[]` (`x-added-in 3.3.0`): seller-authored; requests carrying pins are rejected with `INVALID_REQUEST`; re-verified at finalize and accept.
+- `commercial_terms.definition_pins[]` (`x-added-in 3.3.0`): seller-authored; requests carrying pins are rejected with `INVALID_REQUEST`; re-verified at finalize and accept. Withdrawn from 3.3 at beta.2 (§8).
 - `hold_policy`, `hold_placed_at`, `hold_rank`, `holds` on `CanonicalProposal` (`x-status: experimental`).
 - `refine` `action: extend_hold` (experimental, `media_buy.hold_extension`).
 - `media_buy.proposal_refinement.hold_semantics: terms_only` (beta capabilities line 1481); `refine_proposals.mdx` beta lines 183–261 cover terms-only finalize and default `inventory_hold`.
@@ -193,3 +193,15 @@ The release page for `v3.3.0-beta.0` describes it as for development and staging
 - AdCP v3.3.0-beta.0: https://github.com/adcontextprotocol/adcp/tree/83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc
 - AdCP beta `list_proposals`: https://github.com/adcontextprotocol/adcp/blob/83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc/docs/media-buy/task-reference/list_proposals.mdx
 - AdCP beta `refine_proposals` (terms-only): https://github.com/adcontextprotocol/adcp/blob/83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc/docs/media-buy/task-reference/refine_proposals.mdx
+
+## 8. Rebaseline, 12 November 2026 (STABILITY rule 6)
+
+Checked after OpenProposal's comment period closed on 10 November, with `git ls-remote` and a blob-less clone of AdCP. Upstream text was read as data. **No pin changed.** The locks still name OpenProposal `44dfaaf6`, AdCP v3.2.7 `8d1d3244` and AdCP v3.3.0-beta.0 `83ce75e5`.
+
+| Source | Upstream on 12 November | Effect on the bridge |
+|---|---|---|
+| OpenProposal | `HEAD` is still `44dfaaf6`, the pin. The only tag is `v3.0-draft-1`. No draft-2 and no merged dispositions. | None. |
+| AdCP 3.2 | v3.2.8, v3.2.9 and v3.2.10 tagged. The structural schema changes come from upstream #8532, which reopens the proposal-flow schemas: `additionalProperties` moves from `false` to `true` on most proposal and media-buy schemas, `canonical-product` lists 21 fields a 3.2 product must not carry, `request-proposals-response` adds `feed_version` and `pricing_version` to its must-not list, and the error branches of `control-media-buy-response` and `media-buy-commitment-response` must not carry `warnings`. | Compatible. The full suite (343 tests, oracles included) passes with the v3.2.10 `static/schemas/source` swapped in locally. The bridge still validates against v3.2.7, which is stricter: an unknown property that a 3.2.10 counterpart may now send is refused rather than accepted. That fails closed. |
+| AdCP 3.3 | v3.3.0-beta.5 is the latest tag. `commercial_terms.definition_pins` was withdrawn at beta.2 (upstream `b08a56e54`, #8537; planned for 4.0). Between beta.0 and beta.5, `canonical-proposal` reorganized its conditional rules and made `proposal_initiator` an enum reference; the proposal requests reopened `additionalProperties`; `version-envelope` and `error` gained `x-max-*-4.0` annotations only. | None at runtime: v0.1 negotiates 3.2 only. The pin is a beta.0 snapshot that upstream has moved past. The text that called pins required on 3.3 is corrected (STABILITY rule 1, D-01, field-policy notes). |
+
+The 3.2 re-pin to v3.2.10 and the 3.3 re-pin to a release candidate or GA are each their own reviewed change under rule 2, after the public release (D-64).

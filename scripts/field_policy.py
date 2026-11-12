@@ -257,9 +257,9 @@ LEAVES: dict[int, list] = {
 BETA = {
     6: "3.3.0-beta.0 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
     49: "3.3 terms-only finalize (hold_semantics terms_only + delegated_composition, or hold_policy.available false) and extend_hold; experimental, flag-gated.",
-    19: "3.3.0-beta.0 commercial_terms.definition_pins are required (not optional) when a purchase carries a covered publisher-catalog reference on a 3.3 session; v0.1 negotiates 3.2 only until it can author and verify them.",
-    26: "3.3.0-beta.0 definition_pins are required for covered publisher-catalog format options on a 3.3 session (see row 19).",
-    22: "3.3.0-beta.0 definition_pins are required for covered data-provider signals on a 3.3 session (see row 19).",
+    19: "3.3.0-beta.0 commercial_terms.definition_pins were required (not optional) when a purchase carried a covered publisher-catalog reference on a 3.3 session. Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64). v0.1 negotiates 3.2 only.",
+    26: "3.3.0-beta.0 definition_pins were required for covered publisher-catalog format options on a 3.3 session (see row 19). Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64).",
+    22: "3.3.0-beta.0 definition_pins were required for covered data-provider signals on a 3.3 session (see row 19). Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64).",
 }
 
 # Required AdCP targets (3.2 stable) and where each comes from.
@@ -305,7 +305,7 @@ ADCP_ONLY = [
     ("/commercial_terms/invoice_recipient, /purchase_order_ref, /agency_estimate_number, /advertiser_industry", "opaque_preserved", "Buyer-side administrative data; kept in source record."),
     ("/commercial_terms/source_feed_version, /source_pricing_version", "extension", "Provenance in ext.nfa_op_adcp."),
     ("/commercial_terms/purchases/0/budget, /min_spend_target, /optimization_goals, /catalog_ids, /audience_evidence_*", "unsupported", "Blocks if present."),
-    ("/commercial_terms/definition_pins (3.3.0-beta.0)", "unsupported", "Required on 3.3 sessions for covered references, so not a flag. v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only."),
+    ("/commercial_terms/definition_pins (3.3.0-beta.0)", "unsupported", "Required on 3.3.0-beta.0 sessions for covered references, so never a flag; withdrawn from 3.3 at beta.2 (D-64). v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only."),
     ("/total_budget_guidance", "extension", "Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds."),
     ("/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3 beta)", "unsupported", "Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists."),
 ]

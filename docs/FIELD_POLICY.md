@@ -217,7 +217,7 @@ OP pointer `/line_items/*/channel`. Authority: seller catalog. Effect: `required
 
 OP pointer `/line_items/*/properties`. Authority: seller catalog. Effect: `block_if_non_default`. Flags: OQ-1, #22, #2.
 
-*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 commercial_terms.definition_pins are required (not optional) when a purchase carries a covered publisher-catalog reference on a 3.3 session; v0.1 negotiates 3.2 only until it can author and verify them.
+*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 commercial_terms.definition_pins were required (not optional) when a purchase carried a covered publisher-catalog reference on a 3.3 session. Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64). v0.1 negotiates 3.2 only.
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
@@ -246,7 +246,7 @@ OP pointer `/line_items/*/environments`. Authority: seller. Effect: `validate`. 
 
 OP pointer `/line_items/*/audiences`. Authority: seller + data owner. Effect: `validate`. Flags: OQ-1, OQ-2, #2.
 
-*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 definition_pins are required for covered data-provider signals on a 3.3 session (see row 19).
+*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 definition_pins were required for covered data-provider signals on a 3.3 session (see row 19). Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64).
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
@@ -287,7 +287,7 @@ OP pointer `/line_items/*/buyer_supplied`. Authority: see leaves. Effect: `see l
 
 OP pointer `/line_items/*/formats`. Authority: seller catalog + format registry. Effect: `validate`. Flags: OQ-1, OQ-4.
 
-*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 definition_pins are required for covered publisher-catalog format options on a 3.3 session (see row 19).
+*AdCP 3.3 beta (optional, gated):* 3.3.0-beta.0 definition_pins were required for covered publisher-catalog format options on a 3.3 session (see row 19). Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64).
 
 | Direction | Class | AdCP pointer | Reason |
 |---|---|---|---|
@@ -762,6 +762,6 @@ Covering all 71 OpenProposal rows does not prove the AdCP side is complete. Ever
 | `/commercial_terms/invoice_recipient, /purchase_order_ref, /agency_estimate_number, /advertiser_industry` | `opaque_preserved` | Buyer-side administrative data; kept in source record. |
 | `/commercial_terms/source_feed_version, /source_pricing_version` | `extension` | Provenance in ext.nfa_op_adcp. |
 | `/commercial_terms/purchases/0/budget, /min_spend_target, /optimization_goals, /catalog_ids, /audience_evidence_*` | `unsupported` | Blocks if present. |
-| `/commercial_terms/definition_pins (3.3.0-beta.0)` | `unsupported` | Required on 3.3 sessions for covered references, so not a flag. v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only. |
+| `/commercial_terms/definition_pins (3.3.0-beta.0)` | `unsupported` | Required on 3.3.0-beta.0 sessions for covered references, so never a flag; withdrawn from 3.3 at beta.2 (D-64). v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only. |
 | `/total_budget_guidance` | `extension` | Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds. |
 | `/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3 beta)` | `unsupported` | Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists. |
