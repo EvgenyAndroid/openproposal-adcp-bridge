@@ -32,7 +32,7 @@ The owner-sandbox seller belongs to the project's owner, so that run is not thir
 
 ## Limits
 
-- **Moving targets.** OpenProposal is a public-comment draft, and AdCP's proposal surface is evolving. Sources are pinned to exact commits ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md)). OpenProposal's comment period closed on 10 November 2026. The post-comment rebaseline (STABILITY.md rule 6) ran on 12 November and changed no pin: OpenProposal is unchanged, the suite also passes against AdCP 3.2.10's schemas, and AdCP 3.3 withdrew definition pins after the beta.0 snapshot pinned here ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md) §8).
+- **Moving targets.** OpenProposal is a public-comment draft, and AdCP's proposal surface is evolving. Sources are pinned to exact commits ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md)). OpenProposal's comment period closed on 10 November 2026. Rebaselines (STABILITY.md rule 6) ran on 12 and 24 November. OpenProposal is unchanged. The 3.3 reference is now AdCP v3.3.0-rc.3; GA is planned for 3 December, after this release. The 3.2 baseline stays v3.2.7 until a reviewed re-pin after release ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md) §8 and §9).
 - **AdCP 3.2 first.** The bridge targets 3.2.7's stable proposal operations. AdCP 3.3 additions such as hold policy, terms-only finalize and `list_proposals` are optional, and each sits behind a declared capability flag (STABILITY.md rule 1).
 - **Deliberate refusals.** Examples are PD and PA deals through the IAB facade, FX or mixed currencies, non-display channels, and anything that would lose precision, authority or idempotency ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
 

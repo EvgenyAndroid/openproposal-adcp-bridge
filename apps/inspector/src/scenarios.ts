@@ -137,7 +137,7 @@ async function directionAScenarios(): Promise<Scenario[]> {
 }
 
 function termsOnlyScenario(): Scenario {
-  // A 3.3.0-beta.0-shaped committed proposal (hold_policy available: false). v0.1 sessions are AdCP 3.2 only.
+  // A 3.3-shaped committed proposal (hold_policy available: false; experimental at v3.3.0-rc.3). v0.1 sessions are AdCP 3.2 only.
   const p: Record<string, any> = {
     proposal_id: "illustrative_3_3_terms_only", parent_proposal_id: "illustrative_draft", proposal_kind: "new_media_buy", proposal_status: "committed",
     expires_at: "2026-11-01T00:00:00Z", name: "Illustrative 3.3 terms-only commitment", hold_policy: { available: false },
@@ -148,7 +148,7 @@ function termsOnlyScenario(): Scenario {
   const report = compatibilityReport(ev, { ctx: CTX });
   return base({
     id: "terms-only-finalize", title: "Terms-only finalize", direction: "B", outcome: "refused",
-    shows: "Terms-only commitment is an AdCP 3.3.0-beta.0 feature. v0.1 negotiates 3.2 only, so a terms-only proposal is inspection-only and is never shown as an inventory hold.",
+    shows: "Terms-only commitment is an experimental AdCP 3.3 feature. v0.1 negotiates 3.2 only, so a terms-only proposal is inspection-only and is never shown as an inventory hold.",
     source: { label: "Illustrative 3.3-shaped committed proposal (constructed, not from a seller)", value: p }, target: { label: "OpenProposal view (inspection only)", value: ev.op_view },
     fields: ev.fields, blocking: report.blocking_reasons.map((b) => ({ rule: b.rule, code: b.code, pointer: b.pointer, reason: b.reason })),
     transcript: [], // constructed locally to show the refusal; no seller was called

@@ -21,7 +21,7 @@ OUT_PKG = ROOT / "packages" / "profile" / "src" / "field-policy.json"  # same by
 
 OP_COMMIT = "44dfaaf618736219426c311ec997b6d37e94b950"
 ADCP_STABLE = {"label": "v3.2.7", "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e"}
-ADCP_BETA = {"label": "v3.3.0-beta.0", "commit": "83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc"}
+ADCP_33 = {"label": "v3.3.0-rc.3", "commit": "c5f39849d5be6d8521d089ba35fe7faaa1b68380"}
 
 CLASSES = {
     "exact": "Value carried unchanged; only syntax-level validation (e.g. ISO-4217 code format).",
@@ -76,7 +76,7 @@ R: dict[int, dict] = {
             a2o=("derived_by_profile", "connector config", "From the configured registry record, never from free text in the AdCP response."),
             authority="registry record (configured)", effect="preserve", context=["identity_map"]),
     5: dict(o2a=("derived_by_profile", "operation: request_proposals", "`custom` corresponds to a brief-driven request_proposals flow. `standard` (unsolicited shelf) has no AdCP proposal equivalent in 3.2; it is a published product offer, out of scope."),
-            a2o=("derived_by_profile", None, "Always `custom`: every 3.2 proposal answers a request_proposals brief. 3.3 beta adds experimental `proposal_initiator` (seller-initiated); not used in v0.1."),
+            a2o=("derived_by_profile", None, "Always `custom`: every 3.2 proposal answers a request_proposals brief. 3.3 adds experimental `proposal_initiator` (seller-initiated); not used in v0.1."),
             authority="profile rule", effect="validate", issues=["#113"]),
     6: dict(o2a=("derived_by_profile", f"{CP}:/proposal_status", "Explicit state table only (DECISIONS D-07). OP `agreed` never yields AdCP `accepted`; that requires an accept_proposal success from the seller."),
             a2o=("derived_by_profile", f"{CP}:/proposal_status + decline/expiry records", "State table D-07: draft->published, committed->published (+hold_status), accepted->agreed only with acceptance evidence (the same check gates hold `converted`; without it neither is projected and the view is inspection-only), declined->withdrawn (flagged ambiguity), past expires_at->expired. OP->AdCP eligibility: only published/under_review offers inside their validity window project."),
@@ -239,9 +239,9 @@ LEAVES: dict[int, list] = {
     ],
     49: [
         ("a", "hold_available", "requestable", ("derived_by_profile", "capabilities", "3.2: finalize always means an inventory hold. True only when the connector can produce a real hold receipt."), ("derived_by_profile", None, "True only when the connector advertises finalize with inventory-hold semantics."), "validate", "seller backend"),
-        ("b", "hold_duration", "requestable", ("unsupported", None, "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."), ("unsupported", None, "Not derivable from expires_at alone."), "validate", "seller"),
+        ("b", "hold_duration", "requestable", ("unsupported", None, "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."), ("unsupported", None, "Not derivable from expires_at alone."), "validate", "seller"),
         ("c", "hold_scope", "requestable", ("derived_by_profile", None, "`line_item` and `proposal` coincide in a single-line profile; any other case blocks."), ("derived_by_profile", None, "`proposal`."), "validate", "seller"),
-        ("d", "state", "requestable", ("derived_by_profile", "refine:/refinements/0/action = finalize", "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."), ("derived_by_profile", f"{CP}:/proposal_status", "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. accepted -> `converted` only with the acceptance-evidence check that also gates `agreed`. A terms-only commitment (3.3 beta) MUST NOT become `held`. A decline keeps the last observed state (D-08)."), "validate", "seller backend"),
+        ("d", "state", "requestable", ("derived_by_profile", "refine:/refinements/0/action = finalize", "`requested` -> compact finalize, only through a qualified connector. The bridge never sets `held` itself."), ("derived_by_profile", f"{CP}:/proposal_status", "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. accepted -> `converted` only with the acceptance-evidence check that also gates `agreed`. A terms-only commitment (3.3, experimental) MUST NOT become `held`. A decline keeps the last observed state (D-08)."), "validate", "seller backend"),
         ("e", "hold_expires_at", "requestable", ("forbidden", None, "Never authored by a buyer or the bridge."), ("derived_by_profile", f"{CP}:/expires_at (committed)", "Committed expires_at is the hold deadline in 3.2."), "validate", "seller backend"),
     ],
     66: [
@@ -253,13 +253,13 @@ LEAVES: dict[int, list] = {
     ],
 }
 
-# AdCP 3.3 beta features that touch a row: optional, capability-gated, off by default.
-BETA = {
-    6: "3.3.0-beta.0 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
+# AdCP 3.3 features that touch a row: optional, capability-gated, off by default (pinned at v3.3.0-rc.3; D-65).
+NOTES_33 = {
+    6: "3.3 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
     49: "3.3 terms-only finalize (hold_semantics terms_only + delegated_composition, or hold_policy.available false) and extend_hold; experimental, flag-gated.",
-    19: "3.3.0-beta.0 commercial_terms.definition_pins were required (not optional) when a purchase carried a covered publisher-catalog reference on a 3.3 session. Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64). v0.1 negotiates 3.2 only.",
-    26: "3.3.0-beta.0 definition_pins were required for covered publisher-catalog format options on a 3.3 session (see row 19). Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64).",
-    22: "3.3.0-beta.0 definition_pins were required for covered data-provider signals on a 3.3 session (see row 19). Withdrawn from 3.3 at beta.2 (planned for 4.0; D-64).",
+    19: "No 3.3 requirement. 3.3.0-beta.0 and beta.1 required commercial_terms.definition_pins for covered publisher-catalog references; they were withdrawn at beta.2 and are absent from v3.3.0-rc.3 (planned for 4.0; D-64, D-65). v0.1 negotiates 3.2 only.",
+    26: "No 3.3 requirement: the definition_pins once required for covered format options were withdrawn before v3.3.0-rc.3 (see row 19).",
+    22: "No 3.3 requirement: the definition_pins once required for covered data-provider signals were withdrawn before v3.3.0-rc.3 (see row 19).",
 }
 
 # Required AdCP targets (3.2 stable) and where each comes from.
@@ -305,9 +305,10 @@ ADCP_ONLY = [
     ("/commercial_terms/invoice_recipient, /purchase_order_ref, /agency_estimate_number, /advertiser_industry", "opaque_preserved", "Buyer-side administrative data; kept in source record."),
     ("/commercial_terms/source_feed_version, /source_pricing_version", "extension", "Provenance in ext.nfa_op_adcp."),
     ("/commercial_terms/purchases/0/budget, /min_spend_target, /optimization_goals, /catalog_ids, /audience_evidence_*", "unsupported", "Blocks if present."),
-    ("/commercial_terms/definition_pins (3.3.0-beta.0)", "unsupported", "Required on 3.3.0-beta.0 sessions for covered references, so never a flag; withdrawn from 3.3 at beta.2 (D-64). v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only."),
+    ("/commercial_terms/definition_pins (3.3.0-beta.0 and beta.1 only)", "unsupported", "Withdrawn from 3.3 at beta.2 and absent from v3.3.0-rc.3; planned for 4.0 (D-64, D-65). v0.1 cannot verify pins, so a proposal carrying them stays inspection-only."),
     ("/total_budget_guidance", "extension", "Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds."),
-    ("/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3 beta)", "unsupported", "Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists."),
+    ("/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3, experimental)", "unsupported", "Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists."),
+    ("refine_proposals:/refinements/*/installment_changes (3.3, experimental)", "unsupported", "media_buy.installment_refinement (v3.3.0-rc.3). The bridge never sends it, and Direction A refuses it: the 3.2.7 refinement schema rejects the property before any handler runs (D-65)."),
 ]
 
 
@@ -351,7 +352,7 @@ def build() -> dict:
             "marker": r["marker"],
             "source_url": f"https://github.com/IABTechLab/OpenProposal/blob/{OP_COMMIT}/spec/openproposal-3.0.md",
             "op_pointer": pointer(r["scope"], r["names"][0]),
-            "adcp_beta_note": BETA.get(i),
+            "adcp_3_3_note": NOTES_33.get(i),
         }
         if i in R:
             p = R[i]
@@ -401,7 +402,7 @@ def build() -> dict:
         "sources": {
             "openproposal": {"repository": "IABTechLab/OpenProposal", "commit": OP_COMMIT, "label": "v3.0 draft-1 (licensed main)"},
             "adcp_stable": {"repository": "adcontextprotocol/adcp", **ADCP_STABLE, "role": "baseline for every mapping"},
-            "adcp_beta": {"repository": "adcontextprotocol/adcp", **ADCP_BETA, "role": "optional capability-gated features only"},
+            "adcp_3_3": {"repository": "adcontextprotocol/adcp", **ADCP_33, "role": "optional capability-gated features only (release candidate; GA not yet tagged)"},
             "catalog": "handoff/openproposal-field-catalog.json",
         },
         "pointer_conventions": {
@@ -456,7 +457,7 @@ def render_md(m: dict) -> str:
         "**Status:** Phase 0 draft. Every rule here is this project's profile convention unless it cites an upstream MUST. It is not an IAB Tech Lab or AgenticAdvertising.org mapping.",
         "",
         f"- OpenProposal `{m['sources']['openproposal']['commit']}` (draft-1, licensed main).",
-        f"- AdCP baseline **{ADCP_STABLE['label']}** `{ADCP_STABLE['commit']}` (stable). AdCP {ADCP_BETA['label']} `{ADCP_BETA['commit']}` is used only for optional, capability-gated features.",
+        f"- AdCP baseline **{ADCP_STABLE['label']}** `{ADCP_STABLE['commit']}` (stable). AdCP {ADCP_33['label']} `{ADCP_33['commit']}` is used only for optional, capability-gated features.",
         f"- 71 catalog rows, none collapsed (both `status` rows and the grouped validity row are kept). {leaves} leaf rules expand the grouped row 8, the two `mixed` rows (38, 66) and the nested obligations in rows 25, 30, 46, 47, 48 and 49.",
         "",
         "## Classification totals",
@@ -485,8 +486,8 @@ def render_md(m: dict) -> str:
         lines.append(f"### {r['row']}. `{r['field_text']}` ({r['scope']}, §{r['section'].split(' ')[0]}, {r['marker']})")
         lines.append("")
         lines.append(f"OP pointer `{r['op_pointer']}`. Authority: {r['authority']}. Effect: `{r['execution_effect']}`." + (f" Flags: {oq}." if oq else ""))
-        if r["adcp_beta_note"]:
-            lines.append(f"\n*AdCP 3.3 beta (optional, gated):* {r['adcp_beta_note']}")
+        if r["adcp_3_3_note"]:
+            lines.append(f"\n*AdCP 3.3 (optional, gated):* {r['adcp_3_3_note']}")
         lines.append("")
         if r["op_to_adcp"]:
             lines += ["| Direction | Class | AdCP pointer | Reason |", "|---|---|---|---|"]

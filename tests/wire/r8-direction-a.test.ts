@@ -88,6 +88,22 @@ describe("R8 Direction A: refinement semantics", { skip: NO_ADCP }, () => {
     assert.equal(count("proposal_issued_as_seller_agent"), issued);
   });
 
+  it("D-65: AdCP 3.3 installment_changes (experimental) is refused before mutation, not silently dropped", async () => {
+    now = CTX.evaluated_at;
+    const d = await draft();
+    const issued = count("proposal_issued_as_seller_agent");
+    // A lenient client, so the request reaches the gateway; the strict client would refuse to send it.
+    const lenient = await new AdcpClient(server.url, token, SCHEMAS, { strict: false }).connect();
+    try {
+      const r = await lenient.call("refine_proposals", { adcp_version: "3.2", idempotency_key: key("inst"), refinements: [{ proposal_id: d.proposal_id, action: "revise", constraints: BUDGET, installment_changes: [{ product_id: "fixture_news_display", installment_ids: ["2026-11"] }] }] }) as Record<string, unknown>;
+      assert.equal(r.status, "failed");
+      assert.ok(["VALIDATION_ERROR", "UNSUPPORTED_FEATURE"].includes((r.adcp_error as any).code), JSON.stringify(r.adcp_error));
+    } finally {
+      await lenient.close();
+    }
+    assert.equal(count("proposal_issued_as_seller_agent"), issued);
+  });
+
   it("R8-09: an uninterpreted ask alongside typed constraints is partial, not revised", async () => {
     now = CTX.evaluated_at;
     const d = await draft();
