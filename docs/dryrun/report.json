@@ -14,11 +14,11 @@
       "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e",
       "role": "baseline for every mapping"
     },
-    "adcp_beta": {
+    "adcp_3_3": {
       "repository": "adcontextprotocol/adcp",
-      "label": "v3.3.0-beta.0",
-      "commit": "83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc",
-      "role": "optional capability-gated features only"
+      "label": "v3.3.0-rc.3",
+      "commit": "c5f39849d5be6d8521d089ba35fe7faaa1b68380",
+      "role": "optional capability-gated features only (release candidate; GA not yet tagged)"
     },
     "catalog": "handoff/openproposal-field-catalog.json"
   },
@@ -326,7 +326,7 @@
           "adcp_target": null,
           "verdict": "lost",
           "value": "P7D",
-          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."
         },
         {
           "rule": "49.c",
@@ -1105,7 +1105,7 @@
           "adcp_target": null,
           "verdict": "lost",
           "value": "P7D",
-          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."
         },
         {
           "rule": "49.c",
@@ -1787,7 +1787,7 @@
           "adcp_target": null,
           "verdict": "lost",
           "value": "P14D",
-          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."
         },
         {
           "rule": "49.c",
@@ -4306,7 +4306,7 @@
           "adcp_target": null,
           "verdict": "lost",
           "value": "P7D",
-          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."
         },
         {
           "rule": "49.c",
@@ -5101,7 +5101,7 @@
           "adcp_target": null,
           "verdict": "lost",
           "value": "P7D",
-          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."
         },
         {
           "rule": "49.c",
@@ -5883,7 +5883,7 @@
           "adcp_target": null,
           "verdict": "lost",
           "value": "P14D",
-          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+          "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."
         },
         {
           "rule": "49.c",

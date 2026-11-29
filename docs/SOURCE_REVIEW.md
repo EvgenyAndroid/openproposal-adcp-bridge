@@ -37,7 +37,7 @@ No repository or commit failed. No moving branch was used. The loader's Windows 
 |---|---|---|---|---|
 | `openproposal` | IABTechLab/OpenProposal | `44dfaaf618736219426c311ec997b6d37e94b950` | draft-1, licensed main | Object model |
 | `adcp-3-2` | adcontextprotocol/adcp | `8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e` | v3.2.7 | **Mapping baseline** (stable) |
-| `adcp` | adcontextprotocol/adcp | `83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc` | v3.3.0-beta.0 | Optional gated features only |
+| `adcp` | adcontextprotocol/adcp | `c5f39849d5be6d8521d089ba35fe7faaa1b68380` | v3.3.0-rc.3 (beta.0 `83ce75e5` until 24 November; §9) | Optional gated features only |
 | `buyer-agent` | IABTechLab/buyer-agent | `47ac319c9b5e8dd230eab7ae4a3c7406bf101d55` | audited main | Fetched and verified; not reviewed in Phase 0 (optional IAB connector, Phase 4) |
 | `seller-agent` | IABTechLab/seller-agent | `ba54aac199e2df42c7dd1bb6b91b291fe2859cf5` | audited main | Same |
 | `iab-agentic-primitives` | IABTechLab/iab-agentic-primitives | `ee9ea3c1c612b1be6ae00b75e0ab1b81435f62cc` | v0.5.1 | Same |
@@ -137,7 +137,7 @@ The v3.2.7 hashes are also pinned in `sources.supplement.lock.json`. Every beta 
 
 ### AdCP 3.3.0-beta.0 additions (capability-gated)
 
-- `commercial_terms.definition_pins[]` (`x-added-in 3.3.0`): seller-authored; requests carrying pins are rejected with `INVALID_REQUEST`; re-verified at finalize and accept.
+- `commercial_terms.definition_pins[]` (`x-added-in 3.3.0`): seller-authored; requests carrying pins are rejected with `INVALID_REQUEST`; re-verified at finalize and accept. Withdrawn from 3.3 at beta.2 (§8).
 - `hold_policy`, `hold_placed_at`, `hold_rank`, `holds` on `CanonicalProposal` (`x-status: experimental`).
 - `refine` `action: extend_hold` (experimental, `media_buy.hold_extension`).
 - `media_buy.proposal_refinement.hold_semantics: terms_only` (beta capabilities line 1481); `refine_proposals.mdx` beta lines 183–261 cover terms-only finalize and default `inventory_hold`.
@@ -156,13 +156,13 @@ The release page for `v3.3.0-beta.0` describes it as for development and staging
 | `adcp_version` normalizes `3.3.0-beta.0` → `3.3-beta.0` | Consistent with the envelope rule; for the 3.2 baseline the wire value is `3.2`. |
 | `list_proposals` is a 3.2 stable surface (`STABILITY.md`) | **Not confirmed.** Absent from 3.2.7. |
 | Comment period closes 10 November 2026 (`PROPOSAL.md`, task brief) | **Confirmed by the owner** from IAB Tech Lab's 23 October announcement. The pinned repo still shows the original 22 October date. |
-| The Nexus Engine claims an AdCP–AAMP bridge (`audits/prior-art.md`) | Not re-checked in Phase 0. Remains unverified. |
+| The Nexus Engine claims an AdCP–AAMP bridge (from the prior-art review, which is not part of the public repository) | Not re-checked in Phase 0. Remains unverified. |
 
 ## 5. Unresolved ambiguities
 
 | ID | Ambiguity | Effect |
 |---|---|---|
-| A-1 | **Resolved: 10 November 2026.** The pinned repo (9 October) shows the original 22 October close; the banner on IAB Tech Lab's announcement page extends it to 10 November (fact 11). | The feedback draft can enter the formal record if filed by 10 November. Recheck the repo's `comment-process.md` at the next pin change. |
+| A-1 | **Resolved: 10 November 2026.** The pinned repo (9 October) shows the original 22 October close; the banner on IAB Tech Lab's announcement page extends it to 10 November (fact 11). | The feedback draft could enter the formal record if filed by 10 November; it is kept outside this repository. Recheck the repo's `comment-process.md` at the next pin change. |
 | A-2 | `list_proposals` is 3.3.0-beta.0 experimental only. | AdCP 3.2 has no general proposal-listing operation. Accepted snapshots are readable through `get_media_buys`; drafts and committed proposals rely on idempotent replay and stored snapshots. `list_proposals` stays behind the 3.3 capability check. |
 | A-3 | Finalize "firm pricing" prose vs normative "unchanged commercial_terms". | Resolved for this project in favor of the normative rule (D-03). Worth reporting upstream to AdCP separately. |
 | A-4 | OpenProposal has no root join, no pricing-row id, and no rule on multiple pricing rows. | Requires private wrapper and catalog-configured ids. |
@@ -193,3 +193,29 @@ The release page for `v3.3.0-beta.0` describes it as for development and staging
 - AdCP v3.3.0-beta.0: https://github.com/adcontextprotocol/adcp/tree/83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc
 - AdCP beta `list_proposals`: https://github.com/adcontextprotocol/adcp/blob/83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc/docs/media-buy/task-reference/list_proposals.mdx
 - AdCP beta `refine_proposals` (terms-only): https://github.com/adcontextprotocol/adcp/blob/83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc/docs/media-buy/task-reference/refine_proposals.mdx
+
+## 8. Rebaseline, 12 November 2026 (STABILITY rule 6)
+
+Checked after OpenProposal's comment period closed on 10 November, with `git ls-remote` and a blob-less clone of AdCP. Upstream text was read as data. **No pin changed.** The locks still name OpenProposal `44dfaaf6`, AdCP v3.2.7 `8d1d3244` and AdCP v3.3.0-beta.0 `83ce75e5`.
+
+| Source | Upstream on 12 November | Effect on the bridge |
+|---|---|---|
+| OpenProposal | `HEAD` is still `44dfaaf6`, the pin. The only tag is `v3.0-draft-1`. No draft-2 and no merged dispositions. | None. |
+| AdCP 3.2 | v3.2.8, v3.2.9 and v3.2.10 tagged. The structural schema changes come from upstream #8532, which reopens the proposal-flow schemas: `additionalProperties` moves from `false` to `true` on most proposal and media-buy schemas, `canonical-product` lists 21 fields a 3.2 product must not carry, `request-proposals-response` adds `feed_version` and `pricing_version` to its must-not list, and the error branches of `control-media-buy-response` and `media-buy-commitment-response` must not carry `warnings`. | Compatible. The full suite (343 tests, oracles included) passes with the v3.2.10 `static/schemas/source` swapped in locally. The bridge still validates against v3.2.7, which is stricter: an unknown property that a 3.2.10 counterpart may now send is refused rather than accepted. That fails closed. |
+| AdCP 3.3 | v3.3.0-beta.5 is the latest tag. `commercial_terms.definition_pins` was withdrawn at beta.2 (upstream `b08a56e54`, #8537; planned for 4.0). Between beta.0 and beta.5, `canonical-proposal` reorganized its conditional rules and made `proposal_initiator` an enum reference; the proposal requests reopened `additionalProperties`; `version-envelope` and `error` gained `x-max-*-4.0` annotations only. | None at runtime: v0.1 negotiates 3.2 only. The pin is a beta.0 snapshot that upstream has moved past. The text that called pins required on 3.3 is corrected (STABILITY rule 1, D-01, field-policy notes). |
+
+The 3.2 re-pin to v3.2.10 and the 3.3 re-pin to a release candidate or GA are each their own reviewed change under rule 2, after the public release (D-64).
+
+## 9. Rebaseline and 3.3 re-pin, 24 November 2026 (STABILITY rules 2 and 6)
+
+Checked with `git ls-remote` and a blob-less clone of AdCP; upstream text was read as data. **One pin changed:** `adcp` in `handoff/sources.lock.json` moves from v3.3.0-beta.0 `83ce75e5` to v3.3.0-rc.3 `c5f39849d5be6d8521d089ba35fe7faaa1b68380` (commit 22 November 19:10Z, release 19:15Z). The loader fetched and verified it, and `handoff/PACKAGE_MANIFEST.json` carries the new lock hash. OpenProposal `44dfaaf6` and AdCP v3.2.7 `8d1d3244` are unchanged.
+
+| Source | Upstream on 24 November | Effect on the bridge |
+|---|---|---|
+| OpenProposal | Tip `ebb9fb88` adds contribution terms (docs only). The spec is still the `44dfaaf6` text, the only tag is `v3.0-draft-1`, and there are no dispositions. | None. |
+| AdCP 3.3 | v3.3.0-rc.3 is the latest tag. Upstream says it is the last release candidate unless a normative fix forces rc.4, and that main takes fixes only until GA (planned for 3 December). 15 of the 16 reviewed files changed since beta.0; only `LICENSE` is identical. Structurally: `commercial-terms` no longer has `definition_pins`; `canonical-proposal` reopened `additionalProperties`, reorganized its conditionals (seller-initiated updates and cancellations, hold policy, holds) and made `proposal_initiator` an enum reference; the request, refine and accept requests reopened `additionalProperties`; `version-envelope` and `error` gained `x-max-*-4.0` annotations; `get-adcp-capabilities-response` changed widely (138 structural changes, none on the 3.2 path). New experimental `installment_changes` on `refine_proposals` (`media_buy.installment_refinement`) and `unsatisfied_installment_changes` in its response. | Pin moved (D-65). No runtime change: v0.1 negotiates 3.2 only. Field-policy notes, the `definition_pins` pointer comment, the inspector's terms-only text, STABILITY and NOTICES now name rc.3. |
+| AdCP 3.2 | v3.2.12 (20 November) is the latest 3.2 tag. From v3.2.10 to v3.2.12, 309 schema files changed: 490 more `additionalProperties` moved from `false` to `true` (upstream backport "open schemas that were closed by accident"), and some schemas added must-not (`not: required`) rules. | Pin unchanged at v3.2.7. With v3.2.12's `static/schemas/source` swapped in locally, 343 of 344 tests pass. The one failure is the new `installment_changes` test: the open schema lets the field through and the Direction A handler drops it. That is a prerequisite for the 3.2 re-pin, not a launch issue (D-65). |
+
+Results on the re-pinned tree with v3.2.7 schemas: typecheck clean, 344 of 344 tests pass with none skipped (oracles included), `field policy up to date`, and the dry-run report changes only in its source labels and note text.
+
+A local checkout of the old pin fails verification after this change. Remove `handoff/reference_sources/adcp` and run the loader again.

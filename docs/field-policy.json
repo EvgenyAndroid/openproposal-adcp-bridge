@@ -15,11 +15,11 @@
       "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e",
       "role": "baseline for every mapping"
     },
-    "adcp_beta": {
+    "adcp_3_3": {
       "repository": "adcontextprotocol/adcp",
-      "label": "v3.3.0-beta.0",
-      "commit": "83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc",
-      "role": "optional capability-gated features only"
+      "label": "v3.3.0-rc.3",
+      "commit": "c5f39849d5be6d8521d089ba35fe7faaa1b68380",
+      "role": "optional capability-gated features only (release candidate; GA not yet tagged)"
     },
     "catalog": "handoff/openproposal-field-catalog.json"
   },
@@ -114,7 +114,7 @@
       "marker": "immutable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/proposal_id",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "CanonicalProposal:/proposal_id via bridge id map",
@@ -144,7 +144,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/version",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "CanonicalProposal:/parent_proposal_id chain",
@@ -174,7 +174,7 @@
       "marker": "immutable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/seller_id",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "connector config: seller agent endpoint + account",
@@ -206,7 +206,7 @@
       "marker": "immutable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/seller_name",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -238,7 +238,7 @@
       "marker": "immutable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/type",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "operation: request_proposals",
@@ -247,7 +247,7 @@
       "adcp_to_op": {
         "classification": "derived_by_profile",
         "adcp_source": null,
-        "reason": "Always `custom`: every 3.2 proposal answers a request_proposals brief. 3.3 beta adds experimental `proposal_initiator` (seller-initiated); not used in v0.1."
+        "reason": "Always `custom`: every 3.2 proposal answers a request_proposals brief. 3.3 adds experimental `proposal_initiator` (seller-initiated); not used in v0.1."
       },
       "authority": "profile rule",
       "execution_effect": "validate",
@@ -270,7 +270,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/status",
-      "adcp_beta_note": "3.3.0-beta.0 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
+      "adcp_3_3_note": "3.3 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "CanonicalProposal:/proposal_status",
@@ -302,7 +302,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/assent",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -335,7 +335,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/valid_from",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -394,7 +394,7 @@
       "marker": "supplied",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/brief_ref",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "request_proposals:/brief",
@@ -426,7 +426,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/negotiation_history",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -456,7 +456,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/description",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "exact",
         "adcp_target": "CanonicalProposal:/description",
@@ -486,7 +486,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/specifications",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -516,7 +516,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/best_for",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -546,7 +546,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/not_suitable_for",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -576,7 +576,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/proposal/seasonality_notes",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -606,7 +606,7 @@
       "marker": "immutable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/line_item_id",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "extension",
         "adcp_target": "/commercial_terms/purchases/0/ext/nfa_op_adcp/line_item_id",
@@ -636,7 +636,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/status",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -666,7 +666,7 @@
       "marker": "immutable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/channel",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "product catalog: product.channels",
@@ -698,7 +698,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/properties",
-      "adcp_beta_note": "3.3.0-beta.0 commercial_terms.definition_pins are required (not optional) when a purchase carries a covered publisher-catalog reference on a 3.3 session; v0.1 negotiates 3.2 only until it can author and verify them.",
+      "adcp_3_3_note": "No 3.3 requirement. 3.3.0-beta.0 and beta.1 required commercial_terms.definition_pins for covered publisher-catalog references; they were withdrawn at beta.2 and are absent from v3.3.0-rc.3 (planned for 4.0; D-64, D-65). v0.1 negotiates 3.2 only.",
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "/commercial_terms/purchases/0/product_id",
@@ -735,7 +735,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/content_detail",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -765,7 +765,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/environments",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -798,7 +798,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/audiences",
-      "adcp_beta_note": "3.3.0-beta.0 definition_pins are required for covered data-provider signals on a 3.3 session (see row 19).",
+      "adcp_3_3_note": "No 3.3 requirement: the definition_pins once required for covered data-provider signals were withdrawn before v3.3.0-rc.3 (see row 19).",
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -833,7 +833,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/addressable_scale",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -863,7 +863,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/activation_route",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -897,7 +897,7 @@
       "marker": "supplied",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/buyer_supplied",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -1010,7 +1010,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/formats",
-      "adcp_beta_note": "3.3.0-beta.0 definition_pins are required for covered publisher-catalog format options on a 3.3 session (see row 19).",
+      "adcp_3_3_note": "No 3.3 requirement: the definition_pins once required for covered format options were withdrawn before v3.3.0-rc.3 (see row 19).",
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "/commercial_terms/purchases/0/format_option_refs",
@@ -1046,7 +1046,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/specs",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1078,7 +1078,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/third_party_tags",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1108,7 +1108,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/creative_delivery",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1138,7 +1138,7 @@
       "marker": "supplied",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/assets",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -1197,7 +1197,7 @@
       "marker": "requestable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/materials_due",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1227,7 +1227,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/approval",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1257,7 +1257,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/production",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": null,
@@ -1289,7 +1289,7 @@
       "marker": "settable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/geo",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1321,7 +1321,7 @@
       "marker": "settable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/device",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1353,7 +1353,7 @@
       "marker": "settable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/daypart",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -1385,7 +1385,7 @@
       "marker": "settable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/frequency_cap",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": "/commercial_terms/frequency_cap",
@@ -1417,7 +1417,7 @@
       "marker": "mixed",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -1494,7 +1494,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*/cost_method",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "/commercial_terms/purchases/0/pricing/pricing_model",
@@ -1524,7 +1524,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*/gross_rate",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
@@ -1554,7 +1554,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*/agreed_rate",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "/commercial_terms/purchases/0/pricing/fixed_price",
@@ -1584,7 +1584,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*/seller_rate",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "forbidden",
         "adcp_target": null,
@@ -1614,7 +1614,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*/price_valid_until",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "CanonicalProposal:/expires_at (draft)",
@@ -1644,7 +1644,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*/currency",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "exact",
         "adcp_target": "/commercial_terms/purchases/0/pricing/currency",
@@ -1674,7 +1674,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/pricing/*/floor",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "forbidden",
         "adcp_target": null,
@@ -1704,7 +1704,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/availability",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -1781,7 +1781,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/commitment_bounds",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -1840,7 +1840,7 @@
       "marker": "settable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/commitment",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -1989,7 +1989,7 @@
       "marker": "requestable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/hold_status",
-      "adcp_beta_note": "3.3 terms-only finalize (hold_semantics terms_only + delegated_composition, or hold_policy.available false) and extend_hold; experimental, flag-gated.",
+      "adcp_3_3_note": "3.3 terms-only finalize (hold_semantics terms_only + delegated_composition, or hold_policy.available false) and extend_hold; experimental, flag-gated.",
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -2024,7 +2024,7 @@
           "op_to_adcp": {
             "classification": "unsupported",
             "adcp_target": null,
-            "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (beta)."
+            "reason": "A seller-declared duration is preserved. 3.2 cannot request a duration, so `state: requested` with a duration blocks. 3.3 hold_policy durations are seller-declared and capability-gated (experimental)."
           },
           "adcp_to_op": {
             "classification": "unsupported",
@@ -2065,7 +2065,7 @@
           "adcp_to_op": {
             "classification": "derived_by_profile",
             "adcp_source": "CanonicalProposal:/proposal_status",
-            "reason": "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. accepted -> `converted` only with the acceptance-evidence check that also gates `agreed`. A terms-only commitment (3.3 beta) MUST NOT become `held`. A decline keeps the last observed state (D-08)."
+            "reason": "committed with an inventory hold -> `held`; accepted -> `converted`; lapsed -> `expired`. accepted -> `converted` only with the acceptance-evidence check that also gates `agreed`. A terms-only commitment (3.3, experimental) MUST NOT become `held`. A decline keeps the last observed state (D-08)."
           },
           "authority": "seller backend",
           "execution_effect": "validate"
@@ -2102,7 +2102,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/min_spend",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "/commercial_terms/purchases/0/pricing/min_spend_per_package",
@@ -2132,7 +2132,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/cancellation_policy",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": null,
@@ -2164,7 +2164,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/exclusivity",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": null,
@@ -2196,7 +2196,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/creative_policy",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": null,
@@ -2226,7 +2226,7 @@
       "marker": "requestable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/committed_metrics",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": "/commercial_terms/purchases/0/performance_standards",
@@ -2258,7 +2258,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/measurement_source",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": "/commercial_terms/purchases/0/measurement_terms",
@@ -2291,7 +2291,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/shortfall_remedy",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": "/commercial_terms/purchases/0/measurement_terms",
@@ -2323,7 +2323,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/reporting",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": "/commercial_terms/reporting_commitments",
@@ -2355,7 +2355,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/visibility",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "bridge access control",
@@ -2385,7 +2385,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/required_credentials",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": "connector auth config",
@@ -2415,7 +2415,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/eligible_bidders",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "bridge identity map",
@@ -2447,7 +2447,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/terms_acceptance_required",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": "accept_proposal:/io_acceptance",
@@ -2477,7 +2477,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/buying_route",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -2507,7 +2507,7 @@
       "marker": "selectable",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/transaction_mechanism",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "derived_by_profile",
         "adcp_target": "operation: accept_proposal",
@@ -2539,7 +2539,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/serving_mode",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -2569,7 +2569,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/deal_id_issuance",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -2599,7 +2599,7 @@
       "marker": "mixed",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/buyer_requirements",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": null,
       "adcp_to_op": null,
       "authority": "see leaves",
@@ -2712,7 +2712,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/serving_platform",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -2742,7 +2742,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/external_references",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -2772,7 +2772,7 @@
       "marker": "derived",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/correlation_id",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -2802,7 +2802,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/billing",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "unsupported",
         "adcp_target": null,
@@ -2834,7 +2834,7 @@
       "marker": "seller-set",
       "source_url": "https://github.com/IABTechLab/OpenProposal/blob/44dfaaf618736219426c311ec997b6d37e94b950/spec/openproposal-3.0.md",
       "op_pointer": "/line_items/*/supported_order_systems",
-      "adcp_beta_note": null,
+      "adcp_3_3_note": null,
       "op_to_adcp": {
         "classification": "opaque_preserved",
         "adcp_target": null,
@@ -3096,9 +3096,9 @@
       "reason": "Blocks if present."
     },
     {
-      "pointer": "/commercial_terms/definition_pins (3.3.0-beta.0)",
+      "pointer": "/commercial_terms/definition_pins (3.3.0-beta.0 and beta.1 only)",
       "classification": "unsupported",
-      "reason": "Required on 3.3 sessions for covered references, so not a flag. v0.1 negotiates 3.2 only and cannot verify pins; a proposal carrying them is inspection-only."
+      "reason": "Withdrawn from 3.3 at beta.2 and absent from v3.3.0-rc.3; planned for 4.0 (D-64, D-65). v0.1 cannot verify pins, so a proposal carrying them stays inspection-only."
     },
     {
       "pointer": "/total_budget_guidance",
@@ -3106,9 +3106,14 @@
       "reason": "Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds."
     },
     {
-      "pointer": "/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3 beta)",
+      "pointer": "/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3, experimental)",
       "classification": "unsupported",
       "reason": "Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists."
+    },
+    {
+      "pointer": "refine_proposals:/refinements/*/installment_changes (3.3, experimental)",
+      "classification": "unsupported",
+      "reason": "media_buy.installment_refinement (v3.3.0-rc.3). The bridge never sends it, and Direction A refuses it: the 3.2.7 refinement schema rejects the property before any handler runs (D-65)."
     }
   ]
 }
