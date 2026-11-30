@@ -56,4 +56,4 @@ jobs:
       - name: Typecheck and tests (none may skip)
         run: |
           npm run check 2>&1 | tee test.log
-          if grep -E '^# skipped [1-9]' test.log; then echo "::error::tests were skipped"; exit 1; fi
+          if grep -E '(^# |ℹ )skipped [1-9]' test.log; then echo "::error::tests were skipped"; exit 1; fi

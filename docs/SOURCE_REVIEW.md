@@ -233,6 +233,6 @@ Prompted by issues #1 and #2 on the public repository. Checked with `git ls-remo
 - **Unchanged facts.** `price_breakdown.adjustments` still has `minItems: 1` (row 40). `get_media_buys` still defaults `status_filter` to `["active"]`. Flight constraints are still bounds only, and the decline-reason enum is the same 10 values.
 - **Oracle.** The pinned commit still locks `@adcp/sdk` 14.0.0-rc.53, so `scripts/oracle/package-lock.json` is unchanged. Only the oracle's `SOURCE.json` names the new commit.
 
-Results on the re-pinned tree: pending the full local suite (see STATUS).
+Results on the re-pinned tree with v3.2.12 schemas: typecheck clean, 353 of 353 tests pass with none skipped (233 parallel and 120 PGlite; oracles included; 344 before, plus 9 new), and `field policy up to date`. The dry-run report changes only in its labels. CI (`.github/workflows/ci.yml`) gives the same 353 on Node 22.19.0 and 24.6.0.
 
 A local checkout of the old pin fails verification after this change. Move `reference_sources/adcp-3-2` aside and run the loader again.
