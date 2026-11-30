@@ -58,6 +58,23 @@ type Reply = { status: number; body: unknown; pending?: boolean };
 const err = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): Reply => ({ status, body: { error: { code, message, ...extra } } });
 const newId = (prefix: string) => `${prefix}_${randomBytes(8).toString("hex")}`;
 
+/**
+ * #6: a snapshot's depth in the stored chain, oldest first. A snapshot with a new proposal_id must name the previous
+ * one as its parent. A broken link gives undefined, and the view falls back to the observed minimum.
+ */
+export function lineageDepth(snapshots: Record<string, unknown>[], snapshot: Record<string, unknown>): number | undefined {
+  const ids: string[] = [];
+  for (const s of snapshots) {
+    const id = String(s.proposal_id);
+    if (ids.at(-1) !== id) {
+      if (ids.length ? s.parent_proposal_id !== ids.at(-1) : s.parent_proposal_id !== undefined) return undefined;
+      ids.push(id);
+    }
+    if (id === String(snapshot.proposal_id)) return ids.length;
+  }
+  return undefined;
+}
+
 function readJson(req: IncomingMessage, limit = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -129,6 +146,7 @@ export class BridgeApi {
       bridge_records: { [String(snapshot.proposal_id)]: {
         adcp_proposal_id: String(snapshot.proposal_id), op_proposal_id: String(w.proposal?.proposal_id), brief_ref: w.proposal?.brief_ref as string | undefined,
         commitment_idempotency_key: (li.commitment as Record<string, unknown> | undefined)?.idempotency_key as string | undefined, correlation_id: li.correlation_id as string | undefined,
+        lineage_depth: lineageDepth(rec.snapshots, snapshot),
       } },
       acceptance_records: rec.state === "accepted" ? [String(snapshot.proposal_id)] : [],
     };

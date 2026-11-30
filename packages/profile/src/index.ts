@@ -82,6 +82,8 @@ export interface BridgeRecord {
   brief_ref?: string | undefined;
   commitment_idempotency_key?: string | undefined;
   correlation_id?: string | undefined;
+  /** #6: the proposal's depth in a parent chain the bridge stored and checked link by link (1 = no parent). */
+  lineage_depth?: number | undefined;
 }
 
 /** Verified identity, catalog and session context. Synthetic in Phase 1 (DECISIONS B-7). */
