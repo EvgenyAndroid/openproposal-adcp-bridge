@@ -20,7 +20,7 @@ OUT_MD = ROOT / "docs" / "FIELD_POLICY.md"
 OUT_PKG = ROOT / "packages" / "profile" / "src" / "field-policy.json"  # same bytes; imported by the TypeScript core
 
 OP_COMMIT = "44dfaaf618736219426c311ec997b6d37e94b950"
-ADCP_STABLE = {"label": "v3.2.7", "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e"}
+ADCP_STABLE = {"label": "v3.2.12", "commit": "b3743fbb45931d78548614a9b5210016203f7f76"}
 ADCP_33 = {"label": "v3.3.0-rc.3", "commit": "c5f39849d5be6d8521d089ba35fe7faaa1b68380"}
 
 CLASSES = {
@@ -140,7 +140,7 @@ R: dict[int, dict] = {
     39: dict(o2a=("derived_by_profile", f"{PU}/pricing/pricing_model", "`CPM` -> `cpm`. The OP enum is open (\"CPM, CPC, flat, etc.\"); any other value blocks."),
              a2o=("derived_by_profile", f"{PU}/pricing/pricing_model", "`cpm` -> `CPM`; other models block."),
              authority="seller", effect="required"),
-    40: dict(o2a=("unsupported", f"{PU}/pricing/price_breakdown/list_price", "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."),
+    40: dict(o2a=("unsupported", f"{PU}/pricing/price_breakdown/list_price", "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."),
              a2o=("derived_by_profile", f"{PU}/pricing/price_breakdown/list_price", "From list_price when a price breakdown exists; otherwise omitted and reported. Never assumed equal to fixed_price."),
              authority="seller", effect="validate"),
     41: dict(o2a=("derived_by_profile", f"{PU}/pricing/fixed_price", "The transacted rate. Accepted only with seller provenance; must be > 0 and equal gross_rate in v0.1 (no selections)."),
@@ -308,7 +308,7 @@ ADCP_ONLY = [
     ("/commercial_terms/definition_pins (3.3.0-beta.0 and beta.1 only)", "unsupported", "Withdrawn from 3.3 at beta.2 and absent from v3.3.0-rc.3; planned for 4.0 (D-64, D-65). v0.1 cannot verify pins, so a proposal carrying them stays inspection-only."),
     ("/total_budget_guidance", "extension", "Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds."),
     ("/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3, experimental)", "unsupported", "Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists."),
-    ("refine_proposals:/refinements/*/installment_changes (3.3, experimental)", "unsupported", "media_buy.installment_refinement (v3.3.0-rc.3). The bridge never sends it, and Direction A refuses it: the 3.2.7 refinement schema rejects the property before any handler runs (D-65)."),
+    ("refine_proposals:/refinements/*/installment_changes (3.3, experimental)", "unsupported", "media_buy.installment_refinement (v3.3.0-rc.3). The bridge never sends it. Direction A refuses it in the refine handler with UNSUPPORTED_FEATURE, whatever the schema allows (D-65, D-66)."),
 ]
 
 

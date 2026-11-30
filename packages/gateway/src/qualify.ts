@@ -55,7 +55,7 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
   const tools = await client.tools();
   check("tools.capabilities", tools.includes("get_adcp_capabilities"), "get_adcp_capabilities.mdx", `tools/list: ${tools.join(", ")}`);
   const caps = (await client.call("get_adcp_capabilities", {})) as Record<string, any>;
-  check("capabilities.schema", client.transcript.at(-1)?.response_schema_valid === true, "3.2.7 get-adcp-capabilities-response.json", "response validated against the pinned schema");
+  check("capabilities.schema", client.transcript.at(-1)?.response_schema_valid === true, "3.2.12 get-adcp-capabilities-response.json", "response validated against the pinned schema");
   check("capabilities.major", Array.isArray(caps.adcp?.major_versions) && caps.adcp.major_versions.includes(3), "N-11", `major_versions ${JSON.stringify(caps.adcp?.major_versions)}`);
   const ttl = caps.adcp?.idempotency?.replay_ttl_seconds;
   check("capabilities.replay_ttl", typeof ttl === "number" && ttl >= 3600 && ttl <= 604800, "security.mdx rule 7; D-34", `replay_ttl_seconds ${JSON.stringify(ttl)}`);
@@ -71,7 +71,7 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
     else check("lifecycle.not_run", false, "R3-04: no lifecycle after a failed prerequisite", `skipped: ${checks.filter((c) => !c.pass).map((c) => c.id).join(", ")}`);
   }
   const valid = client.transcript.filter((e) => e.response_schema_valid).length;
-  check("wire.schema_valid", valid === client.transcript.length, "3.2.7 response schemas", `${valid} of ${client.transcript.length} responses valid`);
+  check("wire.schema_valid", valid === client.transcript.length, "3.2.12 response schemas", `${valid} of ${client.transcript.length} responses valid`);
   return { mode: opts.mode, checks, passed: checks.every((c) => c.pass), calls: client.transcript.length, schema_valid_calls: valid };
 }
 
@@ -94,7 +94,7 @@ async function lifecycleChecks(
       const body = await qc.call(tool, args);
       const entry = qc.transcript.at(-1);
       const fault = entry?.tool !== tool ? "no transcript entry for this call"
-        : entry.response_schema_valid !== true ? "fails the pinned 3.2.7 response schema"
+        : entry.response_schema_valid !== true ? "fails the pinned 3.2.12 response schema"
         : typeof body !== "object" || body === null || Array.isArray(body) ? "is not an object" : undefined;
       if (fault) {
         check("wire.lifecycle_response_valid", false, "R8-12: no further call after an invalid lifecycle response", `${tool} response ${fault}; run stopped, nothing further sent (state from this call, if any, is left for the partner)`);

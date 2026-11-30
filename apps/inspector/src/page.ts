@@ -187,7 +187,7 @@ function detail() {
     '<section><h3>Wire transcript · ' + s.transcript.length + ' calls</h3>' + (s.transcript.length ? s.transcript.map((t) =>
       '<details><summary><span class="badge">' + esc(String(t.channel).toUpperCase()) + '</span><b>' + esc(t.name) + '</b>' +
       (t.status === 0 ? '<span class="badge bad">no reply (connection died)</span>' : t.status !== undefined ? '<span class="badge ' + (t.status < 400 ? "ok" : "bad") + '">HTTP ' + esc(t.status) + '</span>' : "") +
-      (t.schema_valid !== undefined ? '<span class="badge ' + (t.schema_valid ? "ok" : "bad") + '">' + (t.schema_valid ? "3.2.7 schema-valid" : "schema-invalid") + '</span>' : "") +
+      (t.schema_valid !== undefined ? '<span class="badge ' + (t.schema_valid ? "ok" : "bad") + '">' + (t.schema_valid ? "3.2.12 schema-valid" : "schema-invalid") + '</span>' : "") +
       (t.replayed || (t.response && t.response.replayed) ? '<span class="badge rep">replayed</span>' : "") +
       '</summary><pre>request ' + json(t.request) + '</pre><pre>response ' + json(t.response) + '</pre></details>').join("") : '<p class="muted">No wire calls: this scenario was evaluated locally.</p>') + '</section>' +
     '<section><h3>Simulated effects</h3>' + (s.effects.length ? '<pre>' + json(s.effects) + '</pre>' : '<p class="muted">None.</p>') + '</section>';

@@ -11,7 +11,7 @@ export const ADCP_32 = join(ROOT, "reference_sources", "adcp-3-2");
 export const GUIDE = join(ADCP_32, "docs", "media-buy", "product-discovery", "proposal-negotiation.mdx");
 export const SCHEMAS = join(ADCP_32, "static", "schemas", "source");
 export const NO_OP = existsSync(OP_SRC) ? false : "OpenProposal checkout not fetched (see README Testing)";
-export const NO_ADCP = existsSync(GUIDE) ? false : "AdCP 3.2.7 checkout not fetched (see README Testing)";
+export const NO_ADCP = existsSync(GUIDE) ? false : "AdCP 3.2.12 checkout not fetched (see README Testing)";
 
 export const POLICY = new Policy(manifest);
 export const CTX = JSON.parse(readFileSync(join(ROOT, "tests", "fixtures", "profile", "context.json"), "utf8")) as BridgeContext;

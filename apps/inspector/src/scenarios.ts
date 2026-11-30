@@ -74,7 +74,7 @@ async function directionAScenarios(): Promise<Scenario[]> {
       fields: issued.report.field_mappings, guarantees: { preserved: ids(issued.report.guarantees_preserved), missing: ids(issued.report.guarantees_missing) },
       transcript: slice(), effects: env.seller.effects.slice(),
       checks: [
-        { label: "Response validates against AdCP 3.2.7", pass: env.client.transcript.at(-1)!.response_schema_valid },
+        { label: "Response validates against AdCP 3.2.12", pass: env.client.transcript.at(-1)!.response_schema_valid },
         { label: "terms_digest recomputes over commercial_terms (RFC 8785)", pass: draft.terms_digest === termsDigest(draft.commercial_terms) },
         { label: "Seller rate and floor never appear", pass: !/seller_rate|"floor"/.test(JSON.stringify(draft)) },
       ],
@@ -236,7 +236,7 @@ async function directionBScenarios(): Promise<Scenario[]> {
     const rev = await wide.call("POST", `/bridge/v1/proposals/${created.body.bridge_proposal_id}/commands`, { command: "revise", expected_revision: 1 }, key("w2"));
     out.push(base({
       id: "successor-rejected", title: "Seller widens the flight", direction: "B", outcome: "successor_rejected",
-      shows: "AdCP 3.2.7 can only bound a flight. This seller starts a day early, which satisfies the bound but not the client's exact flight, so the bridge refuses the successor and the revision does not advance.",
+      shows: "AdCP 3.2.12 can only bound a flight. This seller starts a day early, which satisfies the bound but not the client's exact flight, so the bridge refuses the successor and the revision does not advance.",
       source: { label: "Client commitment", value: plain((parseOpYaml(CLIENT_YAML) as any).line_items[0].commitment) }, target: { label: "Refused successor", value: rev.body.operation.response },
       transcript: [...http(wide.http), ...mcp(wide.mcp.transcript)], effects: wide.seller.effects.slice(),
       checks: [

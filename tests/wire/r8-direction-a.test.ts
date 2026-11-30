@@ -99,7 +99,9 @@ describe("R8 Direction A: refinement semantics", { skip: NO_ADCP }, () => {
     try {
       const r = await lenient.call("refine_proposals", { adcp_version: "3.2", idempotency_key: key("inst"), refinements: [{ proposal_id: d.proposal_id, action: "revise", constraints: BUDGET, installment_changes: [{ product_id: "fixture_news_display", installment_ids: ["2026-11"] }] }] }) as Record<string, unknown>;
       assert.equal(r.status, "failed");
-      assert.ok(["VALIDATION_ERROR", "UNSUPPORTED_FEATURE"].includes((r.adcp_error as any).code), JSON.stringify(r.adcp_error));
+      // v3.2.12's open schema lets the field through; the handler refuses it (D-66), so this no longer depends on the pin.
+      assert.equal((r.adcp_error as any).code, "UNSUPPORTED_FEATURE", JSON.stringify(r.adcp_error));
+      assert.equal((r.adcp_error as any).field, "refinements[0].installment_changes");
     } finally {
       await lenient.close();
     }

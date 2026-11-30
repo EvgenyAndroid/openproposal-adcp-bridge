@@ -247,7 +247,7 @@ export class IabFacade {
     const cap = this.capability(["request_proposals", "refine_proposals", "accept_proposal"]);
     if (cap) return cap;
     // R2-05: PG promises guaranteed impressions. Only a guaranteed-delivery product of a seller that contracts an
-    // impression volume (the 3.2.7 `impressions` refinement dimension) can back that; budget / CPM arithmetic cannot.
+    // impression volume (the 3.2.12 `impressions` refinement dimension) can back that; budget / CPM arithmetic cannot.
     if (product.delivery_type !== "guaranteed" || !(this.cfg.context.seller_capabilities?.supported_dimensions ?? []).includes("impressions")) {
       return unsupported("deal_type", "$.deal_type", "PG needs a seller-contracted impression volume on a guaranteed-delivery product; this seller or product does not offer one, so no guaranteed quote is issued.");
     }

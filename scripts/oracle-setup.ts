@@ -1,4 +1,4 @@
-// Sets up the upstream AdCP 3.2.7 training-agent proposal policy as an independent local oracle (evidence level
+// Sets up the upstream AdCP 3.2.12 training-agent proposal policy as an independent local oracle (evidence level
 // upstream_local). Everything lands in .oracle/ (gitignored), isolated from the workspace:
 //   - the dependency tree pinned in scripts/oracle/package-lock.json (the SDK version the pinned upstream commit
 //     locks, its peers, and every transitive package with its integrity hash), installed with `npm ci --ignore-scripts`;
@@ -35,7 +35,7 @@ const fail = (msg: string): never => {
 };
 const run = (args: string[]) => spawnSync("npm", args, { cwd: OUT, stdio: "inherit", shell: process.platform === "win32" }).status === 0;
 
-if (!existsSync(SRC)) fail(`missing ${SRC}: fetch the AdCP 3.2.7 checkout first (README, Testing step 1)`);
+if (!existsSync(SRC)) fail(`missing ${SRC}: fetch the AdCP 3.2.12 checkout first (README, Testing step 1)`);
 rmSync(join(OUT, "VERIFIED.json"), { force: true });
 mkdirSync(join(OUT, "upstream"), { recursive: true });
 for (const [name, sha] of Object.entries(FILES)) {
@@ -45,7 +45,7 @@ for (const [name, sha] of Object.entries(FILES)) {
   // The one edit: Node type stripping resolves the literal specifier, so the .js import of a sibling becomes .ts.
   writeFileSync(join(OUT, "upstream", name), bytes.toString("utf8").replace('from "./frequency-caps.js"', 'from "./frequency-caps.ts"'));
 }
-writeFileSync(join(OUT, "upstream", "SOURCE.json"), JSON.stringify({ repository: "adcontextprotocol/adcp", commit: "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e", path: "server/src/training-agent", files: FILES, edits: ["./frequency-caps.js -> ./frequency-caps.ts"] }, null, 2) + "\n");
+writeFileSync(join(OUT, "upstream", "SOURCE.json"), JSON.stringify({ repository: "adcontextprotocol/adcp", commit: "b3743fbb45931d78548614a9b5210016203f7f76", path: "server/src/training-agent", files: FILES, edits: ["./frequency-caps.js -> ./frequency-caps.ts"] }, null, 2) + "\n");
 
 copyFileSync(join(PINS, "package.json"), join(OUT, "package.json"));
 if (process.argv.includes("--refresh-lock")) {

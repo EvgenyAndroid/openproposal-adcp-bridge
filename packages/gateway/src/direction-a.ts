@@ -37,7 +37,7 @@ const plus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOSt
 const SUPPORTED_DIMENSIONS = ["total_budget", "flight"];
 
 /**
- * D-66: the request fields each handler recognizes, which are the v3.2.7 property sets. The refusal lives here, not in the
+ * D-66: the request fields each handler recognizes, which are the pinned schemas' property sets (identical in v3.2.7 and v3.2.12). The refusal lives here, not in the
  * schema: v3.2.10 and later reopen these objects, and a field the handler does not know must be refused before any state
  * changes, never dropped. `tests/wire/r8-direction-a.test.ts` checks these lists against the pinned schemas.
  */

@@ -10,7 +10,7 @@ const NOW = "2026-10-25T00:00:00Z";
 const BRAND = { domain: "fixture-brand.example" };
 const key = (s: string) => `test-${s}-${"x".repeat(16)}`;
 
-describe("fixture seller over MCP (AdCP 3.2.7)", { skip: NO_ADCP }, () => {
+describe("fixture seller over MCP (AdCP 3.2.12)", { skip: NO_ADCP }, () => {
   const token = randomUUID();
   const seller = new FixtureSeller({ now: () => NOW, accounts: { "buyer-agent": { account_id: "fixture_account_1", brand_domain: "fixture-brand.example" } } });
   let server: Awaited<ReturnType<typeof startAdcpMcpServer>>;

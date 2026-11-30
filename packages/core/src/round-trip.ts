@@ -13,7 +13,7 @@ export const EXPECTED_LOSS: Record<string, string> = {
   "/proposal/valid_from": "Row 8.a: AdCP has no offer-start field.",
   "/proposal/valid_until": "Rows 8.b/43: a 3.2 draft has one expires_at = earliest of valid_until and price_valid_until, so the offer window narrows to the price clock.",
   "/line_items/0/pricing/0/price_valid_until": "Row 43: a draft AdCP rate holds nothing, so price_valid_until is not projected back from a draft.",
-  "/line_items/0/pricing/0/gross_rate": "Row 40: 3.2.7 price_breakdown needs at least one adjustment, so an unadjusted list price is not carried.",
+  "/line_items/0/pricing/0/gross_rate": "Row 40: 3.2.12 price_breakdown needs at least one adjustment, so an unadjusted list price is not carried.",
   "/line_items/0/hold_status": "Row 49: a 3.2 draft has no hold; seller hold capability and duration are not on the AdCP proposal.",
   "/line_items/0/commitment_bounds": "Row 47.a: bounds are validated, not projected; AdCP total_budget_guidance is advice, not an envelope.",
   "/line_items/0/properties": "Row 19 / S1: the option space (available[]) is not reconstructable; the included set returns as a bare seller-set value (checked separately).",

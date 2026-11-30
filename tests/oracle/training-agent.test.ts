@@ -1,4 +1,4 @@
-// The upstream AdCP 3.2.7 training-agent proposal policy and the @adcp/sdk version that commit locks, run locally as
+// The upstream AdCP 3.2.12 training-agent proposal policy and the @adcp/sdk version that commit locks, run locally as
 // an independent oracle (evidence level upstream_local). Set up with `node scripts/oracle-setup.ts`; skipped otherwise.
 // What this shows: an independent implementation agrees with our terms digest, accepts our refine requests, verifies
 // our fixture seller's responses, and negotiates against our requests with outcomes our post-conditions judge
@@ -20,7 +20,7 @@ const NOW = new Date(CTX.evaluated_at);
 const CALL = { principal: "gw", tool: "test" };
 const cmd = (id: string): BridgeCommand => ({ command_id: id, principal: "fixture-buyer-agent", provider: "fixture://seller/mcp" });
 
-describe("upstream_local: AdCP 3.2.7 training-agent policy and @adcp/sdk as an oracle", { skip: NO_ORACLE }, () => {
+describe("upstream_local: AdCP 3.2.12 training-agent policy and @adcp/sdk as an oracle", { skip: NO_ORACLE }, () => {
   let sdk: any, upstream: any, seller: FixtureSeller, draft: any;
   const evaluate = (request: any, source: unknown, context: Record<string, unknown> = {}) =>
     upstream.evaluateTrainingProposal({ refinement: request.refinements[0], source, index: 0, request, context: { profile: "typed-negotiation", now: NOW, activeHoldCount: 0, purchaseForProduct: () => undefined, ...context } });

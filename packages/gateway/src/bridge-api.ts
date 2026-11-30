@@ -296,7 +296,7 @@ export class BridgeApi {
       if (response.status === "submitted" && response.task_id) return { status: "RECONCILING", response };
       return { status: response.status === "failed" ? "REJECTED_BY_UPSTREAM" : "CONFIRMED", response };
     } catch (e) {
-      // The client refused the request against the 3.2.7 schema before sending: a definite refusal, not an unknown.
+      // The client refused the request against the 3.2.12 schema before sending: a definite refusal, not an unknown.
       if (e instanceof InvalidRequestError) return { status: "REJECTED_PRE_DISPATCH", response: { request_error: e.message } };
       // The seller answered, but not validly: still unknown for a mutation; a task poll escalates it (R8-01).
       if (e instanceof InvalidResponseError) return { status: "OUTCOME_UNKNOWN", response: { invalid_response: e.message, elapsed_ms: Date.now() - started, timeout_ms: ms } };
@@ -561,7 +561,7 @@ export class BridgeApi {
       // R8-04: a failed lookup proves nothing about the task. A transient one is retried; anything else escalates.
       // (A poll reporting a failed task is a successful lookup: `send` reads its status "failed" as a rejection.)
       if (r.status !== "CONFIRMED" && !(r.status === "REJECTED_BY_UPSTREAM" && !t.adcp_error && t.task_id)) {
-        if (t.invalid_response) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("the task status answer fails the 3.2.7 schema"));
+        if (t.invalid_response) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("the task status answer fails the 3.2.12 schema"));
         const e = (t.adcp_error ?? {}) as Record<string, unknown>;
         if (r.status === "OUTCOME_UNKNOWN" || e.recovery === "transient") return this.finish(op, outboxId, "RECONCILING", polling, trail(`lookup ${r.status}; still polling`));
         return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`lookup refused (${String(e.code)}); the task's outcome is undetermined`));
@@ -616,7 +616,7 @@ export class BridgeApi {
 
   /**
    * The natural-key read-back for an acceptance: every media buy whose accepted_proposal_id is this proposal. The id
-   * the acceptance would have returned may be lost with it, so the lookup lists buys in every status (3.2.7 defaults
+   * the acceptance would have returned may be lost with it, so the lookup lists buys in every status (3.2.12 defaults
    * status_filter to ["active"], which would miss a buy pending creatives) and follows cursors, up to a bound. The
    * listing is complete only when the seller reports no more pages; a bound reached, a missing cursor or a repeated
    * cursor leaves it incomplete.

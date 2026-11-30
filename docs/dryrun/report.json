@@ -10,8 +10,8 @@
     },
     "adcp_stable": {
       "repository": "adcontextprotocol/adcp",
-      "label": "v3.2.7",
-      "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e",
+      "label": "v3.2.12",
+      "commit": "b3743fbb45931d78548614a9b5210016203f7f76",
       "role": "baseline for every mapping"
     },
     "adcp_3_3": {
@@ -209,7 +209,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "24.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "41",
@@ -961,7 +961,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "24.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "41",
@@ -1679,7 +1679,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "45.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "45",
@@ -2211,7 +2211,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "18.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "45",
@@ -2377,7 +2377,7 @@
   ],
   "adcp_to_op": [
     {
-      "name": "AdCP 3.2.7 guide L161: proposal_streamhaus_002a (draft)",
+      "name": "AdCP 3.2.12 guide L161: proposal_streamhaus_002a (draft)",
       "direction": "adcp_to_op",
       "evidence": "upstream_example",
       "decision": "inspection_only",
@@ -2651,7 +2651,7 @@
       "schema_errors": []
     },
     {
-      "name": "AdCP 3.2.7 guide L218: proposal_streamhaus_002a (draft)",
+      "name": "AdCP 3.2.12 guide L218: proposal_streamhaus_002a (draft)",
       "direction": "adcp_to_op",
       "evidence": "upstream_example",
       "decision": "inspection_only",
@@ -2925,7 +2925,7 @@
       "schema_errors": []
     },
     {
-      "name": "AdCP 3.2.7 guide L218: proposal_streamhaus_002b (draft)",
+      "name": "AdCP 3.2.12 guide L218: proposal_streamhaus_002b (draft)",
       "direction": "adcp_to_op",
       "evidence": "upstream_example",
       "decision": "inspection_only",
@@ -3268,7 +3268,7 @@
       "schema_errors": []
     },
     {
-      "name": "AdCP 3.2.7 guide L364: proposal_streamhaus_committed_003 (committed)",
+      "name": "AdCP 3.2.12 guide L364: proposal_streamhaus_committed_003 (committed)",
       "direction": "adcp_to_op",
       "evidence": "upstream_example",
       "decision": "inspection_only",
@@ -3738,7 +3738,7 @@
         "source": "24.00",
         "returned": null,
         "preserved": false,
-        "declared_loss": "Row 40: 3.2.7 price_breakdown needs at least one adjustment, so an unadjusted list price is not carried."
+        "declared_loss": "Row 40: 3.2.12 price_breakdown needs at least one adjustment, so an unadjusted list price is not carried."
       },
       {
         "pointer": "/line_items/0/pricing/0/price_valid_until",
@@ -4189,7 +4189,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "24.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "41",
@@ -4425,7 +4425,7 @@
       "guarantees_missing": [
         {
           "id": "price.list_rate",
-          "description": "gross_rate is not carried: 3.2.7 price_breakdown needs at least one adjustment (row 40).",
+          "description": "gross_rate is not carried: 3.2.12 price_breakdown needs at least one adjustment (row 40).",
           "pointers": [
             "/line_items/0/pricing/0/gross_rate"
           ]
@@ -4957,7 +4957,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "24.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "41",
@@ -5775,7 +5775,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "45.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "45",
@@ -6363,7 +6363,7 @@
           "adcp_target": "/commercial_terms/purchases/0/pricing/price_breakdown/list_price",
           "verdict": "lost",
           "value": "18.00",
-          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.7 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
+          "reason": "Validated only: gross_rate must equal agreed_rate, since any difference implies fees or discounts the bridge cannot infer. It is then not carried, because 3.2.12 price_breakdown requires at least one adjustment (found by schema validation in the dry run)."
         },
         {
           "rule": "45",

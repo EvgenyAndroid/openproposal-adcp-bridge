@@ -95,7 +95,7 @@ function opToAdcpGuarantees(src: { proposal: Record<string, unknown>; line_item:
   preserved.push(g("composition.enforced", "Every composition and targeting term is enforced by the configured product.", [`product:${String(pur.product_id)}`]));
   preserved.push(g("identity.verified", "Seller, brand and pricing option come from verified context, not from the artifact."));
   if ("seller_rate" in price || "floor" in price) preserved.push(g("confidential.withheld", "seller_rate and floor are withheld from the projection.", ["/line_items/0/pricing/0"]));
-  if ("gross_rate" in price) missing.push(g("price.list_rate", "gross_rate is not carried: 3.2.7 price_breakdown needs at least one adjustment (row 40).", ["/line_items/0/pricing/0/gross_rate"]));
+  if ("gross_rate" in price) missing.push(g("price.list_rate", "gross_rate is not carried: 3.2.12 price_breakdown needs at least one adjustment (row 40).", ["/line_items/0/pricing/0/gross_rate"]));
   if ("valid_from" in src.proposal) missing.push(g("offer.window_start", "AdCP has no offer-start field (row 8.a).", ["/proposal/valid_from"]));
   if (src.proposal.valid_until && p.expires_at !== src.proposal.valid_until) missing.push(g("offer.window_end", `The offer window end is narrowed to the earliest clock, ${String(p.expires_at)} (rows 8.b, 43).`, ["/proposal/valid_until"]));
   if ("commitment_bounds" in li) missing.push(g("commitment.envelope", "commitment_bounds are validated, not carried; AdCP has no commitment envelope (row 47.a).", ["/line_items/0/commitment_bounds"]));

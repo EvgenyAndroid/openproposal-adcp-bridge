@@ -26,7 +26,7 @@ export interface FixtureSellerConfig {
   polls_until_complete?: number;
   /**
    * Declare and honour the `impressions` refinement dimension: a revise with constraints.impressions.min contracts
-   * exactly that volume in purchases[0].impressions, if the budget pays for it at the fixed CPM (3.2.7 "hard minimum
+   * exactly that volume in purchases[0].impressions, if the budget pays for it at the fixed CPM (3.2.12 "hard minimum
    * contracted impression volume"). Off by default.
    */
   impressions_dimension?: boolean;
@@ -345,7 +345,7 @@ export class FixtureSeller {
     const acct = this.account(ctx);
     if (!acct) return adcpError("PERMISSION_DENIED", "Unknown agent.", "terminal");
     const wanted = args.media_buy_ids as string[] | undefined;
-    // 3.2.7: without media_buy_ids, list the buys matching status_filter, which defaults to ["active"], paginated.
+    // 3.2.12: without media_buy_ids, list the buys matching status_filter, which defaults to ["active"], paginated.
     const statuses = wanted ? undefined : ([] as string[]).concat((args.status_filter as string | string[] | undefined) ?? ["active"]);
     const page = (args.pagination ?? {}) as { max_results?: number; cursor?: string };
     const all = [...this.mediaBuys.values()]

@@ -1,6 +1,6 @@
 // AdCP 3.2 over MCP: schema-validated tools on the real MCP Streamable HTTP transport, and a client that reads typed
 // structuredContent (calling guide: "Read structuredContent for the typed response"). Transport only: business
-// semantics live in the handlers. Every request and response is validated against the pinned 3.2.7 schemas.
+// semantics live in the handlers. Every request and response is validated against the pinned 3.2.12 schemas.
 import { createServer, type IncomingMessage, type RequestListener, type Server as HttpServer, type ServerResponse } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -11,7 +11,7 @@ import { jsonPathLite, schemaSet, validationIssues, type SchemaSet } from "@nfa-
 
 export const ADCP_WIRE_VERSION = "3.2";
 
-/** Tool name -> pinned 3.2.7 request and response schema ids. */
+/** Tool name -> pinned 3.2.12 request and response schema ids. */
 export const TOOL_SCHEMAS: Record<string, { request: string; response: string }> = {
   get_adcp_capabilities: { request: "/schemas/protocol/get-adcp-capabilities-request.json", response: "/schemas/protocol/get-adcp-capabilities-response.json" },
   request_proposals: { request: "/schemas/media-buy/request-proposals-request.json", response: "/schemas/media-buy/request-proposals-response.json" },
@@ -76,7 +76,7 @@ function mcpServerFor(opts: ServerOptions, schemas: SchemaSet, principal: string
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: Object.entries(opts.tools).map(([name, t]) => ({
       name,
-      description: `${t.description} Arguments are validated against AdCP 3.2.7 ${TOOL_SCHEMAS[name]?.request ?? "?"}.`,
+      description: `${t.description} Arguments are validated against AdCP 3.2.12 ${TOOL_SCHEMAS[name]?.request ?? "?"}.`,
       inputSchema: { type: "object" as const, additionalProperties: true },
     })),
   }));
@@ -96,7 +96,7 @@ function mcpServerFor(opts: ServerOptions, schemas: SchemaSet, principal: string
       if (majors.some((m) => m !== 3)) {
         body = adcpError("VERSION_UNSUPPORTED", "This agent serves AdCP major version 3 only (release 3.2).", "correctable", { details: { supported_major_versions: [3], served_release: ADCP_WIRE_VERSION } });
       } else if (issues.length) {
-        body = adcpError("VALIDATION_ERROR", "Request does not match the AdCP 3.2.7 schema.", "correctable", { field: jsonPathLite(issues[0]!.pointer), issues });
+        body = adcpError("VALIDATION_ERROR", "Request does not match the AdCP 3.2.12 schema.", "correctable", { field: jsonPathLite(issues[0]!.pointer), issues });
       } else {
         body = await tool.handler(args, { principal, tool: name });
       }
@@ -199,9 +199,9 @@ function withCause(phase: string, e: unknown): Error {
   return new Error(`${phase}: ${(e as Error).message}${c ? ` (cause: ${c.code ?? ""}${c.code && c.message ? " " : ""}${c.message ?? ""})` : ""}`, { cause: e });
 }
 
-/** A response that fails the pinned 3.2.7 schema. Recorded in the transcript, never returned as data (R2-01). */
+/** A response that fails the pinned 3.2.12 schema. Recorded in the transcript, never returned as data (R2-01). */
 export class InvalidResponseError extends Error {}
-/** A request that fails the pinned 3.2.7 request schema. Refused before sending: nothing reaches the seller. */
+/** A request that fails the pinned 3.2.12 request schema. Refused before sending: nothing reaches the seller. */
 export class InvalidRequestError extends Error {}
 
 /**
@@ -251,7 +251,7 @@ export class AdcpClient {
     const ids = TOOL_SCHEMAS[tool];
     if (this.strict) {
       const issues = ids ? validationIssues(this.schemas.validator(ids.request), args) : [{ pointer: "", message: "unknown tool" }];
-      if (issues.length) throw new InvalidRequestError(`${tool} request fails the AdCP 3.2.7 schema; not sent: ${issues.slice(0, 3).map((i) => `${i.pointer || "/"} ${i.message}`).join("; ")}`);
+      if (issues.length) throw new InvalidRequestError(`${tool} request fails the AdCP 3.2.12 schema; not sent: ${issues.slice(0, 3).map((i) => `${i.pointer || "/"} ${i.message}`).join("; ")}`);
     }
     let res;
     try {
@@ -273,7 +273,7 @@ export class AdcpClient {
       valid = !!resultIds && validationIssues(this.schemas.validator(resultIsError ? ENVELOPE : resultIds.response), result).length === 0;
     }
     this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid, ...(envelopeError ? { mcp_is_error: true } : {}) });
-    if (this.strict && !valid) throw new InvalidResponseError(`${tool} response fails the AdCP 3.2.7 schema; it is not acted on`);
+    if (this.strict && !valid) throw new InvalidResponseError(`${tool} response fails the AdCP 3.2.12 schema; it is not acted on`);
     return body;
   }
 

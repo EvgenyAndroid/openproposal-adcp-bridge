@@ -14,7 +14,7 @@ const SELLER_ID = "reg:fixture-native-seller";
 export const QUOTE = { product_id: "native_news_display", deal_type: "PG", impressions: 1_000_000, flight_start: "2026-11-02", flight_end: "2026-12-21", target_cpm: { amount_micros: 20_000_000, currency: "USD" } };
 
 /**
- * `impressions` (default true): the fixture declares and honours the 3.2.7 impressions refinement dimension, so a PG
+ * `impressions` (default true): the fixture declares and honours the 3.2.12 impressions refinement dimension, so a PG
  * quote can rest on a seller-contracted volume. `delivery`: the connector-verified delivery type of the product.
  */
 export async function setup(durable = false, opts: { impressions?: boolean; delivery?: "guaranteed" | "non_guaranteed" } = {}) {

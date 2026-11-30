@@ -13,7 +13,7 @@ import type { BridgeContext, Wrapper } from "@nfa-op-adcp/profile";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SCHEMAS = join(ROOT, "reference_sources", "adcp-3-2", "static", "schemas", "source");
-if (!existsSync(SCHEMAS)) throw new Error("Fetch the AdCP 3.2.7 checkout first (README, Testing step 1).");
+if (!existsSync(SCHEMAS)) throw new Error("Fetch the AdCP 3.2.12 checkout first (README, Testing step 1).");
 const CTX = JSON.parse(readFileSync(join(ROOT, "tests", "fixtures", "profile", "context.json"), "utf8")) as BridgeContext;
 const GOLDEN = readFileSync(join(ROOT, "tests", "fixtures", "profile", "golden-display-direct.yaml"), "utf8");
 const OUT = join(ROOT, "docs", "transcripts");
