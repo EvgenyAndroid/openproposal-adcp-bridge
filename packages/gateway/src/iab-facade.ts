@@ -19,6 +19,13 @@ import type { BridgeContext } from "@nfa-op-adcp/profile";
 import { ConcurrentChange, SimulatedCrash, type BridgeApi } from "./bridge-api.ts";
 import type { BridgeProposalRecord, OperationRecord, Store } from "./store.ts";
 
+/**
+ * #8 / D-37: a facade PG deal is a seller-delivered AdCP media buy with no OpenRTB deal id. The buyer learns that from the
+ * product list and the quote, before it books, not only from the booked deal's activation instructions.
+ */
+const NO_DEAL_ID = "Seller-delivered AdCP media buy: no OpenRTB deal id is issued, so there is nothing to activate in a DSP (D-37).";
+const ACTIVATION_EXT = { openrtb_deal_id: "not_issued", activation: "seller_delivered", note: NO_DEAL_ID } as const;
+
 export interface IabFacadeConfig {
   now: () => string;
   store: Store;
@@ -170,8 +177,9 @@ export class IabFacade {
     const limit = page("limit", 100, 500), offset = page("offset", 0, Number.MAX_SAFE_INTEGER);
     if (limit === undefined || limit < 1 || offset === undefined) return err(400, "validation", "limit must be an integer from 1 to 500 and offset a non-negative integer.");
     const all = this.cfg.products.map((p) => ({
-      product_id: p.product_id, seller_organization_id: this.cfg.seller.organization_id, name: p.name, ...(p.description ? { description: p.description } : {}),
+      product_id: p.product_id, seller_organization_id: this.cfg.seller.organization_id, name: p.name, description: [p.description, NO_DEAL_ID].filter(Boolean).join(" "),
       delivery_type: p.delivery_type === "guaranteed" ? "Guaranteed" : "PMP", pricing_model: "cpm", pricing_type: "fixed",
+      ext: { nfa_op_adcp: ACTIVATION_EXT },
     }));
     return { status: 200, body: { products: all.slice(offset, offset + limit), total_count: all.length, limit, offset } };
   }
@@ -312,11 +320,11 @@ export class IabFacade {
     const quote = {
       quote_id: id, status: "available", deal_type: "PG", media_type: "digital",
       product: { product_id: product.product_id, name: product.name },
-      pricing: { base_cpm: money, final_cpm: money, pricing_model: "cpm", pricing_type: "fixed", rationale: "Fixed CPM from the AdCP seller's proposal. target_cpm is advisory and was not sent." },
+      pricing: { base_cpm: money, final_cpm: money, pricing_model: "cpm", pricing_type: "fixed", rationale: `Fixed CPM from the AdCP seller's proposal. target_cpm is advisory and was not sent. ${NO_DEAL_ID}` },
       terms: { impressions: revised.commercial_terms.purchases[0].impressions, flight_start: body.flight_start, flight_end: body.flight_end, guaranteed: true },
       seller_id: this.cfg.seller.seller_id, created_at: this.cfg.now(), expires_at: revised.expires_at,
     };
-    const reply = { quote, x_nfa_op_adcp: { adcp_proposal_id: revised.proposal_id, terms_digest: revised.terms_digest, total_budget: amount, contracted_impressions: body.impressions, flight: { start, end }, evidence: "fixture" } };
+    const reply = { quote, x_nfa_op_adcp: { adcp_proposal_id: revised.proposal_id, terms_digest: revised.terms_digest, total_budget: amount, contracted_impressions: body.impressions, flight: { start, end }, ...ACTIVATION_EXT, evidence: "fixture" } };
     // C-03: merged only while absent, never as a whole-record write, so a delayed retry cannot erase a booking claim
     // made after another attempt's quote; every attempt returns the persisted winner.
     const persisted = await this.cfg.store.mergeExtIfAbsent(id, "iab", "quote", { quote: reply, quote_post: this.quotePost(amount, start, end, product.product_id, pricing.fixed_price, body.impressions) });
