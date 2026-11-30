@@ -19,7 +19,8 @@ The default mode is **read-only**: `tools/list` and `get_adcp_capabilities` only
 
 | Check | Mode | Rule |
 |---|---|---|
-| `get_adcp_capabilities` served and schema-valid (3.2.7) | both | capabilities schema |
+| `get_adcp_capabilities` served and schema-valid (3.2.12) | both | capabilities schema |
+| Asked pinned to 3.2, the seller answers 3.2, not a higher release | both | D-68; N-11 |
 | Major version 3 declared | both | N-11 |
 | `replay_ttl_seconds` declared, 3600 to 604800 | both | security.mdx rule 7; D-34 (the bridge refuses to mutate without it) |
 | Four lifecycle tools listed and served | both | proposal-negotiation.mdx |
@@ -29,7 +30,7 @@ The default mode is **read-only**: `tools/list` and `get_adcp_capabilities` only
 | Revise meets the commitment exactly (budget, single-purchase exact flight) | sandbox | post-conditions `revise.total_budget`, `revise.flight_exact` |
 | Finalize commits without repricing and returns a hold deadline | sandbox | D-03, N-04 |
 | Decline (default) or accept with the committed digest (`--accept`) | sandbox | decline/accept task references |
-| Every response schema-valid | both | 3.2.7 response schemas |
+| Every response schema-valid | both | 3.2.12 response schemas |
 
 A seller can fail a check and still be usable for less. For example, a seller that widens the flight works for clients without an exact flight. The bridge enforces the same rules at runtime regardless of the qualification result.
 

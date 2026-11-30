@@ -36,7 +36,7 @@ No repository or commit failed. No moving branch was used. The loader's Windows 
 | id | Repository | Commit | Label | Role here |
 |---|---|---|---|---|
 | `openproposal` | IABTechLab/OpenProposal | `44dfaaf618736219426c311ec997b6d37e94b950` | draft-1, licensed main | Object model |
-| `adcp-3-2` | adcontextprotocol/adcp | `8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e` | v3.2.7 | **Mapping baseline** (stable) |
+| `adcp-3-2` | adcontextprotocol/adcp | `b3743fbb45931d78548614a9b5210016203f7f76` | v3.2.12 (v3.2.7 `8d1d3244` until 30 November 2026, §10) | **Mapping baseline** (stable) |
 | `adcp` | adcontextprotocol/adcp | `c5f39849d5be6d8521d089ba35fe7faaa1b68380` | v3.3.0-rc.3 (beta.0 `83ce75e5` until 24 November; §9) | Optional gated features only |
 | `buyer-agent` | IABTechLab/buyer-agent | `47ac319c9b5e8dd230eab7ae4a3c7406bf101d55` | audited main | Fetched and verified; not reviewed in Phase 0 (optional IAB connector, Phase 4) |
 | `seller-agent` | IABTechLab/seller-agent | `ba54aac199e2df42c7dd1bb6b91b291fe2859cf5` | audited main | Same |
@@ -219,3 +219,20 @@ Checked with `git ls-remote` and a blob-less clone of AdCP; upstream text was re
 Results on the re-pinned tree with v3.2.7 schemas: typecheck clean, 344 of 344 tests pass with none skipped (oracles included), `field policy up to date`, and the dry-run report changes only in its source labels and note text.
 
 A local checkout of the old pin fails verification after this change. Remove `handoff/reference_sources/adcp` and run the loader again.
+
+## 10. 3.2 re-pin to v3.2.12, 30 November 2026 (STABILITY rule 2; D-66, D-67)
+
+Prompted by issues #1 and #2 on the public repository. Checked with `git ls-remote` and a blob-less clone of AdCP; upstream text was read as data. v3.2.12 is still the latest 3.2 tag, and v3.3.0-rc.3 is still the latest 3.3 tag. **One pin changed:** `adcp-3-2` in `sources.supplement.lock.json` moves from v3.2.7 `8d1d3244` to v3.2.12 `b3743fbb45931d78548614a9b5210016203f7f76` (commit 20 November 15:27Z). The loader fetched it and verified all 25 reviewed files.
+
+| Reviewed files | At v3.2.12 |
+|---|---|
+| Changed (11) | `core/canonical-proposal.json`; `media-buy/proposal-refinement.json`; the request schemas for `request_proposals`, `refine_proposals`, `accept_proposal` and `decline_proposals`; `core/error.json`; `protocol/get-adcp-capabilities-response.json`; `media-buy/get-media-buys-response.json`; `refinement.mdx`; `package.json` |
+| Unchanged (14) | `commercial-terms.json`, `product-purchase.json`, `canonical-pricing-option.json`, `version-envelope.json`, `proposal-status.json`; `proposal-negotiation.mdx` (so the guide's examples and digests are the same); the four task-reference pages; `security.mdx`; `error-handling.mdx`; both training-agent oracle files |
+
+- **Request schemas.** The five request objects Direction A serves (each request, each refinement and each decline) reopen `additionalProperties`. None gains a property name. Direction A now refuses unknown fields in its handlers (D-66), and a test keeps its allowlists equal to the pinned property sets.
+- **Unchanged facts.** `price_breakdown.adjustments` still has `minItems: 1` (row 40). `get_media_buys` still defaults `status_filter` to `["active"]`. Flight constraints are still bounds only, and the decline-reason enum is the same 10 values.
+- **Oracle.** The pinned commit still locks `@adcp/sdk` 14.0.0-rc.53, so `scripts/oracle/package-lock.json` is unchanged. Only the oracle's `SOURCE.json` names the new commit.
+
+Results on the re-pinned tree: pending the full local suite (see STATUS).
+
+A local checkout of the old pin fails verification after this change. Move `reference_sources/adcp-3-2` aside and run the loader again.

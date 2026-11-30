@@ -1,6 +1,20 @@
 # Status
 
-Updated 24 November 2026.
+Updated 30 November 2026.
+
+**Public-preview issues and the 3.2 re-pin (30 November 2026).** An outside reader opened nine issues on release day (`#1` to `#9`). Every cited line matched `8cb3820`.
+- **Fixed (D-66 to D-70):**
+  - #1: Direction A refuses unknown request fields in its handlers, so the guarantee no longer depends on the schema pin.
+  - #2: the 3.2 baseline is re-pinned from v3.2.7 to v3.2.12 `b3743fbb` (SOURCE_REVIEW §10).
+  - #3: CI, on both engines floors, failing on any skipped test.
+  - #5: a decline-reason drift guard.
+  - #6: the OpenProposal version comes from the stored lineage.
+  - #7: a seller that answers a 3.2 request with 3.3 is refused at the capability gate, on every response and in the qualification kit.
+  - #8: the IAB facade says before booking that PG deals carry no OpenRTB deal id.
+- **Deferred:** #4, the rounding rule as a connector term. It waits for a second seller shape.
+- **Declined:** #9, the Node floor stays (D-60).
+- **Verification:** the full local suite on v3.2.12 is pending; the result goes here before merge.
+- **Runtime changed, rerun owed.** Direction A refuses more, Direction B validates against v3.2.12, checks the served version and reports lineage depth, and the facade says more. The 28 October owner-sandbox record (`mb_f003d3d5c380`) predates all of this. A rerun on the new main is owed, and it needs the owner's go.
 
 **Pre-launch rebaseline and 3.3 re-pin (24 November 2026, STABILITY rules 2 and 6).** Launch moved to 30 November. OpenProposal is unchanged: the spec is still `44dfaaf6`, and the upstream tip `ebb9fb88` adds contribution terms only. The 3.3 reference moves from v3.3.0-beta.0 `83ce75e5` to v3.3.0-rc.3 `c5f39849` (D-65, SOURCE_REVIEW §9), the last planned release candidate; GA is planned for 3 December. 15 of the 16 reviewed files changed since beta.0. None of it reaches the runtime, because v0.1 negotiates 3.2 only. Results with the v3.2.7 schemas: typecheck clean, 344 of 344 tests pass with none skipped (oracles included), and the field policy is up to date. With v3.2.12's schemas swapped in, 343 of 344 pass. The one failure is the new `installment_changes` test: v3.2.12's open schemas let that field through, and Direction A drops it. That is recorded in D-65 as a prerequisite for the 3.2 re-pin, which stays after release. Runtime behaviour is unchanged since the 28 October owner-sandbox run (`98d2567`, now `beb99a2`). In `packages/` only a comment and field-policy note and reason text changed, and `scripts/sandbox-pair.ts` is unchanged. Re-pin commit: `c39f163`.
 

@@ -1,10 +1,10 @@
 # Stability policy: building on a beta and a draft
 
-Both upstreams are moving. The table was written on 25 October 2026 and updated on 24 November 2026. The rebaselines under rule 6 are recorded in [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) §8 (12 November) and §9 (24 November).
+Both upstreams are moving. The table was written on 25 October 2026 and updated on 30 November 2026. The rebaselines under rule 6 are recorded in [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) §8 (12 November) and §9 (24 November), and the 3.2 re-pin in §10 (30 November).
 
 | Upstream | State | What can change |
 |---|---|---|
-| AdCP 3.2 | Generally available (stable) | Only through 3.x compatibility rules |
+| AdCP 3.2 (pinned at v3.2.12) | Generally available (stable) | Only through 3.x compatibility rules. Patch releases reopened most schemas (`additionalProperties`), so the bridge refuses unknown fields in its handlers, not through the schema (D-66) |
 | AdCP 3.3 (pinned at v3.3.0-rc.3) | Release candidate; upstream says main takes fixes only until GA, planned for 3 December 2026 | A normative fix before GA; most new proposal surfaces stay experimental |
 | OpenProposal 3.0 draft-1 | Public comment closed 10 November 2026, with no dispositions or draft-2 as of 24 November (IAB Tech Lab announcement of 23 October 2026; the pinned repo still shows the original 22 October date, see [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) A-1); no schema, no defined operations | Anything, including whether per-field mutability survives |
 
@@ -15,5 +15,5 @@ Both upstreams are moving. The table was written on 25 October 2026 and updated 
 3. **Version four things independently:** the source spec commit, the transport/SDK, the bridge profile, and the implementation release. A change in any one reruns the relevant suite.
 4. **Don't over-invest in contested draft fields.** OpenProposal's open questions (per-field mutability, `catalog_ref`, the `environments` enum, the format registry) may change. Map them behind the profile layer so a draft-2 change touches one module.
 5. **Every claim carries its evidence level:** fixture, upstream-local test, partner sandbox, or live. A beta-backed result is labelled as one.
-6. **Plan for a rebaseline after 10 November.** Expect OpenProposal dispositions or a draft-2, and possibly AdCP 3.3 changes. Re-check before any public release. Done 12 November 2026 (SOURCE_REVIEW §8, D-64), and again on 24 November 2026 with the 3.3 re-pin to v3.3.0-rc.3 (§9, D-65).
+6. **Plan for a rebaseline after 10 November.** Expect OpenProposal dispositions or a draft-2, and possibly AdCP 3.3 changes. Re-check before any public release. Done 12 November 2026 (SOURCE_REVIEW §8, D-64), and again on 24 November 2026 with the 3.3 re-pin to v3.3.0-rc.3 (§9, D-65). The 3.2 baseline moved from v3.2.7 to v3.2.12 on 30 November 2026 (§10, D-67). Until v0.1 negotiates 3.3, a seller that answers a 3.2 request with 3.3 is refused (D-68).
 7. **Never reinterpret an accepted offer under a newer mapping.** Keep old profiles supported until a documented deprecation.
