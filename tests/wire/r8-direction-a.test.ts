@@ -2,10 +2,12 @@
 // MCP wire. Evidence: fixture (simulated holds and bookings).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { AdcpClient, startAdcpMcpServer } from "@nfa-op-adcp/adcp-binding";
 import { FixtureSeller } from "@nfa-op-adcp/fixture-seller";
-import { OpBackedSeller } from "@nfa-op-adcp/gateway";
+import { KNOWN_FIELDS, OpBackedSeller } from "@nfa-op-adcp/gateway";
 import { CTX, NO_ADCP, SCHEMAS, golden } from "../core/helpers.ts";
 
 const BRAND = { domain: "fixture-brand.example" };
@@ -204,5 +206,68 @@ describe("R8 fixture seller: finalize, ownership, replay and task status", { ski
     assert.equal("result" in bare, false);
     const full = await asyncClient.call("get_task_status", { task_id: sub.task_id, include_result: true });
     assert.equal((full.result as any).accepted_proposal.proposal_id, committed.proposal_id);
+  });
+});
+
+describe("D-66 Direction A: unknown request fields are refused by the handler, whatever the schema pin", () => {
+  const now = CTX.evaluated_at;
+  const { buyer: _b, brief_text: _t, evaluated_at: _e, ...context } = CTX;
+  const seller = new OpBackedSeller({ now: () => now, offer: golden(), context, accounts: { "buyer-agent": { account: ACCOUNT, brand: BRAND } } });
+  const as = (tool: string) => ({ principal: "buyer-agent", tool });
+  const base = (s: string) => ({ adcp_version: "3.2", idempotency_key: key(s) });
+  const issued = () => seller.effects.length;
+  // Handlers are called directly, without the schema in front of them: this is the behaviour an open schema leaves.
+  const refused = async (body: unknown, field: string) => {
+    const b = (await body) as Record<string, any>;
+    assert.equal(b.status, "failed", JSON.stringify(b));
+    assert.equal(b.adcp_error.code, "UNSUPPORTED_FEATURE");
+    assert.equal(b.adcp_error.field, field);
+  };
+  const draftId = async () => ((await seller.requestProposals({ ...base("rq"), brief: "Business decision-makers, US, Q4.", brand: BRAND }, as("request_proposals"))).proposals as any[])[0].proposal_id as string;
+
+  it("refine_proposals: installment_changes, an unknown top-level field and an unknown flight bound", async () => {
+    const id = await draftId();
+    const before = issued();
+    await refused(seller.refineProposals({ ...base("i"), refinements: [{ proposal_id: id, action: "revise", constraints: BUDGET, installment_changes: [{ product_id: "fixture_news_display", installment_ids: ["2026-11"] }] }] }, as("refine_proposals")), "refinements[0].installment_changes");
+    await refused(seller.refineProposals({ ...base("t"), refinements: [{ proposal_id: id, action: "revise", constraints: BUDGET }], hold_policy: { mode: "none" } }, as("refine_proposals")), "hold_policy");
+    await refused(seller.refineProposals({ ...base("f"), refinements: [{ proposal_id: id, action: "revise", constraints: { flight: { start_no_later_than: "2026-11-01T00:00:00Z", start_exact: true } } }] }, as("refine_proposals")), "refinements[0].constraints.flight.start_exact");
+    assert.equal(issued(), before);
+  });
+
+  it("request, accept and decline: unknown fields, and accept fields the simulated booking cannot apply", async () => {
+    const id = await draftId();
+    const committed = ((await seller.refineProposals({ ...base("fin"), refinements: [{ proposal_id: id, action: "finalize" }] }, as("refine_proposals"))).results as any[])[0].proposal;
+    const before = issued();
+    await refused(seller.requestProposals({ ...base("rq2"), brief: "Q4.", brand: BRAND, proposal_scope: "single" }, as("request_proposals")), "proposal_scope");
+    const accept = { ...base("acc"), account: ACCOUNT, proposal_id: committed.proposal_id, proposal_terms_digest: committed.terms_digest };
+    await refused(seller.acceptProposal({ ...accept, hold_policy: {} }, as("accept_proposal")), "hold_policy");
+    await refused(seller.acceptProposal({ ...accept, daily_budget_cap: { amount: 100, currency: "USD" } }, as("accept_proposal")), "daily_budget_cap");
+    await refused(seller.declineProposals({ ...base("dec"), declines: [{ proposal_id: id, reason: "price", note: "x" }] }, as("decline_proposals")), "declines[0].note");
+    assert.equal(issued(), before);
+    assert.equal(((await seller.acceptProposal(accept, as("accept_proposal"))) as any).status, "completed"); // the plain accept still works
+  });
+
+  it("the recognized fields are exactly the pinned schema's properties (a re-pin that adds one fails here)", { skip: NO_ADCP }, () => {
+    const load = (ref: string) => JSON.parse(readFileSync(join(SCHEMAS, ref.replace(/^\/schemas\//, "")), "utf8")) as Record<string, any>;
+    const props = (s: Record<string, any>, out = new Set<string>()): Set<string> => {
+      if (s.$ref && !String(s.$ref).startsWith("#")) props(load(s.$ref), out);
+      for (const k of Object.keys(s.properties ?? {})) out.add(k);
+      for (const k of ["allOf", "anyOf", "oneOf"]) for (const sub of s[k] ?? []) props(sub, out);
+      return out;
+    };
+    const at = (s: Record<string, any>, path: string[]): Record<string, any> => {
+      let cur = s;
+      for (const seg of path) {
+        if (cur.$ref && !String(cur.$ref).startsWith("#")) cur = load(cur.$ref);
+        cur = seg === "*" ? cur.items : cur.properties[seg];
+      }
+      return cur;
+    };
+    const files: Record<string, string> = { request_proposals: "request-proposals-request", refine_proposals: "refine-proposals-request", accept_proposal: "accept-proposal-request", decline_proposals: "decline-proposals-request" };
+    for (const [name, known] of Object.entries(KNOWN_FIELDS)) {
+      const [tool, ...path] = name.split("/");
+      const schema = at(load(`/schemas/media-buy/${files[tool!]}.json`), path);
+      assert.deepEqual([...known].sort(), [...props(schema)].sort(), name);
+    }
   });
 });
