@@ -188,6 +188,16 @@ export interface WireEntry {
   response_schema_valid: boolean;
   /** The MCP envelope's isError marker, kept as evidence (R8-05). */
   mcp_is_error?: boolean;
+  /** D-68: the release the seller answered in, when it is above the release the request pinned. */
+  served_adcp_version?: string;
+}
+
+/** D-68: true when a response's `adcp_version` names a higher major.minor release than the request pinned. */
+export function servedAbove(pinned: unknown, served: unknown): boolean {
+  const rel = (v: unknown) => (typeof v === "string" ? v.split(".").slice(0, 2).map((x) => Number.parseInt(x, 10)) : undefined);
+  const p = rel(pinned), s = rel(served);
+  if (!p || !s || p.some(Number.isNaN) || s.some(Number.isNaN)) return false;
+  return s[0]! > p[0]! || (s[0] === p[0] && s[1]! > p[1]!);
 }
 
 /**
@@ -272,7 +282,12 @@ export class AdcpClient {
       const resultIsError = result.status === "failed" && "adcp_error" in result;
       valid = !!resultIds && validationIssues(this.schemas.validator(resultIsError ? ENVELOPE : resultIds.response), result).length === 0;
     }
-    this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid, ...(envelopeError ? { mcp_is_error: true } : {}) });
+    // D-68: a seller may downshift below the release a request pins, never answer above it. A 3.3 answer to a 3.2 request
+    // is not the 3.2 contract, so it is not acted on, however the open 3.2.12 schema scores it.
+    const above = servedAbove(args.adcp_version, body.adcp_version);
+    if (above) valid = false;
+    this.transcript.push({ tool, request: args, response: body, response_schema_valid: valid, ...(envelopeError ? { mcp_is_error: true } : {}), ...(above ? { served_adcp_version: String(body.adcp_version) } : {}) });
+    if (this.strict && above) throw new InvalidResponseError(`${tool} response was served as AdCP ${String(body.adcp_version)} to a ${String(args.adcp_version)} request; it is not acted on (D-68)`);
     if (this.strict && !valid) throw new InvalidResponseError(`${tool} response fails the AdCP 3.2.12 schema; it is not acted on`);
     return body;
   }

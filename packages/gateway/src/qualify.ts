@@ -54,8 +54,11 @@ export async function qualifySeller(client: QualifyClient, opts: QualifyOptions)
 
   const tools = await client.tools();
   check("tools.capabilities", tools.includes("get_adcp_capabilities"), "get_adcp_capabilities.mdx", `tools/list: ${tools.join(", ")}`);
-  const caps = (await client.call("get_adcp_capabilities", {})) as Record<string, any>;
+  // D-68: asked pinned to 3.2, the seller must answer 3.2. One that answers 3.3 does not downshift, and every
+  // dispatching builder would refuse it (capability.version).
+  const caps = (await client.call("get_adcp_capabilities", { adcp_version: wire.adcp_version })) as Record<string, any>;
   check("capabilities.schema", client.transcript.at(-1)?.response_schema_valid === true, "3.2.12 get-adcp-capabilities-response.json", "response validated against the pinned schema");
+  check("capabilities.version", caps.adcp_version === wire.adcp_version, "D-68; N-11", `asked for ${wire.adcp_version}, served ${JSON.stringify(caps.adcp_version)}`);
   check("capabilities.major", Array.isArray(caps.adcp?.major_versions) && caps.adcp.major_versions.includes(3), "N-11", `major_versions ${JSON.stringify(caps.adcp?.major_versions)}`);
   const ttl = caps.adcp?.idempotency?.replay_ttl_seconds;
   check("capabilities.replay_ttl", typeof ttl === "number" && ttl >= 3600 && ttl <= 604800, "security.mdx rule 7; D-34", `replay_ttl_seconds ${JSON.stringify(ttl)}`);
