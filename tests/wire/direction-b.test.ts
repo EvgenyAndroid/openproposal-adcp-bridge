@@ -68,6 +68,8 @@ describe("Direction B: Bridge API to a native AdCP seller", { skip: NO_ADCP }, (
     const created = await env.call("POST", "/bridge/v1/proposals", { artifact_id: artifact, brief: BRIEF }, k("create"));
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const id = created.body.bridge_proposal_id;
+    // #6: version is the depth in the stored, checked parent chain, not a has-parent flag.
+    assert.equal(created.body.view.projection.proposal.version, 1);
 
     const rev = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "revise", expected_revision: 1 }, k("revise"));
     assert.equal(rev.status, 200, JSON.stringify(rev.body.operation));
@@ -76,17 +78,20 @@ describe("Direction B: Bridge API to a native AdCP seller", { skip: NO_ADCP }, (
     assert.equal(view.line_items[0].commitment.amount, 80000);
     assert.equal(view.line_items[0].commitment.flight_start, "2026-11-02T00:00:00-05:00");
     assert.equal(view.line_items[0].commitment.flight_end, "2026-12-21T23:59:59-05:00");
+    assert.equal(view.proposal.version, 2);
 
     const fin = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, { command: "finalize", expected_revision: 2 }, k("finalize"));
     assert.equal(fin.status, 200, JSON.stringify(fin.body.operation));
     assert.equal(fin.body.state, "committed");
     assert.equal(fin.body.view.projection.line_items[0].hold_status.state, "held");
+    assert.equal(fin.body.view.projection.proposal.version, 3); // draft -> revised -> committed
 
     const accBody = { command: "accept", expected_revision: 3 };
     const acc = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accBody, k("accept"));
     assert.equal(acc.status, 200, JSON.stringify(acc.body.operation));
     assert.equal(acc.body.state, "accepted");
     assert.equal(acc.body.view.projection.proposal.status, "agreed");
+    assert.equal(acc.body.view.projection.proposal.version, 3); // acceptance keeps the committed proposal_id
 
     const callsBefore = env.client.transcript.length;
     const again = await env.call("POST", `/bridge/v1/proposals/${id}/commands`, accBody, k("accept"));

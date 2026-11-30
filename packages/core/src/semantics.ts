@@ -1,4 +1,4 @@
-// R8-03: the pinned 3.2.7 schemas state cross-field `x-adcp-validation.verifier_constraints` that JSON Schema does not
+// R8-03: the pinned 3.2.12 schemas state cross-field `x-adcp-validation.verifier_constraints` that JSON Schema does not
 // enforce. These checks run at the authoritative-response boundary, before any field is normalized or discarded. The
 // terms digest cannot stand in for them: several of these fields are outside the digested terms.
 import { jcs } from "./primitives.ts";

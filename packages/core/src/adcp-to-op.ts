@@ -297,7 +297,9 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
   const opProposal: Record<string, unknown> = {
     proposal_id: rec?.op_proposal_id ?? `bridge:adcp/${String(proposal.proposal_id)}`,
     ...(sellerEntry ? { seller_id: sellerEntry[0], seller_name: sellerEntry[1].seller_name } : {}),
-    version: proposal.parent_proposal_id ? 2 : 1,
+    // FIELD_POLICY: version = depth in the observed parent chain + 1. A stored, checked chain gives the depth; a lone
+    // snapshot only shows whether it has a parent, so it gives the minimum (labelled in ext.version_basis).
+    version: rec?.lineage_depth ?? (proposal.parent_proposal_id ? 2 : 1),
     type: "custom",
     status: opStatus,
     description: proposal.description || proposal.name,
@@ -307,7 +309,7 @@ export function evaluateAdcp(name: string, proposal: Record<string, unknown>, ct
   if (status === "draft" && proposal.expires_at) opProposal.valid_until = proposal.expires_at;
   const ext: Record<string, unknown> = {
     terms_digest: stated, source_protocol: "adcp/3.2", adcp_status: status,
-    pricing_option_id: pur.pricing_option_id, product_id: pur.product_id, version_basis: "observed parent depth (minimum)",
+    pricing_option_id: pur.pricing_option_id, product_id: pur.product_id, version_basis: rec?.lineage_depth === undefined ? "observed parent depth (minimum)" : "stored parent chain depth",
   };
   if (outerS !== fs || outerE !== fe) ext.media_buy_window = { start_time: outerS, end_time: outerE };
   if (proposal.total_budget_guidance) ext.total_budget_guidance = proposal.total_budget_guidance;

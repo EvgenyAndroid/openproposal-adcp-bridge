@@ -70,7 +70,8 @@ export async function setup(sellerCfg: Partial<FixtureSellerConfig> = {}, opts: 
       ...(opts.sellerTerms ? { seller_terms: opts.sellerTerms } : {}),
       ...(opts.purchaseFormats ? { purchase_formats: opts.purchaseFormats } : {}),
       format_map: CTX.format_map,
-      seller_capabilities: { adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true, replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds },
+      // D-68: the version is what the seller answered, not an assumption.
+      seller_capabilities: { adcp_version: caps.adcp_version, lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions, finalize_preserves_terms: true, replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds },
     },
   });
   let store = await openStore();

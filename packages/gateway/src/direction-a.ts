@@ -36,6 +36,32 @@ const REPLAY_TTL_SECONDS = 86400;
 const plus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString().replace(".000Z", "Z");
 const SUPPORTED_DIMENSIONS = ["total_budget", "flight"];
 
+/**
+ * D-66: the request fields each handler recognizes, which are the pinned schemas' property sets (identical in v3.2.7 and v3.2.12). The refusal lives here, not in the
+ * schema: v3.2.10 and later reopen these objects, and a field the handler does not know must be refused before any state
+ * changes, never dropped. `tests/wire/r8-direction-a.test.ts` checks these lists against the pinned schemas.
+ */
+const ENVELOPE_FIELDS = ["adcp_version", "adcp_major_version", "context_id", "context", "governance_context", "push_notification_config", "idempotency_key"];
+export const KNOWN_FIELDS: Record<string, readonly string[]> = {
+  request_proposals: [...ENVELOPE_FIELDS, "account", "brand", "brief", "criteria", "opportunity"],
+  refine_proposals: [...ENVELOPE_FIELDS, "refinements"],
+  "refine_proposals/refinements/*": ["proposal_id", "action", "change_kind", "constraints", "product_changes", "alternatives", "ask", "criteria", "remove_media_buy_frequency_cap"],
+  "refine_proposals/refinements/*/constraints/flight": ["start_no_later_than", "end_no_earlier_than"],
+  accept_proposal: ["adcp_version", "adcp_major_version", "idempotency_key", "name", "account", "proposal_id", "proposal_terms_digest", "total_budget", "daily_budget_cap", "budget_cap_timezone", "io_acceptance", "purchase_order_ref", "governance_context", "push_notification_config", "reporting_webhook", "opportunity", "context", "ext"],
+  decline_proposals: [...ENVELOPE_FIELDS, "declines", "opportunity"],
+  "decline_proposals/declines/*": ["proposal_id", "reason", "detail"],
+};
+/** D-66: known accept_proposal fields that would change execution, which the simulated booking cannot apply. */
+const ACCEPT_UNSUPPORTED = ["name", "total_budget", "daily_budget_cap", "budget_cap_timezone", "io_acceptance", "purchase_order_ref", "reporting_webhook", "opportunity"];
+
+/** The first field of `obj` outside `known`, refused as UNSUPPORTED_FEATURE at `at` (D-66). */
+function unknownField(obj: unknown, known: readonly string[], at: string): AdcpBody | undefined {
+  const field = obj && typeof obj === "object" && !Array.isArray(obj) ? Object.keys(obj).find((k) => !known.includes(k)) : undefined;
+  if (field === undefined) return undefined;
+  const path = `${at}${field}`;
+  return adcpError("UNSUPPORTED_FEATURE", `This bridge does not recognize ${path}; unknown fields are refused, never dropped (D-66).`, "correctable", { field: path });
+}
+
 /** Which constraint a blocking rule belongs to, for unsatisfied_constraints. */
 const CONSTRAINT_OF: Record<string, string> = { "47.a": "total_budget", "50": "total_budget", "48.b": "total_budget", "48.d": "flight", "48.e": "flight", "43": "flight", "8.b": "flight" };
 
@@ -110,6 +136,8 @@ export class OpBackedSeller {
     const acct = this.cfg.accounts[call.principal];
     const brand = (args.brand ?? (args.account as AdcpBody | undefined)?.brand) as { domain?: string } | undefined;
     if (!acct || brand?.domain !== acct.brand.domain) return adcpError("PERMISSION_DENIED", "This agent may not request proposals for that brand.", "terminal");
+    const unknown = unknownField(args, KNOWN_FIELDS.request_proposals!, "");
+    if (unknown) return unknown;
     return this.idempotent(call, acct.account.account_id, args, () => {
       const brief = String(args.brief);
       const briefRef = `bridge:brief/${createHash("sha256").update(brief).digest("hex").slice(0, 16)}`;
@@ -130,6 +158,10 @@ export class OpBackedSeller {
     // Declared preview limit (D-13): one refinement per call. Refused, not partially applied.
     if (refinements.length !== 1) return adcpError("UNSUPPORTED_FEATURE", "This bridge preview accepts exactly one refinement per refine_proposals call.", "correctable", { field: "refinements" });
     const r = refinements[0]!;
+    const unknown = unknownField(args, KNOWN_FIELDS.refine_proposals!, "")
+      ?? unknownField(r, KNOWN_FIELDS["refine_proposals/refinements/*"]!, "refinements[0].")
+      ?? unknownField((r.constraints as AdcpBody | undefined)?.flight, KNOWN_FIELDS["refine_proposals/refinements/*/constraints/flight"]!, "refinements[0].constraints.flight.");
+    if (unknown) return unknown;
     const src = this.recs.get(String(r.proposal_id));
     if (!src) return adcpError("PROPOSAL_NOT_FOUND", `Unknown proposal ${String(r.proposal_id)}.`, "correctable");
     if (src.owner !== call.principal) return adcpError("PERMISSION_DENIED", "Proposal belongs to another account.", "terminal");
@@ -199,6 +231,10 @@ export class OpBackedSeller {
   acceptProposal: ToolHandler = (args, call) => {
     const acct = this.cfg.accounts[call.principal];
     if (!acct || (args.account as AdcpBody | undefined)?.account_id !== acct.account.account_id) return adcpError("PERMISSION_DENIED", "This agent may not accept for that account.", "terminal");
+    const unknown = unknownField(args, KNOWN_FIELDS.accept_proposal!, "");
+    if (unknown) return unknown;
+    const unapplied = ACCEPT_UNSUPPORTED.find((f) => args[f] !== undefined);
+    if (unapplied) return adcpError("UNSUPPORTED_FEATURE", `This bridge does not apply ${unapplied} at acceptance; it is refused, never dropped (D-66).`, "correctable", { field: unapplied });
     return this.idempotent(call, acct.account.account_id, args, () => {
       const rec = this.recs.get(String(args.proposal_id));
       if (!rec || rec.owner !== call.principal) return adcpError("PROPOSAL_NOT_FOUND", `Unknown proposal ${String(args.proposal_id)}.`, "correctable");
@@ -225,6 +261,9 @@ export class OpBackedSeller {
   declineProposals: ToolHandler = (args, call) => {
     const acct = this.cfg.accounts[call.principal];
     if (!acct) return adcpError("PERMISSION_DENIED", "Unknown agent.", "terminal");
+    const unknown = unknownField(args, KNOWN_FIELDS.decline_proposals!, "")
+      ?? (args.declines as AdcpBody[]).map((d, i) => unknownField(d, KNOWN_FIELDS["decline_proposals/declines/*"]!, `declines[${i}].`)).find(Boolean);
+    if (unknown) return unknown;
     return this.idempotent(call, acct.account.account_id, args, () => ({
       results: (args.declines as AdcpBody[]).map((d) => {
         const rec = this.recs.get(String(d.proposal_id));

@@ -21,7 +21,7 @@ describe("RFC 8785 JCS", () => {
     assert.throws(() => jcs({ n: Infinity }), RangeError);
   });
 
-  it("matches every digest published in the AdCP 3.2.7 negotiation guide", { skip: NO_ADCP }, () => {
+  it("matches every digest published in the AdCP 3.2.12 negotiation guide", { skip: NO_ADCP }, () => {
     const found = guide();
     assert.ok(found.length >= 4);
     for (const { line, proposal } of found) assert.equal(termsDigest(proposal.commercial_terms), proposal.terms_digest, `guide line ${line}`);

@@ -18,7 +18,7 @@ import type { BridgeContext } from "@nfa-op-adcp/profile";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SCHEMAS = join(ROOT, "reference_sources", "adcp-3-2", "static", "schemas", "source");
-if (!existsSync(SCHEMAS)) throw new Error("Fetch the AdCP 3.2.7 checkout first (README, Testing step 1).");
+if (!existsSync(SCHEMAS)) throw new Error("Fetch the AdCP 3.2.12 checkout first (README, Testing step 1).");
 const ENDPOINT = "https://sandbox.sell.nofluffadvisory.com/mcp"; // the owner's sandbox; no other host
 const SANDBOX_KEY = "demo-nfa-bridge-pair-v1";
 const SELLER_ID = "reg:nofluffadvisory-sandbox";
@@ -95,7 +95,7 @@ selections: {}
     format_map: formatMap,
     seller_capabilities: {
       adcp_version: "3.2", lifecycle_tools: caps.media_buy.lifecycle_tools, supported_dimensions: caps.media_buy.proposal_refinement.supported_dimensions,
-      finalize_preserves_terms: true, // 3.2.7 finalize copies terms; every finalize is still checked against the source digest
+      finalize_preserves_terms: true, // 3.2.12 finalize copies terms; every finalize is still checked against the source digest
       replay_ttl_seconds: caps.adcp.idempotency.replay_ttl_seconds,
     },
   };

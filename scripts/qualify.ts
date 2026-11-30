@@ -18,7 +18,7 @@ const { values } = parseArgs({ options: {
 } });
 const fail = (msg: string): never => { console.error(msg); process.exit(2); };
 
-if (!existsSync(SCHEMAS)) fail("Fetch the AdCP 3.2.7 checkout first (README, Testing step 1).");
+if (!existsSync(SCHEMAS)) fail("Fetch the AdCP 3.2.12 checkout first (README, Testing step 1).");
 const policy = endpointPolicy(values.endpoint ?? "");
 if (!policy.ok) fail(`Refusing the endpoint: ${policy.reason}.`);
 const token = process.env.NFA_QUALIFY_TOKEN ?? fail("Set NFA_QUALIFY_TOKEN to the partner-issued sandbox token.");

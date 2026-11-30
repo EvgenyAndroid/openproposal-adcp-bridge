@@ -301,7 +301,7 @@ export function projectToAdcp(p: Record<string, unknown>, li: Record<string, unk
     pricing_model: "cpm",
     currency: price.currency,
     fixed_price: wireNumber(money(price.agreed_rate) as Dec),
-    // gross_rate == agreed_rate is enforced above. 3.2.7 price_breakdown requires >= 1 adjustment,
+    // gross_rate == agreed_rate is enforced above. 3.2.12 price_breakdown requires >= 1 adjustment,
     // so an unadjusted list price cannot be carried; gross_rate is a declared loss (row 40).
   };
   if ("min_spend" in li) pricing.min_spend_per_package = wireNumber(money(li.min_spend) as Dec);

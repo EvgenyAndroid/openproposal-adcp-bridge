@@ -12,7 +12,7 @@ const ctxWith = (extra: Partial<BridgeContext> = {}): BridgeContext => ({
 });
 const run = (p: Record<string, any>, ctx = ctxWith()) => evaluateAdcp("t", p, ctx, "upstream_example");
 
-describe("AdCP -> OpenProposal (AdCP 3.2.7 guide examples)", { skip: NO_ADCP }, () => {
+describe("AdCP -> OpenProposal (AdCP 3.2.12 guide examples)", { skip: NO_ADCP }, () => {
   it("a committed 3.2 proposal projects as an inventory hold", () => {
     const p = committed();
     const r = run(p, ctxWith({ evaluated_at: "2026-09-01T00:00:00Z" })); // the guide's hold runs to 2026-09-15

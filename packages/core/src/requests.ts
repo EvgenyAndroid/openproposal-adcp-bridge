@@ -67,7 +67,7 @@ export function capabilityChecks(tool: string, ctx: BridgeContext, block: (rule:
   if (!caps.lifecycle_tools.includes(tool)) block(`capability.${tool}`, "seller_capabilities/lifecycle_tools", `The seller does not list ${tool}.`);
   const ttl = caps.replay_ttl_seconds;
   if (typeof ttl !== "number" || ttl < 3600 || ttl > 604800) {
-    block("capability.idempotency", "seller_capabilities/replay_ttl_seconds", "The seller does not declare adcp.idempotency.replay_ttl_seconds (3600-604800). 3.2.7 clients fail closed before any state-mutating task, since a retry could not be shown to deduplicate.");
+    block("capability.idempotency", "seller_capabilities/replay_ttl_seconds", "The seller does not declare adcp.idempotency.replay_ttl_seconds (3600-604800). 3.2.12 clients fail closed before any state-mutating task, since a retry could not be shown to deduplicate.");
   }
 }
 
@@ -112,7 +112,7 @@ export interface RefineInput {
 
 /**
  * refine_proposals with exactly one refinement (D-13). `revise` turns the client's commitment into typed constraints:
- * total_budget min = max = amount, and flight bounds. AdCP 3.2.7 flight constraints are bounds only, so exact flight
+ * total_budget min = max = amount, and flight bounds. AdCP 3.2.12 flight constraints are bounds only, so exact flight
  * equality is a post-condition on the successor. `finalize` carries no constraints and needs the seller's declared
  * terms-preserving finalize (N-02, D-03).
  */
@@ -164,7 +164,7 @@ export function buildRefineProposals(wrapper: Wrapper, input: RefineInput, ctx: 
       if (!dims.includes("flight")) block("capability.flight", "seller_capabilities/supported_dimensions", "The seller does not declare the flight dimension; the flight is not dropped.");
       else {
         constraints.flight = { start_no_later_than: fs, end_no_earlier_than: fe };
-        post.push({ id: "revise.flight_exact", pointer: "/commercial_terms/purchases/0", expected: { start_time: fs, end_time: fe }, why: "3.2.7 flight constraints are bounds; the client's flight is exact, so the successor's purchase must match it exactly." });
+        post.push({ id: "revise.flight_exact", pointer: "/commercial_terms/purchases/0", expected: { start_time: fs, end_time: fe }, why: "3.2.12 flight constraints are bounds; the client's flight is exact, so the successor's purchase must match it exactly." });
       }
     }
     if (!Object.keys(constraints).length) block("48", "/line_items/0/commitment", "No commitment term can be expressed as a typed constraint.");
@@ -179,7 +179,7 @@ export function buildRefineProposals(wrapper: Wrapper, input: RefineInput, ctx: 
     { id: "idempotency.derived", description: "A downstream key derived per provider; the client's key is not forwarded (D-14).", pointers: [] },
   ];
   const missing: Guarantee[] = input.action === "revise"
-    ? [{ id: "flight.exact_on_wire", description: "AdCP 3.2.7 can only bound the flight; exactness is checked on the successor (post-condition).", pointers: ["/line_items/0/commitment/flight_start", "/line_items/0/commitment/flight_end"] }]
+    ? [{ id: "flight.exact_on_wire", description: "AdCP 3.2.12 can only bound the flight; exactness is checked on the successor (post-condition).", pointers: ["/line_items/0/commitment/flight_start", "/line_items/0/commitment/flight_end"] }]
     : [];
   return { request, post_conditions: ok ? post : [], report: report("refine_proposals", blockers, request, ctx, calls, preserved, missing) };
 }
@@ -208,7 +208,7 @@ export function buildAcceptProposal(snapshot: Record<string, unknown>, ctx: Brid
 
 export const DECLINE_REASONS = ["price", "inventory_fit", "audience_fit", "creative_unsupported", "measurement_unsupported", "policy", "timing", "budget_changed", "selected_alternative", "other"] as const;
 
-/** decline_proposals (N-09): one proposal, a 3.2.7 decline reason, and `detail` when the reason is `other`. */
+/** decline_proposals (N-09): one proposal, a 3.2.12 decline reason, and `detail` when the reason is `other`. */
 export function buildDeclineProposals(proposalId: string, reason: string, detail: string | undefined, ctx: BridgeContext, cmd: BridgeCommand, sellerId: string): RequestBuild {
   const blockers: BlockingReason[] = [];
   const block = (rule: string, pointer: string, why: string) => blockers.push({ rule, pointer, reason: why });

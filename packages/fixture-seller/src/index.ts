@@ -26,7 +26,7 @@ export interface FixtureSellerConfig {
   polls_until_complete?: number;
   /**
    * Declare and honour the `impressions` refinement dimension: a revise with constraints.impressions.min contracts
-   * exactly that volume in purchases[0].impressions, if the budget pays for it at the fixed CPM (3.2.7 "hard minimum
+   * exactly that volume in purchases[0].impressions, if the budget pays for it at the fixed CPM (3.2.12 "hard minimum
    * contracted impression volume"). Off by default.
    */
   impressions_dimension?: boolean;
@@ -43,6 +43,8 @@ export interface FixtureSellerConfig {
   format_refs?: "named" | "omitted";
   /** Cap get_media_buys pages at this many buys, whatever the caller asks for (tests pagination). */
   page_size_cap?: number;
+  /** D-68: answer with this `adcp_version` instead of 3.2, as a seller that does not downshift would (tests only). */
+  served_version?: string;
 }
 
 /** floor(budget x 1000 / cpm) in exact cents, as the owner's sandbox seller rounds (proposals.js buildTerms). */
@@ -161,7 +163,7 @@ export class FixtureSeller {
   }
 
   getAdcpCapabilities: ToolHandler = () => ({
-    adcp_version: ADCP_WIRE_VERSION,
+    adcp_version: this.cfg.served_version ?? ADCP_WIRE_VERSION,
     status: "completed",
     adcp: { major_versions: [3], idempotency: { supported: true, replay_ttl_seconds: REPLAY_TTL_SECONDS } },
     supported_protocols: ["media_buy"],
@@ -177,7 +179,7 @@ export class FixtureSeller {
     const brand = (args.brand ?? (args.account as AdcpBody | undefined)?.brand) as AdcpBody | undefined;
     if (!acct || brand?.domain !== acct.brand_domain) return adcpError("PERMISSION_DENIED", "This agent may not request proposals for that brand.", "terminal");
     return this.idempotent(ctx, acct.account_id, args, () => ({
-      adcp_version: ADCP_WIRE_VERSION,
+      adcp_version: this.cfg.served_version ?? ADCP_WIRE_VERSION,
       status: "completed",
       outcome: "proposed",
       proposals: [this.draft(acct.account_id, brand, DEFAULT_BUDGET, DEFAULT_FLIGHT)],
@@ -219,7 +221,7 @@ export class FixtureSeller {
         const src = this.proposals.get(String(r.proposal_id))!;
         return r.action === "finalize" ? this.finalize(src, at) : this.revise(src, (r.constraints ?? {}) as AdcpBody);
       });
-      return { adcp_version: ADCP_WIRE_VERSION, status: "completed", results, products: [] };
+      return { adcp_version: this.cfg.served_version ?? ADCP_WIRE_VERSION, status: "completed", results, products: [] };
     });
   };
 
@@ -345,7 +347,7 @@ export class FixtureSeller {
     const acct = this.account(ctx);
     if (!acct) return adcpError("PERMISSION_DENIED", "Unknown agent.", "terminal");
     const wanted = args.media_buy_ids as string[] | undefined;
-    // 3.2.7: without media_buy_ids, list the buys matching status_filter, which defaults to ["active"], paginated.
+    // 3.2.12: without media_buy_ids, list the buys matching status_filter, which defaults to ["active"], paginated.
     const statuses = wanted ? undefined : ([] as string[]).concat((args.status_filter as string | string[] | undefined) ?? ["active"]);
     const page = (args.pagination ?? {}) as { max_results?: number; cursor?: string };
     const all = [...this.mediaBuys.values()]

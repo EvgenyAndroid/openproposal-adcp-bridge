@@ -1,0 +1,59 @@
+# #3: typecheck, field policy and the full test suite on every push to main and every pull request, on both
+# engines floors. The pinned sources and both oracles are set up first, so no test skips (README, Testing): a skipped
+# test fails the run. Actions are pinned to commit SHAs; the job reads the repository and nothing else.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.19.0", "24.6.0"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Fetch and verify the pinned sources
+        run: |
+          python3 -I handoff/scripts/bootstrap_sources.py --destination handoff/reference_sources
+          python3 -I handoff/scripts/bootstrap_sources.py --destination handoff/reference_sources --verify
+          python3 -I handoff/scripts/bootstrap_sources.py --lock sources.supplement.lock.json --destination reference_sources
+          python3 -I handoff/scripts/bootstrap_sources.py --lock sources.supplement.lock.json --destination reference_sources --verify
+
+      - name: Install the locked packages
+        run: npm ci
+
+      - name: Set up the upstream oracles
+        run: |
+          node scripts/oracle-setup.ts
+          python3 -I scripts/oracle_py_setup.py
+
+      - name: Field policy
+        run: npm run policy:check
+
+      - name: Typecheck and tests (none may skip)
+        run: |
+          npm run check 2>&1 | tee test.log
+          if grep -E '(^# |ℹ )skipped [1-9]' test.log; then echo "::error::tests were skipped"; exit 1; fi

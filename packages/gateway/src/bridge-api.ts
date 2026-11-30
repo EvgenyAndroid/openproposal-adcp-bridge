@@ -58,6 +58,23 @@ type Reply = { status: number; body: unknown; pending?: boolean };
 const err = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): Reply => ({ status, body: { error: { code, message, ...extra } } });
 const newId = (prefix: string) => `${prefix}_${randomBytes(8).toString("hex")}`;
 
+/**
+ * #6: a snapshot's depth in the stored chain, oldest first. A snapshot with a new proposal_id must name the previous
+ * one as its parent. A broken link gives undefined, and the view falls back to the observed minimum.
+ */
+export function lineageDepth(snapshots: Record<string, unknown>[], snapshot: Record<string, unknown>): number | undefined {
+  const ids: string[] = [];
+  for (const s of snapshots) {
+    const id = String(s.proposal_id);
+    if (ids.at(-1) !== id) {
+      if (ids.length ? s.parent_proposal_id !== ids.at(-1) : s.parent_proposal_id !== undefined) return undefined;
+      ids.push(id);
+    }
+    if (id === String(snapshot.proposal_id)) return ids.length;
+  }
+  return undefined;
+}
+
 function readJson(req: IncomingMessage, limit = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -129,6 +146,7 @@ export class BridgeApi {
       bridge_records: { [String(snapshot.proposal_id)]: {
         adcp_proposal_id: String(snapshot.proposal_id), op_proposal_id: String(w.proposal?.proposal_id), brief_ref: w.proposal?.brief_ref as string | undefined,
         commitment_idempotency_key: (li.commitment as Record<string, unknown> | undefined)?.idempotency_key as string | undefined, correlation_id: li.correlation_id as string | undefined,
+        lineage_depth: lineageDepth(rec.snapshots, snapshot),
       } },
       acceptance_records: rec.state === "accepted" ? [String(snapshot.proposal_id)] : [],
     };
@@ -296,7 +314,7 @@ export class BridgeApi {
       if (response.status === "submitted" && response.task_id) return { status: "RECONCILING", response };
       return { status: response.status === "failed" ? "REJECTED_BY_UPSTREAM" : "CONFIRMED", response };
     } catch (e) {
-      // The client refused the request against the 3.2.7 schema before sending: a definite refusal, not an unknown.
+      // The client refused the request against the 3.2.12 schema before sending: a definite refusal, not an unknown.
       if (e instanceof InvalidRequestError) return { status: "REJECTED_PRE_DISPATCH", response: { request_error: e.message } };
       // The seller answered, but not validly: still unknown for a mutation; a task poll escalates it (R8-01).
       if (e instanceof InvalidResponseError) return { status: "OUTCOME_UNKNOWN", response: { invalid_response: e.message, elapsed_ms: Date.now() - started, timeout_ms: ms } };
@@ -561,7 +579,7 @@ export class BridgeApi {
       // R8-04: a failed lookup proves nothing about the task. A transient one is retried; anything else escalates.
       // (A poll reporting a failed task is a successful lookup: `send` reads its status "failed" as a rejection.)
       if (r.status !== "CONFIRMED" && !(r.status === "REJECTED_BY_UPSTREAM" && !t.adcp_error && t.task_id)) {
-        if (t.invalid_response) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("the task status answer fails the 3.2.7 schema"));
+        if (t.invalid_response) return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail("the task status answer fails the 3.2.12 schema"));
         const e = (t.adcp_error ?? {}) as Record<string, unknown>;
         if (r.status === "OUTCOME_UNKNOWN" || e.recovery === "transient") return this.finish(op, outboxId, "RECONCILING", polling, trail(`lookup ${r.status}; still polling`));
         return this.finish(op, outboxId, "MANUAL_REVIEW_REQUIRED", t, trail(`lookup refused (${String(e.code)}); the task's outcome is undetermined`));
@@ -616,7 +634,7 @@ export class BridgeApi {
 
   /**
    * The natural-key read-back for an acceptance: every media buy whose accepted_proposal_id is this proposal. The id
-   * the acceptance would have returned may be lost with it, so the lookup lists buys in every status (3.2.7 defaults
+   * the acceptance would have returned may be lost with it, so the lookup lists buys in every status (3.2.12 defaults
    * status_filter to ["active"], which would miss a buy pending creatives) and follows cursors, up to a bound. The
    * listing is complete only when the seller reports no more pages; a bound reached, a missing cursor or a repeated
    * cursor leaves it incomplete.

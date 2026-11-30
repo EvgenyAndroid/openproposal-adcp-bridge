@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { BridgeContext } from "@nfa-op-adcp/profile";
-import { buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, dec, downstreamKey, termsDigest, type BridgeCommand } from "@nfa-op-adcp/core";
+import { DECLINE_REASONS, buildRefineProposals, buildRequestProposals, checkSuccessor, codeFor, dec, downstreamKey, termsDigest, type BridgeCommand } from "@nfa-op-adcp/core";
 import { loadValidator, validationErrors } from "@nfa-op-adcp/core/adcp-schema";
 import { CTX, NO_ADCP, SCHEMAS, golden, goldenAdcp } from "./helpers.ts";
 
@@ -18,7 +20,7 @@ describe("downstream idempotency keys (D-14)", () => {
     assert.equal(downstreamKey(CMD), downstreamKey({ ...CMD }));
     assert.notEqual(downstreamKey(CMD), downstreamKey({ ...CMD, provider: "fixture://other/mcp" }));
     assert.notEqual(downstreamKey(CMD), downstreamKey({ ...CMD, principal: "someone-else" }));
-    assert.match(downstreamKey(CMD), /^[A-Za-z0-9_.:-]{16,255}$/); // 3.2.7 idempotency_key pattern
+    assert.match(downstreamKey(CMD), /^[A-Za-z0-9_.:-]{16,255}$/); // 3.2.12 idempotency_key pattern
   });
 
   it("never carry the client's own key", () => {
@@ -40,7 +42,7 @@ describe("request_proposals (N-06)", () => {
     assert.equal(b.report.dispatched, false);
   });
 
-  it("validates against the AdCP 3.2.7 request schema", { skip: NO_ADCP }, () => {
+  it("validates against the AdCP 3.2.12 request schema", { skip: NO_ADCP }, () => {
     const v = loadValidator(SCHEMAS, "/schemas/media-buy/request-proposals-request.json");
     assert.deepEqual(validationErrors(v, buildRequestProposals(golden(), CTX, CMD).request), []);
   });
@@ -75,7 +77,7 @@ describe("refine_proposals revise (one refinement, D-13)", () => {
     assert.ok(b.report.guarantees_missing.some((g) => g.id === "flight.exact_on_wire"));
   });
 
-  it("validates against the AdCP 3.2.7 refine schema", { skip: NO_ADCP }, () => {
+  it("validates against the AdCP 3.2.12 refine schema", { skip: NO_ADCP }, () => {
     const v = loadValidator(SCHEMAS, "/schemas/media-buy/refine-proposals-request.json");
     assert.deepEqual(validationErrors(v, buildRefineProposals(golden(), { source_proposal_id: SOURCE, action: "revise" }, CTX, CMD).request), []);
     assert.deepEqual(validationErrors(v, buildRefineProposals(golden(), { source_proposal_id: SOURCE, action: "finalize" }, CTX, CMD).request), []);
@@ -133,5 +135,12 @@ describe("refine_proposals finalize (N-02, D-03)", () => {
     assert.deepEqual(checkSuccessor(committed, b.post_conditions, draft.terms_digest), []);
     assert.deepEqual(checkSuccessor({ ...committed, terms_digest: "sha256:" + "B".repeat(43) }, b.post_conditions, draft.terms_digest), ["terms_digest.integrity", "finalize.terms_unchanged"]);
     assert.deepEqual(checkSuccessor({ ...committed, hold_policy: { available: false } }, b.post_conditions, draft.terms_digest), ["finalize.inventory_hold"]);
+  });
+});
+
+describe("decline_proposals reasons (#5)", () => {
+  it("the core's DECLINE_REASONS equals the pinned schema's enum, so a re-pin that changes it fails here", { skip: NO_ADCP }, () => {
+    const pinned = JSON.parse(readFileSync(join(SCHEMAS, "enums", "proposal-decline-reason.json"), "utf8")).enum as string[];
+    assert.deepEqual([...DECLINE_REASONS].sort(), [...pinned].sort());
   });
 });

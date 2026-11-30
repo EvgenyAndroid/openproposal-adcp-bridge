@@ -1,13 +1,15 @@
 {
   "format_version": 1,
-  "review_date": "2026-10-25",
+  "review_date": "2026-11-30",
   "policy": "Repo-level supplement to handoff/sources.lock.json. Adds the AdCP 3.2 stable comparison baseline required by STABILITY.md rule 1. Immutable commit; no automatic updates; loader runs no upstream code.",
   "sources": [
     {
       "id": "adcp-3-2",
       "repository": "adcontextprotocol/adcp",
-      "commit": "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e",
-      "label": "v3.2.7",
+      "commit": "b3743fbb45931d78548614a9b5210016203f7f76",
+      "label": "v3.2.12",
+      "commit_date": "2026-11-20T15:27:16Z",
+      "repinned": "2026-11-30, from v3.2.7 8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e (D-67, SOURCE_REVIEW section 10)",
       "role": "Stable (GA) comparison baseline for the proposal lifecycle",
       "license_note": "Apache-2.0; inspect LICENSE and notices",
       "sparse_paths": [
@@ -22,8 +24,8 @@
       "expected_files": [
         {
           "path": "static/schemas/source/core/canonical-proposal.json",
-          "sha256": "af3b98b37ead9a93ad8b7fcc15829c670bfe54e0c7f8b4403562444f0bf851df",
-          "bytes": 4888
+          "sha256": "dd5507b2ca3ee7eb892e0d6910eb4a250e6a2b5aebbed05d2cc6aaae870412a9",
+          "bytes": 4886
         },
         {
           "path": "static/schemas/source/media-buy/commercial-terms.json",
@@ -42,28 +44,28 @@
         },
         {
           "path": "static/schemas/source/media-buy/proposal-refinement.json",
-          "sha256": "217680424186aed1fa353e27876e675136937ab578ab0c7aab78139d740962a4",
-          "bytes": 7529
+          "sha256": "46bd9f7b7ca90d0e1fe17ae2121e519267dc410a4cf818d4b792a070baed4138",
+          "bytes": 7523
         },
         {
           "path": "static/schemas/source/media-buy/request-proposals-request.json",
-          "sha256": "522543ddaee1d992ca12ccdb41d42d2ef47c1d250d2addf36e55132f552f9a58",
-          "bytes": 3507
+          "sha256": "2c4091aa65dfe01ca3a0d3788144c804abc86f92cacd7e01a54fe10527867540",
+          "bytes": 3506
         },
         {
           "path": "static/schemas/source/media-buy/refine-proposals-request.json",
-          "sha256": "d2442e738c6163b45ad4bec868ba426c03af651997ca712c81c4f1b4cb2735ac",
-          "bytes": 2914
+          "sha256": "b5cc1a9484c7c40cb77e7b0f670a620cb4e6e1d407ab5d158f41b4b00a2599ed",
+          "bytes": 2913
         },
         {
           "path": "static/schemas/source/media-buy/accept-proposal-request.json",
-          "sha256": "e9b68a8acf994063206258f84719165a421e1f9cfd19e1e962978529745e5d6b",
-          "bytes": 6089
+          "sha256": "78be99dbb722103569b35c51bcf8ac57d63ed145de527cab2550bbacf4187cc5",
+          "bytes": 6086
         },
         {
           "path": "static/schemas/source/media-buy/decline-proposals-request.json",
-          "sha256": "ec1f3f639f37cac1c384881b1c9700e1720824b32b1d8c72eb51054a5f683237",
-          "bytes": 2749
+          "sha256": "0af1e34cd875dde18e9c0b97053789c07e868dd6681e021705b58b9c42fda243",
+          "bytes": 2748
         },
         {
           "path": "static/schemas/source/core/version-envelope.json",
@@ -72,13 +74,13 @@
         },
         {
           "path": "static/schemas/source/core/error.json",
-          "sha256": "b4e16c7c1b66ab847adabb105578a6db1505acec1c56c61b918251d4fa86338a",
-          "bytes": 16009
+          "sha256": "64c9fc581e2cb93ad68d76bd3b7f577788c323b10cc6042c5e683bf7242f8575",
+          "bytes": 16008
         },
         {
           "path": "static/schemas/source/protocol/get-adcp-capabilities-response.json",
-          "sha256": "610ab2af335ccfc1aa0be40535e414dd097bea14ef0e945c4655bf7daa09d00a",
-          "bytes": 205033
+          "sha256": "971c738bdf77f4cdb8b13a0b36066d460ed0416fe8c2b3aa274894bf047ab1fa",
+          "bytes": 205006
         },
         {
           "path": "static/schemas/source/enums/proposal-status.json",
@@ -92,8 +94,8 @@
         },
         {
           "path": "docs/media-buy/product-discovery/refinement.mdx",
-          "sha256": "317d8422e62e6606b6a3b853b882560a4a660e0ba2cd7e6a91f5a91151b8bb82",
-          "bytes": 24449
+          "sha256": "a78b2ce75de299e23e0a054a9897b631bb8ec13027d4986ae453e24fc28da186",
+          "bytes": 24427
         },
         {
           "path": "docs/media-buy/task-reference/request_proposals.mdx",
@@ -127,8 +129,8 @@
         },
         {
           "path": "static/schemas/source/media-buy/get-media-buys-response.json",
-          "sha256": "2d7f2ae602f5291d299cf0ab924229a7393a49599791fa87409372d2af638aa8",
-          "bytes": 49939
+          "sha256": "9e8e3b733ba991649e54ff48d3722c412ede0ffb9d08c491daca21c99372c614",
+          "bytes": 49937
         },
         {
           "path": "server/src/training-agent/proposal-negotiation-profiles.ts",
@@ -142,8 +144,8 @@
         },
         {
           "path": "package.json",
-          "sha256": "45f091913e3601acf17a42c4bdfbe65f5ac8842fcf7c4eeb29400ea560870c15",
-          "bytes": 35182
+          "sha256": "acfd9a709e23c96e6420d1771c2d1d0ddfa1c02a370fbff443ea806914924574",
+          "bytes": 35602
         }
       ]
     }

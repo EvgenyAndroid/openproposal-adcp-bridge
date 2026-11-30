@@ -18,6 +18,9 @@ describe("IAB REST facade (Direction C) over a native AdCP seller", { skip: SKIP
     assert.equal(r.status, 200);
     assert.ok(env.live.facade.facade.valid("ProductListResponse", r.body));
     assert.equal(r.body.products[0].product_id, "native_news_display");
+    // #8: the buyer sees before quoting that the PG deal carries no OpenRTB deal id.
+    assert.equal(r.body.products[0].ext.nfa_op_adcp.openrtb_deal_id, "not_issued");
+    assert.match(r.body.products[0].description, /no OpenRTB deal id is issued/);
   });
 
   it("quotes PG at the seller's fixed CPM with an exact budget and flight, then books once", async () => {
@@ -27,6 +30,8 @@ describe("IAB REST facade (Direction C) over a native AdCP seller", { skip: SKIP
     assert.ok(env.live.facade.facade.valid("QuoteResponse", q.body));
     assert.deepEqual(q.body.quote.pricing.final_cpm, { amount_micros: 22_000_000, currency: "USD" });
     assert.equal(q.body.x_nfa_op_adcp.total_budget, 22000);
+    assert.equal(q.body.x_nfa_op_adcp.openrtb_deal_id, "not_issued"); // #8: said at quote time, before booking
+    assert.match(q.body.quote.pricing.rationale, /no OpenRTB deal id is issued/);
     assert.deepEqual(q.body.x_nfa_op_adcp.flight, { start: "2026-11-02T00:00:00-05:00", end: "2026-12-21T23:59:59-05:00" });
     const calls = env.client.transcript.length;
     assert.deepEqual((await env.call("POST", "/api/v1/quotes", { idempotency_key: qkey, ...QUOTE })).body, q.body); // replay

@@ -23,7 +23,7 @@ Every result here carries one evidence level ([STABILITY.md](STABILITY.md) rule 
 | Level | What it means | Result |
 |---|---|---|
 | `fixture` | The bridge against its own synthetic seller and fixtures | Phase 0 to 4 gate tests pass |
-| `upstream_local` | Unmodified upstream code run locally: the AdCP 3.2.7 SDK and training-agent proposal handlers, and the IAB buyer-agent `DealsClient` against the facade | Pass |
+| `upstream_local` | Unmodified upstream code run locally: the AdCP 3.2.12 SDK pin and training-agent proposal handlers, and the IAB buyer-agent `DealsClient` against the facade | Pass |
 | `owner_sandbox` | Direction B against the owner's own AdCP sandbox seller, which was built separately from the bridge | `mb_f003d3d5c380`, 28 October 2026, on `98d2567` (`beb99a2` after the history rewrite; see [`docs/commit-map.txt`](docs/commit-map.txt)). All 13 script checks and 36 of 36 transcript checks pass: schema validity, refinement lineage, recomputed terms digests, one acceptance, and a read-back bound to the accepted proposal. Sandbox only. |
 | `partner_sandbox` | One partner seller and one partner buyer, with jointly reviewed transcripts | None yet. This is the Phase 5 gate. |
 | `production` | Live inventory | None. One read-only discovery check ran against the owner's production sales agent, with no state-changing call. |
@@ -32,8 +32,8 @@ The owner-sandbox seller belongs to the project's owner, so that run is not thir
 
 ## Limits
 
-- **Moving targets.** OpenProposal is a public-comment draft, and AdCP's proposal surface is evolving. Sources are pinned to exact commits ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md)). OpenProposal's comment period closed on 10 November 2026. Rebaselines (STABILITY.md rule 6) ran on 12 and 24 November. OpenProposal is unchanged. The 3.3 reference is now AdCP v3.3.0-rc.3; GA is planned for 3 December, after this release. The 3.2 baseline stays v3.2.7 until a reviewed re-pin after release ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md) §8 and §9).
-- **AdCP 3.2 first.** The bridge targets 3.2.7's stable proposal operations. AdCP 3.3 additions such as hold policy, terms-only finalize and `list_proposals` are optional, and each sits behind a declared capability flag (STABILITY.md rule 1).
+- **Moving targets.** OpenProposal is a public-comment draft, and AdCP's proposal surface is evolving. Sources are pinned to exact commits ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md)). OpenProposal's comment period closed on 10 November 2026. Rebaselines (STABILITY.md rule 6) ran on 12 and 24 November. OpenProposal is unchanged. The 3.3 reference is AdCP v3.3.0-rc.3; GA is planned for 3 December. The 3.2 baseline moved from v3.2.7 to v3.2.12 on 30 November ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md) §8 to §10). v0.1 negotiates 3.2 only: a seller that answers a 3.2 request with 3.3 is refused (D-68).
+- **AdCP 3.2 first.** The bridge targets AdCP 3.2's stable proposal operations (pinned at v3.2.12). AdCP 3.3 additions such as hold policy, terms-only finalize and `list_proposals` are optional, and each sits behind a declared capability flag (STABILITY.md rule 1).
 - **Deliberate refusals.** Examples are PD and PA deals through the IAB facade, FX or mixed currencies, non-display channels, and anything that would lose precision, authority or idempotency ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
 
 ## How it was built
@@ -50,7 +50,7 @@ Project rules: no real inventory or spend; bearer tokens generated per run and n
 
 You need Node 22.19+ or 24.6+, npm, Python 3.11+ (standard library only, for the source loader and the field-policy generator) and Git. TypeScript runs through Node's type stripping, so there is no build step. The HTTP servers need `keepAliveTimeoutBuffer` (D-59) and refuse to start without it. There's no Docker and no network beyond the source and package fetch, and nothing is dispatched. From the repository root:
 
-1. Fetch and verify both source locks. The handoff lock holds the seven reviewed sources; the supplement lock adds the AdCP v3.2.7 baseline.
+1. Fetch and verify both source locks. The handoff lock holds the seven reviewed sources; the supplement lock adds the AdCP v3.2.12 baseline.
 
    ```sh
    python -I handoff/scripts/bootstrap_sources.py --destination handoff/reference_sources
@@ -65,7 +65,7 @@ You need Node 22.19+ or 24.6+, npm, Python 3.11+ (standard library only, for the
    npm ci
    ```
 
-   Optional, for the upstream oracle tests (`tests/oracle`): install the AdCP 3.2.7 SDK pin and copy two hash-checked training-agent files into the gitignored `.oracle/` directory. It runs no install scripts. Without it, those tests are skipped.
+   Optional, for the upstream oracle tests (`tests/oracle`): install the SDK version the pinned AdCP 3.2.12 commit locks and copy two hash-checked training-agent files into the gitignored `.oracle/` directory. It runs no install scripts. Without it, those tests are skipped.
 
    ```sh
    node scripts/oracle-setup.ts

@@ -18,7 +18,7 @@ describe("OpenProposal -> AdCP", () => {
     assert.equal(termsDigest(p.commercial_terms), p.terms_digest);
   });
 
-  it("golden projection validates against the AdCP 3.2.7 CanonicalProposal schema", { skip: NO_ADCP }, () => {
+  it("golden projection validates against the AdCP 3.2.12 CanonicalProposal schema", { skip: NO_ADCP }, () => {
     assert.deepEqual(validationErrors(loadValidator(SCHEMAS), op(golden()).projection), []);
   });
 

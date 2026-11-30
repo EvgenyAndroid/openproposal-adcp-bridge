@@ -19,7 +19,7 @@ const policy = new Policy(manifest);
 const ctx = JSON.parse(readFileSync(join(ROOT, "tests", "fixtures", "profile", "context.json"), "utf8")) as BridgeContext;
 const validate = existsSync(SCHEMAS) ? loadValidator(SCHEMAS) : undefined;
 const OP_COMMIT = "44dfaaf618736219426c311ec997b6d37e94b950";
-const ADCP_COMMIT = "8d1d3244b2ef33e1aeb6cfc0d332dbd79125955e";
+const ADCP_COMMIT = "b3743fbb45931d78548614a9b5210016203f7f76";
 /** Ingest a local file as a source artifact: original bytes and provenance kept, values parsed exactly. */
 function ingestFile(path: string, protocol: "openproposal" | "adcp", commit: string, from: string): { artifact: SourceArtifact; parsed: any } {
   const r = ingestArtifact({
@@ -51,7 +51,7 @@ if (existsSync(OP_SRC)) {
 const adcpReports: AdcpToOpReport[] = [];
 if (existsSync(GUIDE)) {
   for (const { line, proposal } of guideProposals(readFileSync(GUIDE, "utf8"))) {
-    const r = evaluateAdcp(`AdCP 3.2.7 guide L${line}: ${String(proposal.proposal_id)} (${String(proposal.proposal_status)})`, proposal, ctx, "upstream_example");
+    const r = evaluateAdcp(`AdCP 3.2.12 guide L${line}: ${String(proposal.proposal_id)} (${String(proposal.proposal_status)})`, proposal, ctx, "upstream_example");
     if (validate) r.schema_errors = validationErrors(validate, proposal);
     adcpReports.push(r);
     compat.push(compatibilityReport(r, { ctx }));
