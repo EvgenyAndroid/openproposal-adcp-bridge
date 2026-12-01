@@ -21,7 +21,7 @@ OUT_PKG = ROOT / "packages" / "profile" / "src" / "field-policy.json"  # same by
 
 OP_COMMIT = "44dfaaf618736219426c311ec997b6d37e94b950"
 ADCP_STABLE = {"label": "v3.2.12", "commit": "b3743fbb45931d78548614a9b5210016203f7f76"}
-ADCP_33 = {"label": "v3.3.0-rc.3", "commit": "c5f39849d5be6d8521d089ba35fe7faaa1b68380"}
+ADCP_33 = {"label": "v3.3.0", "commit": "TBD-v3.3.0-sha"}
 
 CLASSES = {
     "exact": "Value carried unchanged; only syntax-level validation (e.g. ISO-4217 code format).",
@@ -253,13 +253,13 @@ LEAVES: dict[int, list] = {
     ],
 }
 
-# AdCP 3.3 features that touch a row: optional, capability-gated, off by default (pinned at v3.3.0-rc.3; D-65).
+# AdCP 3.3 features that touch a row: optional, capability-gated, off by default (pinned at v3.3.0 GA; D-65, D-71).
 NOTES_33 = {
     6: "3.3 experimental list_proposals (feature id media_buy.open_opportunities) can read state. 3.2 has no general proposal-listing operation; accepted snapshots are readable through get_media_buys (accepted_proposal).",
     49: "3.3 terms-only finalize (hold_semantics terms_only + delegated_composition, or hold_policy.available false) and extend_hold; experimental, flag-gated.",
-    19: "No 3.3 requirement. 3.3.0-beta.0 and beta.1 required commercial_terms.definition_pins for covered publisher-catalog references; they were withdrawn at beta.2 and are absent from v3.3.0-rc.3 (planned for 4.0; D-64, D-65). v0.1 negotiates 3.2 only.",
-    26: "No 3.3 requirement: the definition_pins once required for covered format options were withdrawn before v3.3.0-rc.3 (see row 19).",
-    22: "No 3.3 requirement: the definition_pins once required for covered data-provider signals were withdrawn before v3.3.0-rc.3 (see row 19).",
+    19: "No 3.3 requirement. 3.3.0-beta.0 and beta.1 required commercial_terms.definition_pins for covered publisher-catalog references; they were withdrawn at beta.2 and are absent from v3.3.0 (planned for 4.0; D-64, D-65, D-71). v0.1 negotiates 3.2 only.",
+    26: "No 3.3 requirement: the definition_pins once required for covered format options were withdrawn before v3.3.0 (see row 19).",
+    22: "No 3.3 requirement: the definition_pins once required for covered data-provider signals were withdrawn before v3.3.0 (see row 19).",
 }
 
 # Required AdCP targets (3.2 stable) and where each comes from.
@@ -305,10 +305,10 @@ ADCP_ONLY = [
     ("/commercial_terms/invoice_recipient, /purchase_order_ref, /agency_estimate_number, /advertiser_industry", "opaque_preserved", "Buyer-side administrative data; kept in source record."),
     ("/commercial_terms/source_feed_version, /source_pricing_version", "extension", "Provenance in ext.nfa_op_adcp."),
     ("/commercial_terms/purchases/0/budget, /min_spend_target, /optimization_goals, /catalog_ids, /audience_evidence_*", "unsupported", "Blocks if present."),
-    ("/commercial_terms/definition_pins (3.3.0-beta.0 and beta.1 only)", "unsupported", "Withdrawn from 3.3 at beta.2 and absent from v3.3.0-rc.3; planned for 4.0 (D-64, D-65). v0.1 cannot verify pins, so a proposal carrying them stays inspection-only."),
+    ("/commercial_terms/definition_pins (3.3.0-beta.0 and beta.1 only)", "unsupported", "Withdrawn from 3.3 at beta.2 and absent from v3.3.0; planned for 4.0 (D-64, D-65, D-71). v0.1 cannot verify pins, so a proposal carrying them stays inspection-only."),
     ("/total_budget_guidance", "extension", "Seller recommendation; ext.nfa_op_adcp.total_budget_guidance. Never commitment_bounds."),
     ("/hold_policy, /hold_placed_at, /hold_rank, /holds (3.3, experimental)", "unsupported", "Capability-gated; never mapped to OP `held` unless hold_policy.available is true and a hold receipt exists."),
-    ("refine_proposals:/refinements/*/installment_changes (3.3, experimental)", "unsupported", "media_buy.installment_refinement (v3.3.0-rc.3). The bridge never sends it. Direction A refuses it in the refine handler with UNSUPPORTED_FEATURE, whatever the schema allows (D-65, D-66)."),
+    ("refine_proposals:/refinements/*/installment_changes (3.3, experimental)", "unsupported", "media_buy.installment_refinement (v3.3.0, experimental). The bridge never sends it. Direction A refuses it in the refine handler with UNSUPPORTED_FEATURE, whatever the schema allows (D-65, D-66)."),
 ]
 
 
@@ -402,7 +402,7 @@ def build() -> dict:
         "sources": {
             "openproposal": {"repository": "IABTechLab/OpenProposal", "commit": OP_COMMIT, "label": "v3.0 draft-1 (licensed main)"},
             "adcp_stable": {"repository": "adcontextprotocol/adcp", **ADCP_STABLE, "role": "baseline for every mapping"},
-            "adcp_3_3": {"repository": "adcontextprotocol/adcp", **ADCP_33, "role": "optional capability-gated features only (release candidate; GA not yet tagged)"},
+            "adcp_3_3": {"repository": "adcontextprotocol/adcp", **ADCP_33, "role": "optional capability-gated features only (GA; the proposal surfaces the bridge gates stay experimental)"},
             "catalog": "handoff/openproposal-field-catalog.json",
         },
         "pointer_conventions": {
