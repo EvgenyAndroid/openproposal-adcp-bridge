@@ -2,7 +2,7 @@
 
 Updated 1 December 2026.
 
-**AdCP 3.3 GA re-pin prepared (1 December 2026; D-71, held until the v3.3.0 tag).** On branch `prep/adcp-3.3-ga`. Upstream ships 3.3.0 from rc.3 on 3 December, with no rc.4. Against upstream main as the GA stand-in, the schemas the bridge reads gained only bounds on experimental fields. The refinement, commercial-terms and request schemas are unchanged, and `definition_pins` is still absent. Runtime is unchanged, because v0.1 negotiates 3.2 only. The lock moves and the SHA placeholders are filled when the tag exists (SOURCE_REVIEW §11).
+**AdCP 3.3 GA re-pin (4 December 2026; D-71).** The 3.3 reference moves from v3.3.0-rc.3 `c5f39849` to v3.3.0 `77d5bcd5`: tag commit 3 December, release published 4 December. Upstream shipped GA from rc.3, with no rc.4. The schemas the bridge reads gained only bounds on experimental fields (#8512). The refinement, commercial-terms, error and request schemas are unchanged, and `definition_pins` is still absent. Runtime is unchanged, because v0.1 negotiates 3.2 only. v3.3.1 (4 December) is docs-only, so the pin stays at v3.3.0 (SOURCE_REVIEW §11). GA_STATUS_RESULTS_TBD
 
 **Public-preview issues and the 3.2 re-pin (30 November 2026).** An outside reader opened nine issues on release day (`#1` to `#9`). Every cited line matched `8cb3820`.
 - **Fixed (D-66 to D-70):**

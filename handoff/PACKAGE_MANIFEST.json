@@ -61,8 +61,8 @@
   },
   {
     "path": "sources.lock.json",
-    "bytes": 11507,
-    "sha256": "87279541ba19f9df058817954eb7425bd8932e90b157a3d479c5f789a7f6ff3c"
+    "bytes": 11501,
+    "sha256": "7e9632a6785c19dabbcc9e4880236799cd13ff32b569b08e6bf8f2f821661e52"
   },
   {
     "path": "validation-summary.json",

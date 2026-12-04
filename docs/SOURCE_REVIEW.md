@@ -37,7 +37,7 @@ No repository or commit failed. No moving branch was used. The loader's Windows 
 |---|---|---|---|---|
 | `openproposal` | IABTechLab/OpenProposal | `44dfaaf618736219426c311ec997b6d37e94b950` | draft-1, licensed main | Object model |
 | `adcp-3-2` | adcontextprotocol/adcp | `b3743fbb45931d78548614a9b5210016203f7f76` | v3.2.12 (v3.2.7 `8d1d3244` until 30 November 2026, §10) | **Mapping baseline** (stable) |
-| `adcp` | adcontextprotocol/adcp | `TBD-v3.3.0-sha` | v3.3.0 (rc.3 `c5f39849` from 24 November, beta.0 `83ce75e5` before it; §9, §11) | Optional gated features only |
+| `adcp` | adcontextprotocol/adcp | `77d5bcd58053111abd44e5911a1222bd677c0d9b` | v3.3.0 (rc.3 `c5f39849` from 24 November, beta.0 `83ce75e5` before it; §9, §11) | Optional gated features only |
 | `buyer-agent` | IABTechLab/buyer-agent | `47ac319c9b5e8dd230eab7ae4a3c7406bf101d55` | audited main | Fetched and verified; not reviewed in Phase 0 (optional IAB connector, Phase 4) |
 | `seller-agent` | IABTechLab/seller-agent | `ba54aac199e2df42c7dd1bb6b91b291fe2859cf5` | audited main | Same |
 | `iab-agentic-primitives` | IABTechLab/iab-agentic-primitives | `ee9ea3c1c612b1be6ae00b75e0ab1b81435f62cc` | v0.5.1 | Same |
@@ -239,9 +239,9 @@ A local checkout of the old pin fails verification after this change. Move `refe
 
 ## 11. 3.3 GA re-pin to v3.3.0, 3 December 2026 (STABILITY rule 2; D-71)
 
-Prepared on 1 December against upstream main `af1c94cc` as the GA stand-in (47 commits after rc.3), then re-checked at the tag. Upstream text was read as data. **One pin changes:** `adcp` in `handoff/sources.lock.json` moves from v3.3.0-rc.3 `c5f39849` to v3.3.0 `TBD-v3.3.0-sha` (tagged GA_TAG_DATE_TBD).
+Prepared on 1 December against upstream main `af1c94cc` as the GA stand-in (47 commits after rc.3), then re-checked at the tag on 4 December. The tag is 55 commits after rc.3, and the stand-in is its ancestor. The 8 commits between them change none of the paths below, so every finding holds at the tag. Upstream text was read as data. **One pin changes:** `adcp` in `handoff/sources.lock.json` moves from v3.3.0-rc.3 `c5f39849` to v3.3.0 `77d5bcd58053111abd44e5911a1222bd677c0d9b` (Version Packages, adcp#9310; commit 3 December 2026, 17:55Z; GitHub release published 4 December, 05:18 UTC). The loader fetched it and verified all 16 reviewed files, and `handoff/PACKAGE_MANIFEST.json` carries the new lock hash. v3.3.1 followed on 4 December; it is docs-only (no schema, task, storyboard or normative change), so the pin stays at v3.3.0.
 
-| Reviewed files (16) | rc.3 to GA stand-in |
+| Reviewed files (16) | rc.3 to v3.3.0 |
 |---|---|
 | Changed (6) | `core/canonical-proposal.json` (bounds on the experimental `holds` readback), `proposal-negotiation.mdx` (the "proposal agent" paragraph reworded), `error-handling.mdx` (`mutation_outcome: unknown` becomes a MUST in 4.0, not 3.4), `security.mdx` (wording, same rule), the training agent's `proposal-negotiation-profiles.ts`, `package.json` |
 | Unchanged (10) | `LICENSE`, `commercial-terms.json`, `error.json`, `version-envelope.json`, the request schemas for `request_proposals`, `refine_proposals` and `accept_proposal`, `get-adcp-capabilities-response.json`, `decline_proposals.mdx`, the training agent's unit test |

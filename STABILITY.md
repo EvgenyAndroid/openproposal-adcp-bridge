@@ -5,7 +5,7 @@ Both upstreams are moving. The table was written on 25 October 2026 and updated 
 | Upstream | State | What can change |
 |---|---|---|
 | AdCP 3.2 (pinned at v3.2.12) | Generally available (stable) | Only through 3.x compatibility rules. Patch releases reopened most schemas (`additionalProperties`), so the bridge refuses unknown fields in its handlers, not through the schema (D-66) |
-| AdCP 3.3 (pinned at v3.3.0) | Generally available from 3 December 2026 (v3.3.0 `TBD-v3.3.0-sha`). Hold policy, installment changes and `list_proposals` stay experimental | Only through 3.x compatibility rules; experimental surfaces may still change |
+| AdCP 3.3 (pinned at v3.3.0) | Generally available from 3 December 2026 (v3.3.0 `77d5bcd5`). Hold policy, installment changes and `list_proposals` stay experimental | Only through 3.x compatibility rules; experimental surfaces may still change |
 | OpenProposal 3.0 draft-1 | Public comment closed 10 November 2026, with no dispositions or draft-2 as of 24 November (IAB Tech Lab announcement of 23 October 2026; the pinned repo still shows the original 22 October date, see [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) A-1); no schema, no defined operations | Anything, including whether per-field mutability survives |
 
 ## Rules

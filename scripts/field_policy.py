@@ -21,7 +21,7 @@ OUT_PKG = ROOT / "packages" / "profile" / "src" / "field-policy.json"  # same by
 
 OP_COMMIT = "44dfaaf618736219426c311ec997b6d37e94b950"
 ADCP_STABLE = {"label": "v3.2.12", "commit": "b3743fbb45931d78548614a9b5210016203f7f76"}
-ADCP_33 = {"label": "v3.3.0", "commit": "TBD-v3.3.0-sha"}
+ADCP_33 = {"label": "v3.3.0", "commit": "77d5bcd58053111abd44e5911a1222bd677c0d9b"}
 
 CLASSES = {
     "exact": "Value carried unchanged; only syntax-level validation (e.g. ISO-4217 code format).",

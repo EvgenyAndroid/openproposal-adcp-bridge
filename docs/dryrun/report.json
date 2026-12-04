@@ -17,7 +17,7 @@
     "adcp_3_3": {
       "repository": "adcontextprotocol/adcp",
       "label": "v3.3.0",
-      "commit": "TBD-v3.3.0-sha",
+      "commit": "77d5bcd58053111abd44e5911a1222bd677c0d9b",
       "role": "optional capability-gated features only (GA; the proposal surfaces the bridge gates stay experimental)"
     },
     "catalog": "handoff/openproposal-field-catalog.json"

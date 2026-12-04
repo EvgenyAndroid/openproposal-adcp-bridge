@@ -6,10 +6,10 @@
     {
       "id": "adcp",
       "repository": "adcontextprotocol/adcp",
-      "commit": "c5f39849d5be6d8521d089ba35fe7faaa1b68380",
-      "label": "v3.3.0-rc.3",
-      "commit_date": "2026-11-22T19:10:03Z",
-      "release_date": "2026-11-22T19:15:15Z",
+      "commit": "77d5bcd58053111abd44e5911a1222bd677c0d9b",
+      "label": "v3.3.0",
+      "commit_date": "2026-12-03T17:55:15Z",
+      "release_date": "2026-12-04T05:18:39Z",
       "role": "Normative schemas and source/test reference",
       "license_note": "Apache-2.0; inspect LICENSE and notices",
       "sparse_paths": [
@@ -34,18 +34,18 @@
         },
         {
           "path": "package.json",
-          "sha256": "cc14f80670e40796f5d3b6d0d49e112ac22c21e11147331a097f9d560c62cd3d",
-          "bytes": 41963
+          "sha256": "f1e7cb500a91ef3a2ae9c819d24505b319e3909acfaa0c93da9cd126326341df",
+          "bytes": 42599
         },
         {
           "path": "docs/media-buy/product-discovery/proposal-negotiation.mdx",
-          "sha256": "1c6d021247147e4c3d8e0f2dd14438ce2a75c82768021ffea0353e1b0f36535e",
-          "bytes": 61669
+          "sha256": "e58edbaa0ba42c0c5613a7dca018d2b9b38d2e3fd7c5c4290a548cf05a283348",
+          "bytes": 61874
         },
         {
           "path": "static/schemas/source/core/canonical-proposal.json",
-          "sha256": "90a9e154ede8afeaa31f636f6cda4800c134c7595c003afe4d8392905bb23e58",
-          "bytes": 17296
+          "sha256": "a4fb592477f794b9e9e0643e408d3ab46ced8069108d04ca93053ceb8a96ce0f",
+          "bytes": 17349
         },
         {
           "path": "static/schemas/source/media-buy/commercial-terms.json",
@@ -69,8 +69,8 @@
         },
         {
           "path": "server/src/training-agent/proposal-negotiation-profiles.ts",
-          "sha256": "1b3166bd8f56551fa4aaa664bc38ffe2060a6da9b59aad8fd62cd82036546462",
-          "bytes": 18900
+          "sha256": "ea5e57891ef58dec36dc5a1de544394b54b903923faccf59d8358d11bda3384b",
+          "bytes": 19308
         },
         {
           "path": "server/tests/unit/proposal-negotiation-profiles.test.ts",
@@ -79,12 +79,12 @@
         },
         {
           "path": "docs/building/by-layer/L1/security.mdx",
-          "sha256": "c5a83308e6e3d19b898ec0f2269030b9fbf8abd936780393f10565881c9cb10f",
+          "sha256": "0aa5f97b0216fd7cc3f9ac89bae7ef69cdcd3e0402c2d6f8f8c85bcaa141985a",
           "bytes": 396231
         },
         {
           "path": "docs/building/by-layer/L3/error-handling.mdx",
-          "sha256": "f55cdc932cfe7b44d08200bee889e5d66837fb6d35c87f096804b643e965697e",
+          "sha256": "2f20facee90888038c010a010eaf23ca7f3fb8afdf7f7d0445427d5c78f91084",
           "bytes": 101950
         },
         {
@@ -108,7 +108,7 @@
           "bytes": 3373
         }
       ],
-      "repinned": "2026-11-24, from v3.3.0-beta.0 83ce75e5abddeacc3d6586d3d07b9fa5b0cd41fc (STABILITY.md rule 2; D-65; docs/SOURCE_REVIEW.md section 9)"
+      "repinned": "2026-12-04, from v3.3.0-rc.3 c5f39849d5be6d8521d089ba35fe7faaa1b68380 (STABILITY.md rule 2; D-71; docs/SOURCE_REVIEW.md section 11)"
     },
     {
       "id": "openproposal",
