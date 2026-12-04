@@ -250,5 +250,5 @@ Prepared on 1 December against upstream main `af1c94cc` as the GA stand-in (47 c
 - **Not in the bridge's surface.** #8951 (account operator as a registrable domain) and #8876 (`format_option_ref` for repeated `format_kind`) apply to accounts and creative manifests.
 - **Runtime.** None (D-71).
 
-GA_RESULTS_TBD
+Results on the re-pinned tree: typecheck clean, 353 of 353 tests pass with none skipped (233 parallel and 120 PGlite, oracles included), and `field policy up to date`. The dry-run report changes only in its 3.3 label and commit. CI gives the same 353 on Node 22.19.0 and 24.6.0.
 
