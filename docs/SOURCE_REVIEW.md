@@ -37,7 +37,7 @@ No repository or commit failed. No moving branch was used. The loader's Windows 
 |---|---|---|---|---|
 | `openproposal` | IABTechLab/OpenProposal | `44dfaaf618736219426c311ec997b6d37e94b950` | draft-1, licensed main | Object model |
 | `adcp-3-2` | adcontextprotocol/adcp | `b3743fbb45931d78548614a9b5210016203f7f76` | v3.2.12 (v3.2.7 `8d1d3244` until 30 November 2026, §10) | **Mapping baseline** (stable) |
-| `adcp` | adcontextprotocol/adcp | `c5f39849d5be6d8521d089ba35fe7faaa1b68380` | v3.3.0-rc.3 (beta.0 `83ce75e5` until 24 November; §9) | Optional gated features only |
+| `adcp` | adcontextprotocol/adcp | `77d5bcd58053111abd44e5911a1222bd677c0d9b` | v3.3.0 (rc.3 `c5f39849` from 24 November, beta.0 `83ce75e5` before it; §9, §11) | Optional gated features only |
 | `buyer-agent` | IABTechLab/buyer-agent | `47ac319c9b5e8dd230eab7ae4a3c7406bf101d55` | audited main | Fetched and verified; not reviewed in Phase 0 (optional IAB connector, Phase 4) |
 | `seller-agent` | IABTechLab/seller-agent | `ba54aac199e2df42c7dd1bb6b91b291fe2859cf5` | audited main | Same |
 | `iab-agentic-primitives` | IABTechLab/iab-agentic-primitives | `ee9ea3c1c612b1be6ae00b75e0ab1b81435f62cc` | v0.5.1 | Same |
@@ -218,7 +218,7 @@ Checked with `git ls-remote` and a blob-less clone of AdCP; upstream text was re
 
 Results on the re-pinned tree with v3.2.7 schemas: typecheck clean, 344 of 344 tests pass with none skipped (oracles included), `field policy up to date`, and the dry-run report changes only in its source labels and note text.
 
-A local checkout of the old pin fails verification after this change. Remove `handoff/reference_sources/adcp` and run the loader again.
+A local checkout of the old pin fails verification after this change. Remove `handoff/reference_sources/adcp` and run the loader again. The rc.3 pin is superseded by v3.3.0 (§11).
 
 ## 10. 3.2 re-pin to v3.2.12, 30 November 2026 (STABILITY rule 2; D-66, D-67)
 
@@ -236,3 +236,19 @@ Prompted by issues #1 and #2 on the public repository. Checked with `git ls-remo
 Results on the re-pinned tree with v3.2.12 schemas: typecheck clean, 353 of 353 tests pass with none skipped (233 parallel and 120 PGlite; oracles included; 344 before, plus 9 new), and `field policy up to date`. The dry-run report changes only in its labels. CI (`.github/workflows/ci.yml`) gives the same 353 on Node 22.19.0 and 24.6.0.
 
 A local checkout of the old pin fails verification after this change. Move `reference_sources/adcp-3-2` aside and run the loader again.
+
+## 11. 3.3 GA re-pin to v3.3.0, 3 December 2026 (STABILITY rule 2; D-71)
+
+Prepared on 1 December against upstream main `af1c94cc` as the GA stand-in (47 commits after rc.3), then re-checked at the tag on 4 December. The tag is 55 commits after rc.3, and the stand-in is its ancestor. The 8 commits between them change none of the paths below, so every finding holds at the tag. Upstream text was read as data. **One pin changes:** `adcp` in `handoff/sources.lock.json` moves from v3.3.0-rc.3 `c5f39849` to v3.3.0 `77d5bcd58053111abd44e5911a1222bd677c0d9b` (Version Packages, adcp#9310; commit 3 December 2026, 17:55Z; GitHub release published 4 December, 05:18 UTC). The loader fetched it and verified all 16 reviewed files, and `handoff/PACKAGE_MANIFEST.json` carries the new lock hash. v3.3.1 followed on 4 December; it is docs-only (no schema, task, storyboard or normative change), so the pin stays at v3.3.0.
+
+| Reviewed files (16) | rc.3 to v3.3.0 |
+|---|---|
+| Changed (6) | `core/canonical-proposal.json` (bounds on the experimental `holds` readback), `proposal-negotiation.mdx` (the "proposal agent" paragraph reworded), `error-handling.mdx` (`mutation_outcome: unknown` becomes a MUST in 4.0, not 3.4), `security.mdx` (wording, same rule), the training agent's `proposal-negotiation-profiles.ts`, `package.json` |
+| Unchanged (10) | `LICENSE`, `commercial-terms.json`, `error.json`, `version-envelope.json`, the request schemas for `request_proposals`, `refine_proposals` and `accept_proposal`, `get-adcp-capabilities-response.json`, `decline_proposals.mdx`, the training agent's unit test |
+
+- **Gated 3.3 fields (#8512).** Bounds only: `maxItems` and `maxLength` on `holds`, a `hold-policy` string, `installment-change.product_id` and `list_proposals` ids and cursors. No property was added or removed, and every one stays `x-status: experimental`.
+- **Not in the bridge's surface.** #8951 (account operator as a registrable domain) and #8876 (`format_option_ref` for repeated `format_kind`) apply to accounts and creative manifests.
+- **Runtime.** None (D-71).
+
+Results on the re-pinned tree: typecheck clean, 353 of 353 tests pass with none skipped (233 parallel and 120 PGlite, oracles included), and `field policy up to date`. The dry-run report changes only in its 3.3 label and commit. CI gives the same 353 on Node 22.19.0 and 24.6.0.
+

@@ -137,7 +137,7 @@ async function directionAScenarios(): Promise<Scenario[]> {
 }
 
 function termsOnlyScenario(): Scenario {
-  // A 3.3-shaped committed proposal (hold_policy available: false; experimental at v3.3.0-rc.3). v0.1 sessions are AdCP 3.2 only.
+  // A 3.3-shaped committed proposal (hold_policy available: false; experimental at v3.3.0). v0.1 sessions are AdCP 3.2 only.
   const p: Record<string, any> = {
     proposal_id: "illustrative_3_3_terms_only", parent_proposal_id: "illustrative_draft", proposal_kind: "new_media_buy", proposal_status: "committed",
     expires_at: "2026-11-01T00:00:00Z", name: "Illustrative 3.3 terms-only commitment", hold_policy: { available: false },

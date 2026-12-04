@@ -16,9 +16,9 @@
     },
     "adcp_3_3": {
       "repository": "adcontextprotocol/adcp",
-      "label": "v3.3.0-rc.3",
-      "commit": "c5f39849d5be6d8521d089ba35fe7faaa1b68380",
-      "role": "optional capability-gated features only (release candidate; GA not yet tagged)"
+      "label": "v3.3.0",
+      "commit": "77d5bcd58053111abd44e5911a1222bd677c0d9b",
+      "role": "optional capability-gated features only (GA; the proposal surfaces the bridge gates stay experimental)"
     },
     "catalog": "handoff/openproposal-field-catalog.json"
   },

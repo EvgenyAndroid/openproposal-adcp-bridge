@@ -39,7 +39,7 @@ The source loader (`handoff/scripts/bootstrap_sources.py`) fetches these at pinn
 
 | Source | Pinned | License |
 |---|---|---|
-| [adcontextprotocol/adcp](https://github.com/adcontextprotocol/adcp) | v3.2.12 (`b3743fbb45`), v3.3.0-rc.3 (`c5f39849d5`) | Apache-2.0 |
+| [adcontextprotocol/adcp](https://github.com/adcontextprotocol/adcp) | v3.2.12 (`b3743fbb45`), v3.3.0 (`77d5bcd580`) | Apache-2.0 |
 | [IABTechLab/OpenProposal](https://github.com/IABTechLab/OpenProposal) | draft-1 (`44dfaaf618`) | Specification CC BY 3.0; scripts and workflows Apache-2.0 |
 | [IABTechLab/iab-agentic-primitives](https://github.com/IABTechLab/iab-agentic-primitives) | v0.5.1 (`ee9ea3c1c6`) | Apache-2.0 |
 | [IABTechLab/buyer-agent](https://github.com/IABTechLab/buyer-agent) | `47ac319c9b` | Apache-2.0 |

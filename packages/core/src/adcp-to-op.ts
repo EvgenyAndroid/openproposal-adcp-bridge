@@ -31,7 +31,7 @@ export const ADCP_BLOCKING = [
   "/commercial_terms/reporting_commitments", "/insertion_order", "/commercial_terms/purchases/0/targeting_overlay",
   "/commercial_terms/purchases/0/performance_standards", "/commercial_terms/purchases/0/measurement_terms",
   "/commercial_terms/purchases/0/budget", "/commercial_terms/purchases/0/optimization_goals",
-  // definition_pins: 3.3.0-beta.0 and beta.1 only, absent from v3.3.0-rc.3 and planned for 4.0 (D-64, D-65). Still blocked,
+  // definition_pins: 3.3.0-beta.0 and beta.1 only, absent from v3.3.0 and planned for 4.0 (D-64, D-65, D-71). Still blocked,
   // because the bridge cannot verify a pin.
   "/commercial_terms/definition_pins", "/hold_policy",
 ];

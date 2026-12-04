@@ -1,6 +1,8 @@
 # Status
 
-Updated 30 November 2026.
+Updated 1 December 2026.
+
+**AdCP 3.3 GA re-pin (4 December 2026; D-71).** The 3.3 reference moves from v3.3.0-rc.3 `c5f39849` to v3.3.0 `77d5bcd5`: tag commit 3 December, release published 4 December. Upstream shipped GA from rc.3, with no rc.4. The schemas the bridge reads gained only bounds on experimental fields (#8512). The refinement, commercial-terms, error and request schemas are unchanged, and `definition_pins` is still absent. Runtime is unchanged, because v0.1 negotiates 3.2 only. v3.3.1 (4 December) is docs-only, so the pin stays at v3.3.0 (SOURCE_REVIEW §11). Typecheck clean, 353 of 353 tests pass with none skipped, oracles included, locally and in CI on Node 22.19.0 and 24.6.0. The personal-data rescan finds no hits in content.
 
 **Public-preview issues and the 3.2 re-pin (30 November 2026).** An outside reader opened nine issues on release day (`#1` to `#9`). Every cited line matched `8cb3820`.
 - **Fixed (D-66 to D-70):**
