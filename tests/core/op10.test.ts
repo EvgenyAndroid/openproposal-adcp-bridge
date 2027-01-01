@@ -91,6 +91,7 @@ describe("v0.2: an OpenProposal 1.0 offer", () => {
     ["options nobody chose", (_, li) => { li.cancellation_policy = { available: [{ id: "14d" }], included: [] }; li.audiences = { available: [{ id: "a", name: "A" }], included: [] }; }],
     ["a reserved profile key", (_, li) => { li.display = { environments: { available: ["web"] } }; }],
     ["domains in another case", (p) => { p.issued_to.buyer.domain = "Fixture-Agency.example"; }],
+    ["an offer whose only clock is its price", (p) => { delete p.offer_window; }],
     ["an ended hold", (_, li) => { li.hold = { status: "released" }; }],
   ];
   for (const [name, mutate] of ACCEPTED) it(`accepts ${name}`, () => { assert.deepEqual(evaluate(mutate).blocking_reasons, []); });
@@ -121,6 +122,7 @@ describe("v0.2: a term the bridge cannot carry is refused at its own place", () 
     ["/proposal/assent", (p) => { p.assent = [{ role: "commitment", version: 1 }]; }],
     ["/proposal/status", (p) => { p.status = "sold_out"; }],
     ["/proposal/offer_window/end", (p) => { p.offer_window.end = CTX.evaluated_at; }],
+    ["/proposal/offer_window/end", (p, li) => { delete p.offer_window; delete li.pricing[0].price_valid_until; }],
     ["/proposal/offer_window/start", (p) => { p.offer_window.start = "2026-11-01T00:00:00Z"; }],
     ["/proposal/description", (p) => { p.description = "x".repeat(2001); }],
     ["/proposal/sold_as/minimum", (p) => { p.sold_as = { mode: "whole", minimum: { spend: { amount: dec("100000"), currency: "USD" } } }; }],

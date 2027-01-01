@@ -131,6 +131,9 @@ function readOp10(wrapper: Wrapper, ctx: BridgeContext): SourceReading {
   if (!advertiser) block("op10.party", "/proposal/issued_to/advertiser", "1.0 requires the advertiser before agreement (5.5.2); the seller must reissue the proposal to name it.");
   else if (!sameDomain(advertiser.domain, asRecord(ctx.buyer?.brand)?.domain)) block("op10.party", "/proposal/issued_to/advertiser/domain", "The advertiser is not the authenticated brand.");
   const window = asRecord(p.offer_window) ?? {};
+  if (window.end === undefined && !asArray(p.line_items).some((li) => asArray(asRecord(li)?.pricing).some((row) => asRecord(row)?.price_valid_until !== undefined))) {
+    block("op10.term", "/proposal/offer_window/end", "An AdCP proposal must say when it expires. 1.0 leaves that optional, and this offer states neither an end nor a price_valid_until.");
+  }
 
   const items = asArray(p.line_items).map((item, i) => readLine(asRecord(item) ?? {}, `/proposal/line_items/${i}`));
 
