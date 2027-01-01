@@ -126,13 +126,24 @@ function adcpToOpGuarantees(view: Record<string, any>, digestOk: boolean) {
   return { preserved, missing };
 }
 
+/** The same guarantees for a 1.0 view (D-73), at 1.0 places. */
+function adcpToOp10Guarantees(view: Record<string, any>, digestOk: boolean) {
+  const preserved: Guarantee[] = [], li = view.proposal?.line_items?.[0] ?? {}, at = "/proposal/line_items/0";
+  if (digestOk) preserved.push(g("terms.digest", "The stated terms_digest matches the commercial terms (RFC 8785)."));
+  if (li.pricing?.[0]?.gross_rate !== undefined) preserved.push(g("price.fixed_cpm", "The fixed price is the gross rate, exactly.", [`${at}/pricing/0/gross_rate`]));
+  if (li.flight) preserved.push(g("flight.exact", "The purchase's own flight is the line item's flight.", [`${at}/flight`]));
+  if (li.hold?.status === "held") preserved.push(g("hold.inventory", "A 3.2 committed proposal is an inventory hold; the hold expiry is the seller's.", [`${at}/hold`]));
+  if (view.proposal?.assent) preserved.push(g("assent.recorded", "The buyer's digest and the seller's acceptance name the same version.", ["/proposal/assent"]));
+  const missing = [g("option_space", "A single AdCP snapshot does not define a seller-approved option space; only what it states is offered.")];
+  if (view.ext?.nfa_op_adcp?.total_budget_guidance) missing.push(g("budget.guidance", "total_budget_guidance is advice; it stays in ext and never becomes commitment.bounds.", ["/total_budget_guidance"]));
+  return { preserved, missing };
+}
+
 const extensionPointers = (v: unknown, prefix = ""): string[] => {
   const r = asRecord(v);
   if (!r) return Array.isArray(v) ? v.flatMap((x, i) => extensionPointers(x, `${prefix}/${i}`)) : [];
   return Object.entries(r).flatMap(([k, x]) => (k === "ext" && asRecord(x)?.nfa_op_adcp ? [`${prefix}/ext/nfa_op_adcp`] : extensionPointers(x, `${prefix}/${k}`)));
 };
-
-const isOpReport = (e: OpToAdcpReport | AdcpToOpReport): e is OpToAdcpReport => e.direction === "op_to_adcp";
 
 export interface CompatOptions {
   operation?: Operation;
@@ -143,7 +154,7 @@ export interface CompatOptions {
 }
 
 export function compatibilityReport(evaluation: OpToAdcpReport | AdcpToOpReport, opts: CompatOptions): CompatibilityReport {
-  const profileId = (isOpReport(evaluation) ? evaluation.profile_id : undefined) ?? PROFILE_ID;
+  const profileId = evaluation.profile_id ?? PROFILE_ID;
   const blockers = evaluation.blocking_reasons.map((b) => ({ ...b, ...codeFor(b.rule) }));
   const operation = opts.operation ?? "project";
   const isOp = evaluation.direction === "op_to_adcp";
@@ -152,7 +163,7 @@ export function compatibilityReport(evaluation: OpToAdcpReport | AdcpToOpReport,
   const extensions = projection ? extensionPointers(projection) : [];
   let guarantees = { preserved: [] as Guarantee[], missing: [] as Guarantee[] };
   if (isOp && executable && projection && opts.source) guarantees = opToAdcpGuarantees(opts.source, projection);
-  if (!isOp) guarantees = adcpToOpGuarantees(evaluation.op_view as Record<string, any>, evaluation.digest.match);
+  if (!isOp) guarantees = profileId === PROFILE_ID ? adcpToOpGuarantees(evaluation.op_view as Record<string, any>, evaluation.digest.match) : adcpToOp10Guarantees(evaluation.op_view as Record<string, any>, evaluation.digest.match);
 
   if (isOp && profileId !== PROFILE_ID) {
     const at = (x: Guarantee) => ({ ...x, pointers: x.pointers.map((ptr) => sourcePointer(profileId, ptr)) });

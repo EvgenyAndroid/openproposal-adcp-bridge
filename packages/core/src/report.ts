@@ -38,6 +38,8 @@ export interface OpToAdcpReport {
 export interface AdcpToOpReport {
   name: string;
   direction: "adcp_to_op";
+  /** Absent: profile v0.1. */
+  profile_id?: string;
   evidence: Evidence;
   decision: "supported" | "inspection_only";
   dispatched: false;

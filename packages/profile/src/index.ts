@@ -93,6 +93,19 @@ export interface BridgeRecord {
   lineage_depth?: number | undefined;
 }
 
+interface Party { domain: string; legal_name: string; registry_id?: string }
+/** OpenProposal 1.0 facts an AdCP proposal has no field for (D-73). Verified, or taken from the 1.0 source artifact. */
+export interface Op10Facts {
+  seller: Party;
+  issued_to: { buyer: Party & Record<string, unknown>; advertiser: Party & Record<string, unknown> };
+  name?: string;
+  line_item_name?: string;
+  /** 1.0 Property entries; a product's `domain:<value>` terms select from them. */
+  properties: { id: string; ids: { type: string; value: string }[]; [k: string]: unknown }[];
+  measurement?: Record<string, unknown>;
+  delivery_type?: string;
+}
+
 /** Verified identity, catalog and session context. Synthetic in Phase 1 (DECISIONS B-7). */
 export interface BridgeContext {
   evaluated_at: string;
@@ -132,4 +145,7 @@ export interface BridgeContext {
   brief_text: Record<string, string>;
   bridge_records?: Record<string, BridgeRecord>;
   acceptance_records?: string[];
+  op10?: Op10Facts;
+  /** The buyer's own 1.0 commitment per AdCP proposal_id: the version and digest it named, and when (D-73). */
+  op10_commitments?: Record<string, { version: number; record_digest: string; at: string }>;
 }

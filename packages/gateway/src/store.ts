@@ -58,6 +58,8 @@ export interface BridgeProposalRecord {
   brief?: string;
   /** The client's commitment as post-conditions, checked at finalize and accept (R2-02). */
   intent?: PostConditionRecord[];
+  /** 1.0 artifacts: what the buyer committed to, recorded with the accept intent before anything is sent (D-73). */
+  op10_commitment?: { proposal_id: string; version: number; record_digest: string; at: string };
   /** Ingress-specific state (the IAB facade keeps its quote and deal here). */
   ext?: Record<string, unknown>;
   /**

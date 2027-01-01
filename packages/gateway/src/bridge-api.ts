@@ -10,7 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import {
   acceptanceBindingIssues, brandCondition, classifyTaskTerminal, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, readBackBindingIssues, codeFor, compatibilityReport, intentTerms,
-  evaluateAdcp, evaluateOp, formatsByProduct, ingestArtifact, jcs, Policy, readSource, sellerTermsAllow, termsProfileIssues, type ArtifactSource, type BridgeCommand, type CompatibilityReport, type RequestBuild,
+  evaluateAdcp, evaluateAdcpV02, evaluateOp, formatsByProduct, ingestArtifact, jcs, op10Facts, Policy, readSource, sellerTermsAllow, termsProfileIssues, type ArtifactSource, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
 import { InvalidRequestError, InvalidResponseError, createHttpServer } from "@nfa-op-adcp/adcp-binding";
 import { manifest, PROFILE_ID, PROFILE_ID_V02, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
@@ -144,7 +144,8 @@ export class BridgeApi {
   }
 
   private async view(rec: BridgeProposalRecord, snapshot: Record<string, unknown>, principal: string) {
-    const w = this.terms((await this.wrapperOf(rec.artifact_id)) ?? {}) as { proposal?: Record<string, unknown>; line_items?: Record<string, unknown>[] };
+    const raw = (await this.wrapperOf(rec.artifact_id)) ?? {}, facts = op10Facts(raw), c = rec.op10_commitment;
+    const w = this.terms(raw) as { proposal?: Record<string, unknown>; line_items?: Record<string, unknown>[] };
     const li = w.line_items?.[0] ?? {};
     const ctx: BridgeContext = {
       ...this.ctx(principal, {}, rec),
@@ -154,8 +155,9 @@ export class BridgeApi {
         lineage_depth: lineageDepth(rec.snapshots, snapshot),
       } },
       acceptance_records: rec.state === "accepted" ? [String(snapshot.proposal_id)] : [],
+      ...(facts ? { op10: facts } : {}), ...(c ? { op10_commitments: { [c.proposal_id]: c } } : {}),
     };
-    const ev = evaluateAdcp(`bridge proposal ${rec.bridge_proposal_id}`, snapshot, ctx, "fixture", this.cfg.seller.endpoint);
+    const ev = (raw.profile === PROFILE_ID_V02 ? evaluateAdcpV02 : evaluateAdcp)(`bridge proposal ${rec.bridge_proposal_id}`, snapshot, ctx, "fixture", this.cfg.seller.endpoint);
     return compatibilityReport(ev, { ctx, operation: "inspect" });
   }
 
@@ -560,12 +562,22 @@ export class BridgeApi {
         } as CompatibilityReport };
       }
     }
+    // 1.0: a commitment names the version and the record it binds to (4.1.5). Checked against the view before any dispatch.
+    let committing = rec;
+    if (build.request && body.command === "accept" && wrapper.profile === PROFILE_ID_V02) {
+      const seen = (await this.view(rec, current, principal)).projection as { proposal?: { version?: number }; ext?: { nfa_op_adcp?: { record_digest?: string } } } | null;
+      const version = seen?.proposal?.version, digest = seen?.ext?.nfa_op_adcp?.record_digest;
+      if (!digest || version === undefined) return err(422, "bridge.projection_incomplete", "The seller's terms have no complete 1.0 view, so there is no record to commit to.");
+      if (body.version !== version) return err(409, "bridge.stale_version", `A 1.0 commitment names the current version, ${version}.`, { version });
+      if (body.record_digest !== digest) return err(409, "bridge.record_mismatch", "record_digest does not match the binding record at this version.", { version });
+      committing = { ...rec, op10_commitment: { proposal_id: rec.current_proposal_id, version, record_digest: digest, at: this.cfg.now() } };
+    }
     if (!build.request) {
       const op = this.newOp({ bridge_proposal_id: id, principal, command: String(body.command), tool, status: "REJECTED_PRE_DISPATCH", report: build.report });
       await this.cfg.store.putOperation(op);
       return { status: 422, body: { bridge_proposal_id: id, revision: rec.revision, state: rec.state, operation: op } };
     }
-    const op = await this.dispatchDurably(rec, String(body.command), tool, build, String(current.terms_digest), scope);
+    const op = await this.dispatchDurably(committing, String(body.command), tool, build, String(current.terms_digest), scope);
     return this.ingressReply((await this.cfg.store.getProposal(id))!, op);
   }
 
