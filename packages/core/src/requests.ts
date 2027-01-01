@@ -5,7 +5,7 @@ import { PROFILE_ID, manifest, type BridgeContext, type Wrapper } from "@nfa-op-
 import { codeFor, type CodedReason, type CompatibilityReport, type Guarantee, type AuthoritativeCall } from "./compat.ts";
 import { isInstant, isPositive, jcs, money, ms, termsDigest, wireNumber, type Dec } from "./primitives.ts";
 import { asArray, asRecord, dedupe, type BlockingReason } from "./report.ts";
-import { validateWrapper } from "./wrapper.ts";
+import { readSource, sourcePointer } from "./op10.ts";
 
 /** One logical bridge command. The downstream key is derived from it per provider (D-14). */
 export interface BridgeCommand {
@@ -46,14 +46,16 @@ function sellerEndpoint(proposal: Record<string, unknown>, ctx: BridgeContext): 
 }
 
 function report(operation: "request_proposals" | "refine_proposals" | "accept_proposal" | "decline_proposals", blockers: BlockingReason[], request: Record<string, unknown> | null,
-  ctx: BridgeContext, calls: AuthoritativeCall[], preserved: Guarantee[], missing: Guarantee[]): CompatibilityReport {
-  const coded: CodedReason[] = dedupe(blockers).map((b) => ({ ...b, ...codeFor(b.rule) }));
+  ctx: BridgeContext, calls: AuthoritativeCall[], preserved: Guarantee[], missing: Guarantee[], profile: string = PROFILE_ID): CompatibilityReport {
+  const at = (p: string) => sourcePointer(profile, p);
+  const located = (list: Guarantee[]) => list.map((g) => ({ ...g, pointers: g.pointers.map(at) }));
+  const coded: CodedReason[] = dedupe(blockers.map((b) => ({ ...b, pointer: at(b.pointer) }))).map((b) => ({ ...b, ...codeFor(b.rule) }));
   const ok = coded.length === 0;
   return {
-    report_version: "0.1.0", decision: ok ? "supported" : "unsupported", profile_id: PROFILE_ID, profile_version: PROFILE_ID.split("-v").pop() ?? "",
+    report_version: "0.1.0", decision: ok ? "supported" : "unsupported", profile_id: profile, profile_version: profile.split("-v").pop() ?? "",
     mapping_version: manifest.manifest_version, direction: "op_to_adcp", operation, evidence: "fixture",
     source_commit: null, connector_revision: ctx.connector_revision ?? null, source_artifact_id: null, source_hash: null, source: null,
-    field_mappings: [], declared_extensions: [], guarantees_preserved: ok ? preserved : [], guarantees_missing: ok ? missing : [],
+    field_mappings: [], declared_extensions: [], guarantees_preserved: ok ? located(preserved) : [], guarantees_missing: ok ? located(missing) : [],
     blocking_reasons: coded, required_authoritative_calls: ok ? calls : [], dispatched: false,
     pre_dispatch_result: ok ? null : "PRE_MUTATION_UNSUPPORTED", projection: ok ? request : null, projection_label: ok ? "executable" : null,
   };
@@ -72,8 +74,9 @@ export function capabilityChecks(tool: string, ctx: BridgeContext, block: (rule:
 }
 
 /** request_proposals (N-06): brief, one brand source and an idempotency key only. No ask, constraints or criteria are invented. */
-export function buildRequestProposals(wrapper: Wrapper, ctx: BridgeContext, cmd: BridgeCommand): RequestBuild {
-  const blockers: BlockingReason[] = [...validateWrapper(wrapper)];
+export function buildRequestProposals(source: Wrapper, ctx: BridgeContext, cmd: BridgeCommand): RequestBuild {
+  const { wrapper, blockers: found, profile_id: profile } = readSource(source, ctx);
+  const blockers: BlockingReason[] = [...found];
   const block = (rule: string, pointer: string, reason: string) => blockers.push({ rule, pointer, reason });
   const p = asRecord(wrapper.proposal) ?? {};
   if (p.type !== "custom") block("5", "/proposal/type", "Only a custom (brief-driven) proposal starts with request_proposals.");
@@ -101,7 +104,7 @@ export function buildRequestProposals(wrapper: Wrapper, ctx: BridgeContext, cmd:
     { id: "identity.verified", description: "Brand comes from verified context, not the wrapper.", pointers: [] },
     { id: "idempotency.derived", description: "A downstream key derived per provider; the client's key is not forwarded (D-14).", pointers: [] },
   ];
-  return { request, post_conditions: [], report: report("request_proposals", blockers, request, ctx, calls, preserved, missing) };
+  return { request, post_conditions: [], report: report("request_proposals", blockers, request, ctx, calls, preserved, missing, profile) };
 }
 
 export interface RefineInput {
@@ -116,8 +119,9 @@ export interface RefineInput {
  * equality is a post-condition on the successor. `finalize` carries no constraints and needs the seller's declared
  * terms-preserving finalize (N-02, D-03).
  */
-export function buildRefineProposals(wrapper: Wrapper, input: RefineInput, ctx: BridgeContext, cmd: BridgeCommand): RequestBuild {
-  const blockers: BlockingReason[] = [...validateWrapper(wrapper)];
+export function buildRefineProposals(source: Wrapper, input: RefineInput, ctx: BridgeContext, cmd: BridgeCommand): RequestBuild {
+  const { wrapper, blockers: found, profile_id: profile } = readSource(source, ctx);
+  const blockers: BlockingReason[] = [...found];
   const block = (rule: string, pointer: string, reason: string) => blockers.push({ rule, pointer, reason });
   const p = asRecord(wrapper.proposal) ?? {};
   const items = asArray(wrapper.line_items);
@@ -181,7 +185,7 @@ export function buildRefineProposals(wrapper: Wrapper, input: RefineInput, ctx: 
   const missing: Guarantee[] = input.action === "revise"
     ? [{ id: "flight.exact_on_wire", description: "AdCP 3.2.12 can only bound the flight; exactness is checked on the successor (post-condition).", pointers: ["/line_items/0/commitment/flight_start", "/line_items/0/commitment/flight_end"] }]
     : [];
-  return { request, post_conditions: ok ? post : [], report: report("refine_proposals", blockers, request, ctx, calls, preserved, missing) };
+  return { request, post_conditions: ok ? post : [], report: report("refine_proposals", blockers, request, ctx, calls, preserved, missing, profile) };
 }
 
 /**

@@ -1,12 +1,13 @@
 # Stability policy: building on a beta and a draft
 
-Both upstreams are moving. The table was written on 25 October 2026 and updated on 30 November 2026. The rebaselines under rule 6 are recorded in [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) §8 (12 November) and §9 (24 November), the 3.2 re-pin in §10 (30 November), and the 3.3 GA re-pin in §11 (3 December).
+Both upstreams are moving. The table was written on 25 October 2026 and updated on 30 November 2026 and 1 January 2027. The rebaselines under rule 6 are recorded in [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) §8 (12 November) and §9 (24 November), the 3.2 re-pin in §10 (30 November), the 3.3 GA re-pin in §11 (3 December), and the OpenProposal 1.0 pin in §12 (1 January 2027).
 
 | Upstream | State | What can change |
 |---|---|---|
 | AdCP 3.2 (pinned at v3.2.12) | Generally available (stable) | Only through 3.x compatibility rules. Patch releases reopened most schemas (`additionalProperties`), so the bridge refuses unknown fields in its handlers, not through the schema (D-66) |
 | AdCP 3.3 (pinned at v3.3.0) | Generally available from 3 December 2026 (v3.3.0 `77d5bcd5`). Hold policy, installment changes and `list_proposals` stay experimental | Only through 3.x compatibility rules; experimental surfaces may still change |
-| OpenProposal 3.0 draft-1 | Public comment closed 10 November 2026, with no dispositions or draft-2 as of 24 November (IAB Tech Lab announcement of 23 October 2026; the pinned repo still shows the original 22 October date, see [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) A-1); no schema, no defined operations | Anything, including whether per-field mutability survives |
+| OpenProposal 1.0 (pinned at v1.0 `80bcfdb`) | Released 16 December 2026. Read by profile v0.2 (D-72). Still no published schema | The display profile is provisional and may change in 1.1; some keys are reserved |
+| OpenProposal 3.0 draft-1 | Public comment closed 10 November 2026, superseded by 1.0, and kept for profile v0.1 under rule 7. Before 1.0 there were no dispositions or draft-2 as of 24 November (IAB Tech Lab announcement of 23 October 2026; the pinned repo still shows the original 22 October date, see [SOURCE_REVIEW](docs/SOURCE_REVIEW.md) A-1); no schema, no defined operations | Anything, including whether per-field mutability survives |
 
 ## Rules
 

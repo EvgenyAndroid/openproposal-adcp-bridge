@@ -148,6 +148,47 @@
           "bytes": 35602
         }
       ]
+    },
+    {
+      "id": "openproposal-1-0",
+      "repository": "IABTechLab/OpenProposal",
+      "commit": "80bcfdbba056b001c8a4ede6f3e76a489e25b019",
+      "label": "v1.0",
+      "commit_date": "2026-12-16T17:14:22-05:00",
+      "role": "OpenProposal 1.0 object model, read by profile v0.2 (D-72). Draft 1 stays pinned in handoff/sources.lock.json for v0.1",
+      "license_note": "CC BY 3.0 (specification); inspect LICENSE",
+      "sparse_paths": [
+        "spec",
+        "examples"
+      ],
+      "url": "https://github.com/IABTechLab/OpenProposal.git",
+      "expected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "207039927201c6391b0b8e444fdc7a3052b01acef403f69eebaae2e218864ccc",
+          "bytes": 212
+        },
+        {
+          "path": "spec/openproposal-3.0.md",
+          "sha256": "b91410ded3fa3298c0baa9b64449786e654239ec5cbff09b352bb8fabc54af6a",
+          "bytes": 113925
+        },
+        {
+          "path": "spec/CHANGELOG.md",
+          "sha256": "127a4c8f5c47487d02c8c04126867aee845232a606a6c8930551333423b3fbe4",
+          "bytes": 12325
+        },
+        {
+          "path": "examples/proposal.yaml",
+          "sha256": "cb3d294e26b104dcc4046e5a54d38939fba134b549a46b49a63d66b785245c1f",
+          "bytes": 2073
+        },
+        {
+          "path": "examples/line-item-display.yaml",
+          "sha256": "05a2248f725a5ab7ced2ff444e15bf48e6786e086f46e4cea4ce9f2d0140f766",
+          "bytes": 5935
+        }
+      ]
     }
   ]
 }

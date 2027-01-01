@@ -252,3 +252,16 @@ Prepared on 1 December against upstream main `af1c94cc` as the GA stand-in (47 c
 
 Results on the re-pinned tree: typecheck clean, 353 of 353 tests pass with none skipped (233 parallel and 120 PGlite, oracles included), and `field policy up to date`. The dry-run report changes only in its 3.3 label and commit. CI gives the same 353 on Node 22.19.0 and 24.6.0.
 
+## 12. OpenProposal 1.0 pin, 1 January 2027 (STABILITY rule 2; D-72)
+
+Upstream text was read as data. **One pin added, none moved:** `openproposal-1-0` in `sources.supplement.lock.json`, at v1.0 `80bcfdbba056b001c8a4ede6f3e76a489e25b019` (released 16 December 2026), with five reviewed files hashed. Draft 1 stays pinned at `44dfaaf6` for profile v0.1.
+
+What matters to the bridge:
+
+- **Renamed or folded:** `seller_id` and `seller_name` became `seller`; `valid_from` and `valid_until` became `offer_window`; `commitment_bounds` and `min_spend` became `commitment.bounds[]`; the flight moved out of `commitment` to `flight`.
+- **Removed:** `type`, `brief_ref` and `commitment.idempotency_key`, which v0.1 requires.
+- **New binding terms:** `issued_to`, `sold_as`, `guarantee`, `measurement`, `preemption`, `agency_commission` and the buyer's `selected[]`.
+- **Intervals exclude their end,** as AdCP flights do, so instants carry over unchanged.
+- **Open point:** 3.2 says an absent settable value means `default`, and 5.5.3 says an absent flight means all of `allowed`. The bridge refuses `flight.default` rather than choose.
+
+A local checkout made before this change lacks the new source. Run the supplement loader again.

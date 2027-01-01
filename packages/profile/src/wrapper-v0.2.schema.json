@@ -1,0 +1,323 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nfa-op-adcp.invalid/profiles/fixed-cpm-v0.2/wrapper.schema.json",
+  "title": "nfa-op-adcp/fixed-cpm-v0.2 private wrapper",
+  "description": "Bridge profile convention (DECISIONS D-72), not an IAB Tech Lab schema. `proposal` is an OpenProposal 1.0 document as published (v1.0, 80bcfdb), line items included. OpenProposal publishes no schema; the types below follow its field tables. Structural only: the core decides what each field means, refuses terms it cannot carry, and ignores keys 1.0 does not define. Unknown wrapper keys are refused.",
+  "type": "object",
+  "required": [
+    "profile",
+    "brief_ref",
+    "proposal"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "const": "nfa-op-adcp/fixed-cpm-v0.2"
+    },
+    "brief_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Reference to the authorized brief text. 1.0 has no brief field."
+    },
+    "proposal": {
+      "$ref": "#/definitions/proposal"
+    },
+    "source_artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "artifact_id"
+        ],
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "definitions": {
+    "party": {
+      "type": "object",
+      "required": [
+        "domain",
+        "legal_name"
+      ],
+      "properties": {
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "legal_name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "interval": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "minLength": 1
+        },
+        "end": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "required": [
+        "proposal_id",
+        "version",
+        "seller",
+        "issued_to",
+        "status",
+        "description",
+        "line_items"
+      ],
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seller": {
+          "$ref": "#/definitions/party"
+        },
+        "issued_to": {
+          "type": "object",
+          "properties": {
+            "buyer": {
+              "$ref": "#/definitions/party"
+            },
+            "advertiser": {
+              "$ref": "#/definitions/party"
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "published",
+            "under_review",
+            "sold_out",
+            "agreed",
+            "withdrawn",
+            "expired"
+          ]
+        },
+        "offer_window": {
+          "$ref": "#/definitions/interval"
+        },
+        "sold_as": {
+          "type": "object"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line_items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/line_item"
+          }
+        }
+      }
+    },
+    "line_item": {
+      "type": "object",
+      "required": [
+        "line_item_id",
+        "name",
+        "status",
+        "channel",
+        "properties",
+        "formats",
+        "pricing"
+      ],
+      "properties": {
+        "line_item_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "published",
+            "under_review",
+            "agreed",
+            "withdrawn",
+            "sold_out",
+            "expired"
+          ]
+        },
+        "channel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "properties": {
+          "type": "object"
+        },
+        "availability": {
+          "type": "object"
+        },
+        "geo": {
+          "type": "object"
+        },
+        "specs": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "pricing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "pricing_id",
+              "cost_method",
+              "gross_rate",
+              "currency"
+            ],
+            "properties": {
+              "pricing_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cost_method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "gross_rate": {
+                "type": "number"
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1
+              },
+              "agency_commission": {
+                "type": "number"
+              },
+              "net_rate": {
+                "type": "number"
+              },
+              "agreed_rate": {
+                "type": "number"
+              },
+              "min_rate": {
+                "type": "number"
+              },
+              "price_valid_until": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "commitment": {
+          "type": "object",
+          "properties": {
+            "bounds": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "unit"
+                ],
+                "properties": {
+                  "unit": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "pricing_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "basis": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount": {
+              "type": "number"
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "derived": {
+              "type": "object"
+            }
+          }
+        },
+        "flight": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "$ref": "#/definitions/interval"
+            },
+            "value": {
+              "$ref": "#/definitions/interval"
+            }
+          }
+        },
+        "hold_terms": {
+          "type": "object",
+          "required": [
+            "available"
+          ],
+          "properties": {
+            "available": {
+              "type": "boolean"
+            }
+          }
+        },
+        "guarantee": {
+          "type": "object",
+          "required": [
+            "delivery_type"
+          ],
+          "properties": {
+            "delivery_type": {
+              "type": "string"
+            }
+          }
+        },
+        "measurement": {
+          "type": "object"
+        },
+        "billing": {
+          "type": "object"
+        },
+        "display": {
+          "type": "object"
+        },
+        "formats": {
+          "type": [
+            "string",
+            "array",
+            "object"
+          ]
+        }
+      }
+    }
+  }
+}

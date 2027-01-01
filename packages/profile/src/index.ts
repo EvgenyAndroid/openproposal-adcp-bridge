@@ -3,8 +3,11 @@
 // (byte-identical to docs/field-policy.json); edit the generator, never the JSON.
 import manifestJson from "./field-policy.json" with { type: "json" };
 import wrapperSchemaJson from "./wrapper.schema.json" with { type: "json" };
+import wrapperSchemaV02Json from "./wrapper-v0.2.schema.json" with { type: "json" };
 
 export const PROFILE_ID = "nfa-op-adcp/fixed-cpm-v0.1";
+/** The same executable subset, read from OpenProposal 1.0 (D-72). v0.1 keeps reading draft 1. */
+export const PROFILE_ID_V02 = "nfa-op-adcp/fixed-cpm-v0.2";
 
 export type Classification = "exact" | "derived_by_profile" | "extension" | "opaque_preserved" | "unsupported" | "forbidden";
 export type ExecutionEffect = "required" | "preserve" | "block_if_present" | "block_if_non_default" | "validate" | "reject_input";
@@ -57,6 +60,8 @@ export const manifest = manifestJson as unknown as Manifest;
 
 /** JSON Schema (draft-07) for the private wrapper (D-04). Structural only; the core enforces the field policy. */
 export const wrapperSchema: unknown = wrapperSchemaJson;
+/** The v0.2 wrapper: an OpenProposal 1.0 document as published, plus the bridge's brief reference (D-72). */
+export const wrapperSchemaV02: unknown = wrapperSchemaV02Json;
 
 /** The private wrapper (DECISIONS D-04). Values are untrusted source data; the core validates them. */
 export interface Wrapper {
@@ -64,6 +69,8 @@ export interface Wrapper {
   proposal?: Record<string, unknown>;
   line_items?: Record<string, unknown>[];
   selections?: Record<string, unknown>;
+  /** v0.2 only: 1.0 has no brief field, so the reference sits beside the document. */
+  brief_ref?: string;
 }
 
 export interface Product {
@@ -116,8 +123,10 @@ export interface BridgeContext {
     /** adcp.idempotency.replay_ttl_seconds from get_adcp_capabilities. Absent: every mutation is refused (security.mdx). */
     replay_ttl_seconds?: number;
   };
-  identity_map: Record<string, { adcp_endpoint: string; seller_name: string }>;
-  buyer: { account?: unknown; brand?: unknown; authenticated?: boolean };
+  /** `domain`: the seller's verified registrable domain, which is its identity in OpenProposal 1.0 (v0.2). */
+  identity_map: Record<string, { adcp_endpoint: string; seller_name: string; domain?: string }>;
+  /** `domain`: the buying company's verified registrable domain (v0.2 checks issued_to.buyer against it). */
+  buyer: { account?: unknown; brand?: unknown; domain?: string; authenticated?: boolean };
   product_catalog: Record<string, Product>;
   format_map: Record<string, unknown>;
   brief_text: Record<string, string>;

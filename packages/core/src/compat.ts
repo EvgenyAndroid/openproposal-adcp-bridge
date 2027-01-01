@@ -2,6 +2,7 @@
 // diagnostics only: codes live in the `bridge.*` namespace and are never serialized as AdCP wire errors (D-16).
 import { manifest, PROFILE_ID, type BridgeContext } from "@nfa-op-adcp/profile";
 import { provenance, type SourceArtifact } from "./artifact.ts";
+import { sourcePointer } from "./op10.ts";
 import { termsDigest } from "./primitives.ts";
 import { asArray, asRecord, type AdcpToOpReport, type BlockingReason, type Evidence, type FieldRecord, type OpToAdcpReport } from "./report.ts";
 
@@ -66,6 +67,10 @@ const CODES: [RegExp, string, string][] = [
   [/^(38\.a|39|40|41|44|47\.a|47\.b|48\.a|48\.b|50)$/, "bridge.commercial_terms_unsupported", "v0.1 executes one positive fixed CPM row in one currency, a spend commitment inside the seller's bounds and minimum spend, and no fees."],
   [/^49\./, "bridge.hold_unsupported", "Holds come only from a seller's backend receipt; do not assert or request a hold in the source artifact."],
   [/^(25|30|37|51|52|53|54|55|56|57|61|63|66|66\.a|70|adcp-only)$/, "bridge.binding_term_unsupported", "Remove the binding term or wait for a profile that maps it; v0.1 refuses rather than drops it."],
+  [/^op10\.version$/, "bridge.profile_mismatch", "Send the OpenProposal 1.0 document under profile nfa-op-adcp/fixed-cpm-v0.2, with the document as published under `proposal`."],
+  [/^op10\.party$/, "bridge.authority_missing", "Use a proposal the seller issued to the authenticated buyer for the authenticated brand."],
+  [/^op10\.selection$/, "bridge.composition_unenforced", "Choose the seller's base set, written out in available[]."],
+  [/^op10\.term$/, "bridge.binding_term_unsupported", "Ask the seller for an offer without this term, or wait for a profile that maps it; v0.2 refuses rather than drops it."],
   [/^S3$/, "bridge.reference_unresolved", "Resolve every catalog_ref under the fetch policy before conversion."],
   [/^(S4|5|U-16)$/, "bridge.scope_unsupported", "v0.1 executes one custom proposal with one line item and one purchase for a new media buy."],
   [/^intent\.not_met$/, "bridge.intent_not_met", "Revise to the client's commitment first, or send a commitment the seller's current snapshot already meets."],
@@ -127,6 +132,8 @@ const extensionPointers = (v: unknown, prefix = ""): string[] => {
   return Object.entries(r).flatMap(([k, x]) => (k === "ext" && asRecord(x)?.nfa_op_adcp ? [`${prefix}/ext/nfa_op_adcp`] : extensionPointers(x, `${prefix}/${k}`)));
 };
 
+const isOpReport = (e: OpToAdcpReport | AdcpToOpReport): e is OpToAdcpReport => e.direction === "op_to_adcp";
+
 export interface CompatOptions {
   operation?: Operation;
   artifact?: SourceArtifact;
@@ -136,6 +143,7 @@ export interface CompatOptions {
 }
 
 export function compatibilityReport(evaluation: OpToAdcpReport | AdcpToOpReport, opts: CompatOptions): CompatibilityReport {
+  const profileId = (isOpReport(evaluation) ? evaluation.profile_id : undefined) ?? PROFILE_ID;
   const blockers = evaluation.blocking_reasons.map((b) => ({ ...b, ...codeFor(b.rule) }));
   const operation = opts.operation ?? "project";
   const isOp = evaluation.direction === "op_to_adcp";
@@ -145,6 +153,14 @@ export function compatibilityReport(evaluation: OpToAdcpReport | AdcpToOpReport,
   let guarantees = { preserved: [] as Guarantee[], missing: [] as Guarantee[] };
   if (isOp && executable && projection && opts.source) guarantees = opToAdcpGuarantees(opts.source, projection);
   if (!isOp) guarantees = adcpToOpGuarantees(evaluation.op_view as Record<string, any>, evaluation.digest.match);
+
+  if (isOp && profileId !== PROFILE_ID) {
+    const at = (x: Guarantee) => ({ ...x, pointers: x.pointers.map((ptr) => sourcePointer(profileId, ptr)) });
+    const lost = evaluation.fields.filter((f) => f.verdict === "lost").map((f) => f.pointer);
+    guarantees = { preserved: guarantees.preserved.map(at), missing: guarantees.missing.map(at) };
+    if (executable && lost.length) guarantees.missing.push(g("hold.terms", "AdCP 3.2 sets a hold's length when the seller commits; these hold terms are not carried.", lost));
+    if (executable) guarantees.missing.push(g("billing.default", "1.0 invoices by calendar month and never above the amount committed (5.6.4). AdCP carries neither rule; the seller applies them."));
+  }
 
   const calls: AuthoritativeCall[] = [];
   if (isOp && executable) {
@@ -157,11 +173,11 @@ export function compatibilityReport(evaluation: OpToAdcpReport | AdcpToOpReport,
     }
   }
   const prov = opts.artifact ? provenance(opts.artifact) : null;
-  const profileVersion = PROFILE_ID.split("-v").pop() ?? "";
+  const profileVersion = profileId.split("-v").pop() ?? "";
   return {
     report_version: "0.1.0",
     decision: !executable ? "unsupported" : extensions.length ? "supported_with_declared_extension" : "supported",
-    profile_id: PROFILE_ID,
+    profile_id: profileId,
     profile_version: profileVersion,
     mapping_version: manifest.manifest_version,
     direction: evaluation.direction,
