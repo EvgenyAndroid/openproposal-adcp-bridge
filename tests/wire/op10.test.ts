@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { OpBackedSeller } from "@nfa-op-adcp/gateway";
-import { parseOpYaml } from "@nfa-op-adcp/core";
+import { parseOpYaml, recordDigest } from "@nfa-op-adcp/core";
 import type { Wrapper } from "@nfa-op-adcp/profile";
 import { CTX, NO_ADCP, ROOT } from "../core/helpers.ts";
 import { BRIEF, SELLER_ID, setup } from "./bridge-env.ts";
@@ -31,14 +31,37 @@ describe("Direction B: an OpenProposal 1.0 offer to a native AdCP seller", { ski
     const created = await env.call("POST", "/bridge/v1/proposals", { artifact_id: await ingest(YAML), brief: BRIEF }, key("create"));
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const id = created.body.bridge_proposal_id, path = `/bridge/v1/proposals/${id}/commands`;
-    let revision = created.body.revision;
-    for (const command of ["revise", "finalize", "accept"]) {
+    let revision = created.body.revision, doc: any;
+    for (const command of ["revise", "finalize"]) {
       const r = await env.call("POST", path, { command, expected_revision: revision }, key(command));
       assert.equal(r.status, 200, `${command}: ${JSON.stringify(r.body)}`);
       revision = r.body.revision;
-      if (command === "accept") assert.equal(r.body.state, "accepted");
+      assert.equal(r.body.view.profile_id, "nfa-op-adcp/fixed-cpm-v0.2");
+      assert.deepEqual(r.body.view.blocking_reasons, [], command);
+      doc = r.body.view.projection.proposal;
+      assert.equal(doc.proposal_id, "fixture-seller-q4-2026-display", "1.0 keeps the id across versions");
     }
+    // The buyer works the digest out for itself from the document it reads.
+    const li = doc.line_items[0], record_digest = recordDigest(doc, [li.line_item_id]);
+    assert.deepEqual([li.hold.status, li.hold.record_digest], ["held", record_digest]);
+
+    const accept = (body: object, tag: string) => env.call("POST", path, { command: "accept", expected_revision: revision, ...body }, key(tag));
+    const before = sent();
+    assert.equal((await accept({}, "no-version")).body.error.code, "bridge.stale_version");
+    assert.equal((await accept({ version: doc.version - 1, record_digest }, "old")).body.error.code, "bridge.stale_version");
+    assert.equal((await accept({ version: doc.version }, "no-digest")).body.error.code, "bridge.record_mismatch");
+    assert.equal((await accept({ version: doc.version, record_digest: `sha256:${"0".repeat(64)}` }, "bad")).body.error.code, "bridge.record_mismatch");
+    assert.equal(sent(), before, "a refused commitment never reaches the seller");
+
+    const ok = await accept({ version: doc.version, record_digest }, "accept");
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.state, "accepted");
     assert.equal(env.buys(), 1);
+    const agreed = ok.body.view.projection.proposal;
+    assert.deepEqual(ok.body.view.blocking_reasons, []);
+    assert.deepEqual([agreed.status, agreed.line_items[0].status, agreed.line_items[0].hold.status], ["agreed", "agreed", "converted"]);
+    assert.deepEqual(agreed.assent.map((a: any) => [a.role, a.version, a.record_digest]), [["commitment", doc.version, record_digest], ["acceptance", doc.version, record_digest]]);
+    assert.equal(recordDigest(agreed, [li.line_item_id]), record_digest, "the agreed document still hashes to what the buyer committed to");
   });
 
   it("previews under v0.2 and labels the source 1.0", async () => {

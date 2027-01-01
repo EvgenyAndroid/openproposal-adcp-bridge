@@ -5,6 +5,8 @@ export * from "./report.ts";
 export { parseOpYaml } from "./yaml.ts";
 export { validateWrapper, validateWrapperV02 } from "./wrapper.ts";
 export { FORMAT_REGISTRY, OP10_MARKERS, readSource, sourcePointer, type SourceReading } from "./op10.ts";
+export { DIGEST_EXCLUDED, bindingRecord, recordDigest } from "./op10-digest.ts";
+export { REQUIRED_OP10, evaluateAdcpV02, op10Facts } from "./op10-write.ts";
 export { OP10_FIELDS, OP10_LISTS, OP10_OBJECTS, type Op10Use } from "./op10-fields.ts";
 export { MAX_ARTIFACT_BYTES, ingestArtifact, provenance, type ArtifactSource, type IngestInput, type IngestResult, type SourceArtifact } from "./artifact.ts";
 export { AMBIGUOUS, COMPOSITION, CONFIDENTIAL, OFFER_STATES, Policy, effective, evaluateOp, matchProduct, projectToAdcp } from "./op-to-adcp.ts";

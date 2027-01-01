@@ -18,9 +18,9 @@ The profile is `nfa-op-adcp/fixed-cpm-v0.1`. Its executable subset is one seller
 
 That profile reads OpenProposal draft 1. [OpenProposal 1.0](https://github.com/IABTechLab/OpenProposal/releases/tag/v1.0) (16 December 2026) renamed or moved many fields, so it has its own profile, `nfa-op-adcp/fixed-cpm-v0.2`, with the same executable subset (D-72):
 
-- **What works:** previewing a 1.0 offer, and negotiating it with an AdCP seller through Direction B.
+- **What works:** previewing a 1.0 offer, negotiating it with an AdCP seller through Direction B, and reading the seller's terms back as a 1.0 document, with its hold, `record_digest` and `assent[]`.
 - **What is refused:** every 1.0 term AdCP can't carry yet, such as guarantees, makegoods, minimums, commissions, preemption and third-party measurement. A 1.0 document sent under v0.1 is refused with one reason.
-- **What is missing:** writing 1.0 documents, Direction A with a 1.0 offer, `record_digest`, 1.0 holds, and Proposal Store.
+- **What is missing:** Direction A with a 1.0 offer, and Proposal Store.
 
 The scope and architecture are in [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md), the mapping decisions in [`docs/DECISIONS.md`](docs/DECISIONS.md) and the per-field policy in [`docs/FIELD_POLICY.md`](docs/FIELD_POLICY.md).
 
