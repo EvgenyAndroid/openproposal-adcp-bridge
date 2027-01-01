@@ -20,7 +20,8 @@ That profile reads OpenProposal draft 1. [OpenProposal 1.0](https://github.com/I
 
 - **What works:** previewing a 1.0 offer, negotiating it with an AdCP seller through Direction B, and reading the seller's terms back as a 1.0 document, with its hold, `record_digest` and `assent[]`.
 - **What is refused:** every 1.0 term AdCP can't carry yet, such as guarantees, makegoods, minimums, commissions, preemption and third-party measurement. A 1.0 document sent under v0.1 is refused with one reason.
-- **What is missing:** Direction A with a 1.0 offer, and Proposal Store.
+- **Prototype:** an AdCP buyer buying from IAB Tech Lab's [Proposal Store](https://github.com/IABTechLab/proposal-store) through the bridge (D-74). It works for an offer inside the subset. None of the 60 proposals on the store's own demo shelf is inside it.
+- **What is missing:** Direction A with a 1.0 artifact, and the other way round, a Proposal Store buyer buying from an AdCP seller.
 
 The scope and architecture are in [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md), the mapping decisions in [`docs/DECISIONS.md`](docs/DECISIONS.md) and the per-field policy in [`docs/FIELD_POLICY.md`](docs/FIELD_POLICY.md).
 

@@ -1,0 +1,134 @@
+{
+  "evidence": "upstream_local",
+  "store": "IABTechLab/proposal-store a5f5985",
+  "ran_at": "2027-01-01T21:27:12.609Z",
+  "checks": [
+    {
+      "check": "the store's offer arrives as an AdCP draft at the seller's own minimum",
+      "result": {
+        "brand": {
+          "domain": "fixture-brand.example"
+        },
+        "purchases": [
+          {
+            "product_id": "city_news_display",
+            "pricing_option_id": "city_cpm_usd",
+            "pricing": {
+              "pricing_option_id": "city_cpm_usd",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 24
+            },
+            "format_option_refs": [
+              {
+                "scope": "product",
+                "format_option_id": "display_300x250"
+              }
+            ],
+            "start_time": "2027-01-02T00:00:00+00:00",
+            "end_time": "2027-05-01T00:00:00Z",
+            "ext": {
+              "nfa_op_adcp": {
+                "line_item_id": "city-display"
+              }
+            }
+          }
+        ],
+        "start_time": "2027-01-02T00:00:00+00:00",
+        "end_time": "2027-05-01T00:00:00Z",
+        "total_budget": {
+          "amount": 10000,
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "check": "the guaranteed offer on the same shelf is not shown, and the reason is recorded",
+      "result": true
+    },
+    {
+      "check": "a flight that is not whole UTC days is refused before the store sees it",
+      "result": true
+    },
+    {
+      "check": "a budget under the seller's minimum is refused",
+      "result": true
+    },
+    {
+      "check": "budget and flight revised exactly, at the store's quoted rate",
+      "result": {
+        "brand": {
+          "domain": "fixture-brand.example"
+        },
+        "purchases": [
+          {
+            "product_id": "city_news_display",
+            "pricing_option_id": "city_cpm_usd",
+            "pricing": {
+              "pricing_option_id": "city_cpm_usd",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 24
+            },
+            "format_option_refs": [
+              {
+                "scope": "product",
+                "format_option_id": "display_300x250"
+              }
+            ],
+            "start_time": "2027-01-06T00:00:00Z",
+            "end_time": "2027-02-03T00:00:00Z",
+            "ext": {
+              "nfa_op_adcp": {
+                "line_item_id": "city-display"
+              }
+            }
+          }
+        ],
+        "start_time": "2027-01-06T00:00:00Z",
+        "end_time": "2027-02-03T00:00:00Z",
+        "total_budget": {
+          "amount": 48000,
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "check": "the store holds the line, and its record_digest is the one the bridge worked out",
+      "result": {
+        "status": "held",
+        "version": {
+          "kind": "dec",
+          "coef": "1",
+          "scale": 0,
+          "text": "1"
+        },
+        "record_digest": "sha256:aa448747872d7ba7eb44497664c3a74b39de001b5f421a194c36fd4bdbfa2366",
+        "valid_until": "2027-01-08T21:27:12.201984+00:00",
+        "reference": "hold_0ea226dedb825b6c"
+      }
+    },
+    {
+      "check": "an accept on other terms is refused",
+      "result": true
+    },
+    {
+      "check": "accepted once: the store booked $48,000 for the same dates",
+      "result": {
+        "booking_id": "bkg_4dc5176783553b78",
+        "state": "booked"
+      }
+    },
+    {
+      "check": "the store's assent[] holds both entries, with the bridge's digest",
+      "result": [
+        "commitment",
+        "acceptance"
+      ]
+    },
+    {
+      "check": "another client's agent cannot read the proposal",
+      "result": true
+    }
+  ]
+}

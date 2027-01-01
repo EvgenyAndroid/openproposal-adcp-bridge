@@ -55,7 +55,7 @@ export const KNOWN_FIELDS: Record<string, readonly string[]> = {
 const ACCEPT_UNSUPPORTED = ["name", "total_budget", "daily_budget_cap", "budget_cap_timezone", "io_acceptance", "purchase_order_ref", "reporting_webhook", "opportunity"];
 
 /** The first field of `obj` outside `known`, refused as UNSUPPORTED_FEATURE at `at` (D-66). */
-function unknownField(obj: unknown, known: readonly string[], at: string): AdcpBody | undefined {
+export function unknownField(obj: unknown, known: readonly string[], at: string): AdcpBody | undefined {
   const field = obj && typeof obj === "object" && !Array.isArray(obj) ? Object.keys(obj).find((k) => !known.includes(k)) : undefined;
   if (field === undefined) return undefined;
   const path = `${at}${field}`;
