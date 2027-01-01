@@ -1,6 +1,6 @@
 # OpenProposal–AdCP Bridge
 
-A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0, public-comment draft) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations (3.2.7 stable), with a published compatibility profile.
+A bounded, bidirectional bridge between IAB Tech Lab's [OpenProposal](https://github.com/IABTechLab/OpenProposal) object model (AAMP 3.0) and [AdCP](https://github.com/adcontextprotocol/adcp) proposal operations (3.2.7 stable), with a published compatibility profile.
 
 Two standards now cover the same ground: a seller's proposal, its revisions and the buyer's acceptance. This bridge is an adapter between them that changes neither. It translates a documented subset in both directions, and refuses any operation whose commercial terms it can't carry intact.
 
@@ -14,7 +14,15 @@ Two standards now cover the same ground: a seller's proposal, its revisions and 
 - **A compatibility report on every translation.** Field by field, it says what was preserved, derived, extended or refused, and why.
 - **Durable transactions.** Direction B and the facade keep state in PGlite, with an outbox, idempotency keys and crash recovery. Direction A's fixture seller keeps its state in memory.
 
-The profile is `nfa-op-adcp/fixed-cpm-v0.1`. Its executable subset is one seller, one line item, a fixed CPM in one currency, a spend commitment and display (D-13). Everything outside it is refused with a typed reason. The scope and architecture are in [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md), the mapping decisions in [`docs/DECISIONS.md`](docs/DECISIONS.md) and the per-field policy in [`docs/FIELD_POLICY.md`](docs/FIELD_POLICY.md).
+The profile is `nfa-op-adcp/fixed-cpm-v0.1`. Its executable subset is one seller, one line item, a fixed CPM in one currency, a spend commitment and display (D-13). Everything outside it is refused with a typed reason.
+
+That profile reads OpenProposal draft 1. [OpenProposal 1.0](https://github.com/IABTechLab/OpenProposal/releases/tag/v1.0) (16 December 2026) renamed or moved many fields, so it has its own profile, `nfa-op-adcp/fixed-cpm-v0.2`, with the same executable subset (D-72):
+
+- **What works:** previewing a 1.0 offer, and negotiating it with an AdCP seller through Direction B.
+- **What is refused:** every 1.0 term AdCP can't carry yet, such as guarantees, makegoods, minimums, commissions, preemption and third-party measurement. A 1.0 document sent under v0.1 is refused with one reason.
+- **What is missing:** writing 1.0 documents, Direction A with a 1.0 offer, `record_digest`, 1.0 holds, and Proposal Store.
+
+The scope and architecture are in [`handoff/PROPOSAL.md`](handoff/PROPOSAL.md), the mapping decisions in [`docs/DECISIONS.md`](docs/DECISIONS.md) and the per-field policy in [`docs/FIELD_POLICY.md`](docs/FIELD_POLICY.md).
 
 ## Evidence
 
@@ -32,7 +40,7 @@ The owner-sandbox seller belongs to the project's owner, so that run is not thir
 
 ## Limits
 
-- **Moving targets.** OpenProposal is a public-comment draft, and AdCP's proposal surface is evolving. Sources are pinned to exact commits ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md)). OpenProposal's comment period closed on 10 November 2026. Rebaselines (STABILITY.md rule 6) ran on 12 and 24 November. OpenProposal is unchanged. The 3.3 reference is AdCP v3.3.0 (GA, 3 December), and its proposal surfaces stay experimental. The 3.2 baseline moved from v3.2.7 to v3.2.12 on 30 November ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md) §8 to §11). v0.1 negotiates 3.2 only: a seller that answers a 3.2 request with 3.3 is refused (D-68).
+- **Moving targets.** OpenProposal 1.0 was released on 16 December 2026, with its display profile still provisional, and AdCP's proposal surface is evolving. Sources are pinned to exact commits ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md)). OpenProposal's comment period closed on 10 November 2026. Rebaselines (STABILITY.md rule 6) ran on 12 and 24 November. OpenProposal is unchanged. The 3.3 reference is AdCP v3.3.0 (GA, 3 December), and its proposal surfaces stay experimental. The 3.2 baseline moved from v3.2.7 to v3.2.12 on 30 November ([`docs/SOURCE_REVIEW.md`](docs/SOURCE_REVIEW.md) §8 to §11). v0.1 negotiates 3.2 only: a seller that answers a 3.2 request with 3.3 is refused (D-68).
 - **AdCP 3.2 first.** The bridge targets AdCP 3.2's stable proposal operations (pinned at v3.2.12). AdCP 3.3 additions such as hold policy, terms-only finalize and `list_proposals` are optional, and each sits behind a declared capability flag (STABILITY.md rule 1).
 - **Deliberate refusals.** Examples are PD and PA deals through the IAB facade, FX or mixed currencies, non-display channels, and anything that would lose precision, authority or idempotency ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
 

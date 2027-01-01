@@ -23,6 +23,8 @@ export interface FieldRecord {
 export interface OpToAdcpReport {
   name: string;
   direction: "op_to_adcp";
+  /** Absent: profile v0.1. */
+  profile_id?: string;
   evidence: Evidence;
   decision: "supported" | "unsupported";
   dispatched: false;

@@ -10,10 +10,10 @@ import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import {
   acceptanceBindingIssues, brandCondition, classifyTaskTerminal, buildAcceptProposal, buildDeclineProposals, buildRefineProposals, buildRequestProposals, checkSuccessor, readBackBindingIssues, codeFor, compatibilityReport, intentTerms,
-  evaluateAdcp, evaluateOp, formatsByProduct, ingestArtifact, jcs, Policy, sellerTermsAllow, termsProfileIssues, type BridgeCommand, type CompatibilityReport, type RequestBuild,
+  evaluateAdcp, evaluateOp, formatsByProduct, ingestArtifact, jcs, Policy, readSource, sellerTermsAllow, termsProfileIssues, type ArtifactSource, type BridgeCommand, type CompatibilityReport, type RequestBuild,
 } from "@nfa-op-adcp/core";
 import { InvalidRequestError, InvalidResponseError, createHttpServer } from "@nfa-op-adcp/adcp-binding";
-import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
+import { manifest, PROFILE_ID, PROFILE_ID_V02, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 import { TERMINAL, type BridgeProposalRecord, type ConnectorTerms, type OperationRecord, type OperationStatus, type OutboxRow, type PostConditionRecord, type Store } from "./store.ts";
 
 /** The connector's view of a seller: an AdCP tool call that returns the typed response body (AdcpClient implements it). */
@@ -23,7 +23,7 @@ export interface SellerClient {
 
 export type Role = "buyer" | "seller" | "operator";
 /** A Bridge API principal. `role` defaults to buyer. */
-export interface Principal { role?: Role; account?: { account_id: string }; brand?: { domain: string } }
+export interface Principal { role?: Role; account?: { account_id: string }; brand?: { domain: string }; /** The buying company's verified domain; OpenProposal 1.0 names it in issued_to (D-72). */ domain?: string }
 
 /** FAULT INJECTION for local tests only: the process dies at this point in the dispatch path. */
 export type CrashPoint = "before_intent" | "before_dispatch" | "after_dispatch" | "after_remote_effect" | "after_settle";
@@ -106,7 +106,7 @@ export class BridgeApi {
 
   private ctx(principal: string, briefText: Record<string, string> = {}, rec?: BridgeProposalRecord): BridgeContext {
     const p = this.cfg.principals[principal];
-    return { ...this.cfg.context, ...this.connector(rec), evaluated_at: this.cfg.now(), buyer: { account: p?.account, brand: p?.brand, authenticated: true }, brief_text: briefText } as BridgeContext;
+    return { ...this.cfg.context, ...this.connector(rec), evaluated_at: this.cfg.now(), buyer: { account: p?.account, brand: p?.brand, ...(p?.domain ? { domain: p.domain } : {}), authenticated: true }, brief_text: briefText } as BridgeContext;
   }
 
   /** D-61: the live connector terms, which a proposal created now records (the IAB facade's quotes too). */
@@ -138,8 +138,13 @@ export class BridgeApi {
     return (await this.cfg.store.getArtifact(artifactId))?.parsed as Wrapper | undefined;
   }
 
+  /** The source terms in the v0.1 shape the gateway reads, whichever profile the artifact names (D-72). */
+  private terms(w: Wrapper): Wrapper {
+    return readSource(w, this.cfg.context as BridgeContext).wrapper;
+  }
+
   private async view(rec: BridgeProposalRecord, snapshot: Record<string, unknown>, principal: string) {
-    const w = ((await this.wrapperOf(rec.artifact_id)) ?? {}) as { proposal?: Record<string, unknown>; line_items?: Record<string, unknown>[] };
+    const w = this.terms((await this.wrapperOf(rec.artifact_id)) ?? {}) as { proposal?: Record<string, unknown>; line_items?: Record<string, unknown>[] };
     const li = w.line_items?.[0] ?? {};
     const ctx: BridgeContext = {
       ...this.ctx(principal, {}, rec),
@@ -267,7 +272,7 @@ export class BridgeApi {
   private capabilities(): Reply {
     const caps = this.cfg.context.seller_capabilities;
     return { status: 200, body: {
-      api: "nfa-op-adcp bridge API v1 (project interface, not an IAB or AdCP endpoint)", profile_id: PROFILE_ID, mapping_version: manifest.manifest_version,
+      api: "nfa-op-adcp bridge API v1 (project interface, not an IAB or AdCP endpoint)", profile_id: PROFILE_ID, source_profiles: { [PROFILE_ID]: "OpenProposal 3.0 draft-1", [PROFILE_ID_V02]: "OpenProposal 1.0" }, mapping_version: manifest.manifest_version,
       operations: ["artifacts", "projections", "proposals", "commands:revise", "commands:finalize", "commands:accept", "commands:decline", "operations:reconcile", "operator:operations", "operator:recover", "operator:resolve"],
       roles: ["buyer", "seller", "operator"], store: { durable: this.cfg.store.durable }, evidence: "fixture",
       sellers: [{ seller_id: this.cfg.seller.seller_id, adcp_version: caps?.adcp_version, lifecycle_tools: caps?.lifecycle_tools, supported_dimensions: caps?.supported_dimensions }],
@@ -277,10 +282,12 @@ export class BridgeApi {
   /** Rules 42 and 45 (reject_input): only the seller may submit its net rate or floor. They never reach a buyer view (D-17). */
   private async ingest(principal: string, role: Role, body: Record<string, any>): Promise<Reply> {
     if (typeof body.content !== "string") return err(400, "bridge.artifact_rejected", "Send the artifact as a UTF-8 string in `content`.");
-    const r = ingestArtifact({
-      bytes: new TextEncoder().encode(body.content), content_type: String(body.content_type ?? ""), source: body.source ?? { protocol: "openproposal", version: "3.0-draft-1" },
+    const ingestAs = (source: ArtifactSource) => ingestArtifact({
+      bytes: new TextEncoder().encode(body.content), content_type: String(body.content_type ?? ""), source,
       retrieved_at: this.cfg.now(), retrieved_from: "bridge-api:/bridge/v1/artifacts", authenticated_source: principal,
     });
+    let r = ingestAs(body.source ?? { protocol: "openproposal", version: "3.0-draft-1" });
+    if (r.ok && !body.source && (r.parsed as Wrapper | null)?.profile === PROFILE_ID_V02) r = ingestAs({ protocol: "openproposal", version: "1.0" });
     if (!r.ok) return err(422, "bridge.artifact_rejected", "The artifact was refused.", { reasons: r.reasons, artifact_id: r.artifact_id });
     if (role !== "seller") {
       const items = ((r.parsed as Wrapper).line_items ?? []) as Record<string, any>[];
@@ -295,10 +302,10 @@ export class BridgeApi {
   private async project(principal: string, body: Record<string, any>): Promise<Reply> {
     const stored = await this.cfg.store.getArtifact(String(body.artifact_id));
     if (!stored) return err(404, "bridge.not_found", "Unknown artifact_id.");
-    const w = stored.parsed as Wrapper;
-    const ctx = this.ctx(principal, body.brief ? { [String((w.proposal ?? {}).brief_ref)]: String(body.brief) } : {});
+    const w = stored.parsed as Wrapper, src = this.terms(w);
+    const ctx = this.ctx(principal, body.brief ? { [String((src.proposal ?? {}).brief_ref)]: String(body.brief) } : {});
     const ev = evaluateOp("projection", w, ctx, this.policy, "fixture");
-    return { status: 200, body: compatibilityReport(ev, { ctx, artifact: stored.artifact, source: { proposal: w.proposal ?? {}, line_item: (w.line_items?.[0] ?? {}) as Record<string, unknown> } }) };
+    return { status: 200, body: compatibilityReport(ev, { ctx, artifact: stored.artifact, source: { proposal: src.proposal ?? {}, line_item: (src.line_items?.[0] ?? {}) as Record<string, unknown> } }) };
   }
 
   /** Call the seller with a bounded wait. A timeout or transport failure is an unknown outcome, never a rejection (D-15). */
@@ -373,7 +380,8 @@ export class BridgeApi {
   private sourcePolicy(w: Wrapper, ctx: BridgeContext): { refusal?: CompatibilityReport; terms?: PostConditionRecord } {
     const ev = evaluateOp("source policy", w, ctx, this.policy, "fixture");
     if (ev.decision !== "supported" || !ev.projection) {
-      const report = compatibilityReport(ev, { ctx, source: { proposal: (w.proposal ?? {}) as Record<string, unknown>, line_item: (w.line_items?.[0] ?? {}) as Record<string, unknown> } });
+      const src = this.terms(w);
+      const report = compatibilityReport(ev, { ctx, source: { proposal: (src.proposal ?? {}) as Record<string, unknown>, line_item: (src.line_items?.[0] ?? {}) as Record<string, unknown> } });
       return { refusal: { ...report, dispatched: false, pre_dispatch_result: "PRE_MUTATION_UNSUPPORTED", projection: null, projection_label: null } };
     }
     const expected = { ...intentTerms(ev.projection), ...(formatsByProduct(ctx) ? { formats_by_product: true } : {}) };
@@ -399,8 +407,10 @@ export class BridgeApi {
     const stored = await this.cfg.store.getArtifact(String(body.artifact_id));
     if (!stored) return err(404, "bridge.not_found", "Unknown artifact_id.");
     const w = stored.parsed as Wrapper;
-    const proposal = (w.proposal ?? {}) as Record<string, unknown>;
-    if (proposal.seller_id !== this.cfg.seller.seller_id) return err(422, "bridge.authority_missing", "No connector is configured for this seller_id.");
+    const src = readSource(w, this.cfg.context as BridgeContext);
+    const proposal = (src.wrapper.proposal ?? {}) as Record<string, unknown>;
+    // A source its profile cannot read goes on to the policy gate, which says why.
+    if (!src.unreadable && proposal.seller_id !== this.cfg.seller.seller_id) return err(422, "bridge.authority_missing", "No connector is configured for this seller_id.");
     const ctx = this.ctx(principal, body.brief && proposal.brief_ref ? { [String(proposal.brief_ref)]: String(body.brief) } : {});
     // R3-01: the same authoritative source-policy evaluation as the preview. An offer the preview refuses (withdrawn,
     // legal acceptance required, non-default selections, ...) never reaches the seller.
@@ -510,7 +520,7 @@ export class BridgeApi {
     if (rec.state === "declined" || rec.state === "accepted") return err(409, "bridge.not_live", `The proposal is ${rec.state}.`);
     const wrapper = (await this.wrapperOf(rec.artifact_id))!;
     const current = rec.snapshots.at(-1)!;
-    const proposalRef = String((wrapper.proposal ?? {}).brief_ref ?? "");
+    const proposalRef = String((this.terms(wrapper).proposal ?? {}).brief_ref ?? "");
     const ctx = this.ctx(principal, rec.brief && proposalRef ? { [proposalRef]: rec.brief } : {}, rec);
     // R3-01: every commitment step re-runs the source-policy gate (time, state and selections can change the answer).
     if (body.command !== "decline") {

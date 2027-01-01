@@ -1,8 +1,8 @@
 // OpenProposal (private wrapper) -> AdCP 3.2 draft CanonicalProposal. Pure: no I/O, no dispatch.
-import type { BridgeContext, BridgeRecord, DirectionRule, LeafRule, Manifest, Product, RowRule, Wrapper } from "@nfa-op-adcp/profile";
+import { PROFILE_ID, type BridgeContext, type BridgeRecord, type DirectionRule, type LeafRule, type Manifest, type Product, type RowRule, type Wrapper } from "@nfa-op-adcp/profile";
 import { cmp, isInstant, isPositive, money, ms, plain, termsDigest, wireExact, wireNumber, type Dec, decEq } from "./primitives.ts";
 import { asArray, asRecord, dedupe, type BlockingReason, type Evidence, type FieldRecord, type OpToAdcpReport, type Verdict } from "./report.ts";
-import { validateWrapper } from "./wrapper.ts";
+import { readSource, sourcePointer } from "./op10.ts";
 
 export const CONFIDENTIAL = new Set(["seller_rate", "floor"]);
 /** Selectable/settable composition and targeting terms; each present term must be enforced exactly by one product (D-12). */
@@ -70,7 +70,21 @@ const VERDICT: Record<string, Verdict> = {
   exact: "mapped", derived_by_profile: "mapped", extension: "extension", opaque_preserved: "preserved", unsupported: "lost", forbidden: "withheld",
 };
 
+/** Evaluate an offer under the profile its wrapper names: v0.1 for draft 1, v0.2 for OpenProposal 1.0. */
 export function evaluateOp(name: string, wrapper: Wrapper, ctx: BridgeContext, policy: Policy, evidence: Evidence): OpToAdcpReport {
+  const src = readSource(wrapper, ctx);
+  if (src.unreadable) {
+    return { name, direction: "op_to_adcp", profile_id: src.profile_id, evidence, decision: "unsupported", dispatched: false, blocking_reasons: src.blockers, fields: [], projection: null, bridge_record: null };
+  }
+  const r = evaluateTerms(name, src.wrapper, ctx, policy, evidence, src.blockers);
+  if (src.profile_id === PROFILE_ID) return r;
+  // The line promises nothing, so a product the connector knows to be guaranteed is not what was offered.
+  const product = ctx.product_catalog?.[String(asRecord(asArray(asRecord(r.projection?.commercial_terms)?.purchases)[0])?.product_id)];
+  if (product?.delivery_type === "guaranteed") return { ...r, profile_id: src.profile_id, fields: src.fields, decision: "unsupported", projection: null, bridge_record: null, blocking_reasons: [{ rule: "op10.term", pointer: "/proposal/line_items/0/guarantee", reason: "The configured product is guaranteed, and the offer is not." }] };
+  return { ...r, profile_id: src.profile_id, fields: src.fields, blocking_reasons: dedupe(r.blocking_reasons.map((b) => ({ ...b, pointer: sourcePointer(src.profile_id, b.pointer) }))) };
+}
+
+function evaluateTerms(name: string, wrapper: Wrapper, ctx: BridgeContext, policy: Policy, evidence: Evidence, found: BlockingReason[]): OpToAdcpReport {
   const fields: FieldRecord[] = [];
   const blockers: BlockingReason[] = [];
   const proposal = asRecord(wrapper.proposal) ?? {};
@@ -78,7 +92,7 @@ export function evaluateOp(name: string, wrapper: Wrapper, ctx: BridgeContext, p
   const selections = asRecord(wrapper.selections) ?? {};
   const now = ms(ctx.evaluated_at);
   const block = (rule: string, pointer: string, reason: string) => blockers.push({ rule, pointer, reason });
-  blockers.push(...validateWrapper(wrapper));
+  blockers.push(...found);
   const record = (rule: string, pointer: string, unit: { op_to_adcp: DirectionRule | null } | undefined, value: unknown) => {
     const o2a = unit?.op_to_adcp ?? null;
     const cls = o2a?.classification ?? "unknown";

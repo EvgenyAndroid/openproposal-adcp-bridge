@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { adcpError, ADCP_WIRE_VERSION, type AdcpBody, type CallContext, type ToolHandler } from "@nfa-op-adcp/adcp-binding";
 import { compatibilityReport, dec, evaluateOp, jcs, Policy, type CompatibilityReport } from "@nfa-op-adcp/core";
-import { manifest, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
+import { manifest, PROFILE_ID, type BridgeContext, type Wrapper } from "@nfa-op-adcp/profile";
 
 export interface OpBackedSellerConfig {
   now: () => string;
@@ -76,6 +76,8 @@ export class OpBackedSeller {
   readonly effects: { kind: string; id: string; at: string }[] = [];
 
   constructor(cfg: OpBackedSellerConfig) {
+    // Revisions write draft-1 commitment fields. On a 1.0 offer those keys mean nothing and would be ignored (D-72).
+    if (cfg.offer.profile !== PROFILE_ID) throw new Error(`Direction A serves offers under ${PROFILE_ID} only.`);
     this.cfg = cfg;
   }
 

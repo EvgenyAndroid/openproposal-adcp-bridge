@@ -1,6 +1,11 @@
 # Status
 
-Updated 1 December 2026.
+Updated 1 January 2027.
+
+**OpenProposal 1.0, read side (1 January 2027; D-72).** Profile `nfa-op-adcp/fixed-cpm-v0.2` reads OpenProposal 1.0 (`80bcfdb`) and runs the same executable subset as v0.1, in previews and Direction B. Evidence: `fixture` only.
+- **Fixed on the way:** v0.1 accepted a draft-1 offer carrying a 1.0 term, such as a guarantee or a minimum, and dropped the term. It now refuses any 1.0-only key with one reason.
+- **Verification:** typecheck clean, 489 of 489 tests pass with none skipped (oracles included), and `field policy up to date`.
+- **Not built:** the AdCP -> OpenProposal view in 1.0 shape (views of a 1.0 artifact are still draft-1 shaped and labelled v0.1), Direction A with a 1.0 offer, `record_digest`, 1.0 holds, and Proposal Store.
 
 **AdCP 3.3 GA re-pin (4 December 2026; D-71).** The 3.3 reference moves from v3.3.0-rc.3 `c5f39849` to v3.3.0 `77d5bcd5`: tag commit 3 December, release published 4 December. Upstream shipped GA from rc.3, with no rc.4. The schemas the bridge reads gained only bounds on experimental fields (#8512). The refinement, commercial-terms, error and request schemas are unchanged, and `definition_pins` is still absent. Runtime is unchanged, because v0.1 negotiates 3.2 only. v3.3.1 (4 December) is docs-only, so the pin stays at v3.3.0 (SOURCE_REVIEW §11). Typecheck clean, 353 of 353 tests pass with none skipped, oracles included, locally and in CI on Node 22.19.0 and 24.6.0. The personal-data rescan finds no hits in content.
 

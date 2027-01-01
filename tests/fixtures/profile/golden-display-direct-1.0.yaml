@@ -1,0 +1,53 @@
+# SYNTHETIC FIXTURE. Bridge profile nfa-op-adcp/fixed-cpm-v0.2, not an upstream example.
+# `proposal` follows OpenProposal 1.0 (v1.0, 80bcfdb). The same offer as golden-display-direct.yaml, so both profiles
+# must give AdCP the same terms. Parties, ids and rates are fictional.
+profile: nfa-op-adcp/fixed-cpm-v0.2
+brief_ref: "bridge:brief/fixture-0001"
+proposal:
+  proposal_id:  "fixture-seller-q4-2026-display"
+  name:         "Fixture news, Q4 display"
+  version:      1
+  seller:       { domain: "fixture-seller.example", legal_name: "Fixture Seller (synthetic)" }
+  issued_to:
+    buyer:      { domain: "fixture-agency.example", legal_name: "Fixture Agency (synthetic)" }
+    advertiser: { domain: "fixture-brand.example", legal_name: "Fixture Brand (synthetic)" }
+  status:       published
+  offer_window: { start: "2026-10-01T00:00:00Z", end: "2026-12-01T00:00:00Z" }
+  description:  "Synthetic business-news display line for bridge conformance fixtures."
+  negotiation_history:
+    - { version: 1, actor: seller, action: published, at: "2026-10-01T00:00:00Z" }
+  assent: []
+  line_items:
+    - line_item_id: "fixture-display-300x250"
+      name:         "Fixture News, 300x250"
+      status:       published
+      channel:      display
+      properties:
+        available:  [{ id: "p1", name: "Fixture News", seller_relationship: owner, child_audience: general,
+                       ids: [{ type: domain, value: "fixture-news.example" }] }]
+        included:   ["p1"]
+      availability: { type: forecast, as_of: "2026-10-01T00:00:00Z", unit: impressions, quantity: 6000000 }
+      formats:      { available: ["display/300x250", "display/728x90"], included: ["display/300x250"] }
+      specs:        [{ format: "display/300x250", registry_version: "2026.1" }]
+      pricing:
+        - pricing_id:        cpm
+          cost_method:       CPM
+          gross_rate:        24.00
+          currency:          USD
+          min_rate:          21.00
+          price_valid_until: "2026-11-15T23:59:59Z"
+      commitment:
+        bounds:     [{ unit: spend, min: 10000.00, max: 500000.00, step: 5000.00 }]
+        pricing_id: cpm
+        basis:      spend
+        amount:     80000.00
+        currency:   USD
+      flight:
+        allowed:    { start: "2026-11-01T00:00:00-05:00", end: "2027-01-01T00:00:00-05:00" }
+        value:      { start: "2026-11-02T00:00:00-05:00", end: "2026-12-21T23:59:59-05:00" }
+      hold_terms:   { available: true, duration: "P7D" }
+      guarantee:    { delivery_type: non_guaranteed }
+      measurement:
+        available:  [{ id: seller, measured_by: seller }]
+        included:   ["seller"]
+        invoiced_on: seller
